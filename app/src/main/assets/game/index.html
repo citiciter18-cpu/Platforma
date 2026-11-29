@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Pet Simulator 99</title>
-  <link rel="stylesheet" href="css/style.css?v=13" />
+  <link rel="stylesheet" href="css/style.css?v=14" />
 </head>
 <body>
   <div id="app">
@@ -77,13 +77,13 @@
 
           <button id="btnLaunchPs99" class="hub-card hub-card-ps99">
             <span class="btn-shine"></span>
-            <div class="hub-card-badge">3D ХИТ • СИМУЛЯТОР 99</div>
+            <div class="hub-card-badge">MEGA UPDATE • 50 ЛОКАЦИЙ</div>
             <div class="hub-card-icon-wrap hub-ic-ps99">
               <span class="svg-ic ic-lg" data-icon="chest"></span>
             </div>
             <div class="hub-card-info">
               <h2>Pet Simulator 99 3D</h2>
-              <p>Полный 3D мир! 5 биомов, отряд до 15 объёмных 3D питомцев, 3D Босс-Сундуки, яйца x1/x3/x8, Золотые, Радужные и HUGE!</p>
+              <p>50 локаций на карте, 50 уникальных яиц, 500+ питомцев, HUGE, TITANIC (катание верхом!), MEGA TITANIC и Тёмная Материя!</p>
             </div>
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
@@ -93,13 +93,13 @@
 
           <button id="btnLaunchGorilla" class="hub-card hub-card-gorilla">
             <span class="btn-shine"></span>
-            <div class="hub-card-badge">НОВИНКА • ПАРКУР 3D</div>
+            <div class="hub-card-badge">4 КАРТЫ • 4 РЕЖИМА</div>
             <div class="hub-card-icon-wrap hub-ic-gorilla">
               <span class="svg-ic ic-lg" data-icon="gorilla"></span>
             </div>
             <div class="hub-card-info">
               <h2>Горилла 3D</h2>
-              <p>Огромная 3D карта с лазаньем по стенам и деревьям, 10 скинов и 8 шапок, онлайн-догонялки и подбор ботов через 30с!</p>
+              <p>4 карты (Лес, Горы, Сити, Вулкан), 4 режима (Заражение, Догонялки, Охота, Пол-Лава), 1-е лицо с руками, скины и боты!</p>
             </div>
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
@@ -150,8 +150,10 @@
       <div class="ps99-controls-strip">
         <div id="ps99ZonePills" class="ps99-zone-pills"></div>
         <div class="ps99-strip-actions">
+          <span id="ps99BoostStrip" class="ps99-boost-strip hidden"></span>
+          <button id="btnPs99RideTitanic" class="ps99-mini-btn ps99-ride-btn hidden">Верхом на TITANIC</button>
           <button id="btnPs99AutoFarm" class="ps99-mini-btn active-toggle">Авто-Фарм: ВКЛ</button>
-          <button id="btnPs99UnlockZone" class="ps99-mini-btn ps99-unlock-btn">Открыть Зону 2 (2.2K)</button>
+          <button id="btnPs99UnlockZone" class="ps99-mini-btn ps99-unlock-btn">Открыть #2 (900)</button>
         </div>
       </div>
 
@@ -163,17 +165,21 @@
         </div>
 
         <div class="ps99-bottom-bar">
+          <button id="btnPs99OpenMap" class="ps99-nav-btn ps99-btn-map">
+            <span class="svg-ic ic-sm" data-icon="map"></span>
+            <span>Карта 50</span>
+          </button>
           <button id="btnPs99OpenEggs" class="ps99-nav-btn ps99-btn-eggs">
             <span class="svg-ic ic-sm" data-icon="egg"></span>
-            <span>Яйца x8</span>
+            <span>50 Яиц</span>
           </button>
           <button id="btnPs99OpenPets" class="ps99-nav-btn ps99-btn-pets">
             <span class="svg-ic ic-sm" data-icon="paw"></span>
-            <span>Отряд</span>
+            <span>Отряд 500+</span>
           </button>
           <button id="btnPs99OpenMachine" class="ps99-nav-btn ps99-btn-machine">
             <span class="svg-ic ic-sm" data-icon="star"></span>
-            <span>Золото / Радуга</span>
+            <span>Слияние</span>
           </button>
           <button id="btnPs99OpenUpgrades" class="ps99-nav-btn ps99-btn-upg">
             <span class="svg-ic ic-sm" data-icon="bolt"></span>
@@ -210,6 +216,8 @@
             <span class="svg-ic ic-sm" data-icon="back"></span>
           </button>
           <div id="gorillaRoleBadge" class="gorilla-role-badge">ТЫ: ВЫЖИВШИЙ</div>
+          <button id="btnGorillaMaps" class="ps99-mini-btn gorilla-maps-btn">Карта: Лес</button>
+          <button id="btnGorillaModes" class="ps99-mini-btn gorilla-modes-btn">Режим: Заражение</button>
           <button id="btnGorillaCamToggle" class="ps99-mini-btn">1-е лицо</button>
           <button id="btnGorillaInvertCam" class="ps99-mini-btn">Камера: Обычн.</button>
           <button id="btnGorillaSkins" class="ps99-mini-btn gorilla-skins-btn">Скины</button>
@@ -266,7 +274,7 @@
           <div class="modal-header">
             <div class="modal-title-group">
               <span class="svg-ic ic-md" data-icon="gorilla"></span>
-              <h2>Скины и Шапки Гориллы 3D</h2>
+              <h2>Горилла 3D: Карты, Режимы и Скины</h2>
             </div>
             <button id="btnGorillaSubClose" class="modal-close" aria-label="Закрыть">
               <span class="svg-ic ic-sm" data-icon="close"></span>
@@ -854,17 +862,18 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=13"></script>
-  <script src="js/data.js?v=13"></script>
-  <script src="js/audio.js?v=13"></script>
-  <script src="js/engine3d.js?v=13"></script>
-  <script src="js/world3d.js?v=13"></script>
-  <script src="js/online.js?v=13"></script>
-  <script src="js/ps99_world3d.js?v=13"></script>
-  <script src="js/ps99.js?v=13"></script>
-  <script src="js/gorilla_world3d.js?v=13"></script>
-  <script src="js/gorilla.js?v=13"></script>
-  <script src="js/ui.js?v=13"></script>
-  <script src="js/game.js?v=13"></script>
+  <script src="js/icons.js?v=14"></script>
+  <script src="js/data.js?v=14"></script>
+  <script src="js/audio.js?v=14"></script>
+  <script src="js/engine3d.js?v=14"></script>
+  <script src="js/world3d.js?v=14"></script>
+  <script src="js/online.js?v=14"></script>
+  <script src="js/ps99_data.js?v=14"></script>
+  <script src="js/ps99_world3d.js?v=14"></script>
+  <script src="js/ps99.js?v=14"></script>
+  <script src="js/gorilla_world3d.js?v=14"></script>
+  <script src="js/gorilla.js?v=14"></script>
+  <script src="js/ui.js?v=14"></script>
+  <script src="js/game.js?v=14"></script>
 </body>
 </html>

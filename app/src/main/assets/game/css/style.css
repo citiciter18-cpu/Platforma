@@ -259,43 +259,70 @@ html, body, #app {
 .ps99-joy-knob { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
 
 .ps99-bottom-bar {
-  pointer-events: auto; flex: 1; max-width: 580px;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
+  pointer-events: auto; flex: 1; max-width: 680px;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
 }
 .ps99-nav-btn {
-  min-height: 44px; padding: 6px 8px; border-radius: 13px;
+  min-height: 44px; padding: 6px 7px; border-radius: 13px;
   border: 1.5px solid rgba(255, 255, 255, 0.5);
-  color: #fff; font-family: 'Russo One', sans-serif; font-size: 11.5px; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: #fff; font-family: 'Russo One', sans-serif; font-size: 11px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 .ps99-nav-btn:active { transform: scale(0.95); }
+.ps99-btn-map { background: linear-gradient(180deg, #06B6D4, #0E7490); }
 .ps99-btn-eggs { background: linear-gradient(180deg, #E879F9, #9333EA); }
 .ps99-btn-pets { background: linear-gradient(180deg, #38BDF8, #2563EB); }
 .ps99-btn-machine { background: linear-gradient(180deg, #FBBF24, #D97706); color: #1E1B4B; }
 .ps99-btn-upg { background: linear-gradient(180deg, #4ADE80, #16A34A); }
+.ps99-pill-map { background: linear-gradient(180deg, #06B6D4, #0369A1); border-color: #67E8F9; color: #FFFFFF; }
+.ps99-ride-btn { background: linear-gradient(180deg, #A855F7, #6D28D9); border-color: #E879F9; }
+.ps99-boost-strip {
+  padding: 5px 10px; border-radius: 9px; background: rgba(147, 51, 234, 0.85);
+  border: 1.5px solid #E879F9; color: #FEF08A; font-family: 'Russo One', sans-serif; font-size: 10px;
+}
 
 #ps99SubBackdrop { pointer-events: auto; z-index: 45; }
-.ps99-sub-modal { max-width: 780px; }
+.ps99-sub-modal { max-width: 840px; }
 .ps99-sub-body { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-.ps99-egg-pool { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.ps99-egg-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .ps99-pool-tile, .ps99-pet-card, .ps99-machine-card, .ps99-upg-card, .ps99-hatched-chip {
   position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px;
   padding: 9px; border-radius: 13px; background: rgba(12, 22, 54, 0.9);
   border: 1.5px solid rgba(125, 211, 252, 0.4); color: #fff;
 }
-.ps99-pool-tile.is-huge, .ps99-pet-card.is-huge, .ps99-hatched-chip.is-huge { border-color: #FACC15; box-shadow: 0 0 16px rgba(250, 204, 21, 0.45); }
+.ps99-pool-tile.is-huge, .ps99-pet-card.is-huge, .ps99-hatched-chip.is-huge {
+  border-color: #FACC15; box-shadow: 0 0 16px rgba(250, 204, 21, 0.48);
+}
+.ps99-pool-tile.is-titanic, .ps99-pet-card.is-titanic, .ps99-hatched-chip.is-titanic {
+  border-color: #00F5FF; box-shadow: 0 0 18px rgba(0, 245, 255, 0.55);
+  background: linear-gradient(160deg, rgba(14, 116, 144, 0.55), rgba(12, 22, 54, 0.95));
+}
+.ps99-pool-tile.is-mega-titanic, .ps99-pet-card.is-mega-titanic, .ps99-hatched-chip.is-mega-titanic {
+  border-color: #E879F9; box-shadow: 0 0 22px rgba(232, 121, 249, 0.72);
+  background: linear-gradient(145deg, rgba(126, 34, 206, 0.65), rgba(30, 27, 75, 0.96), rgba(6, 182, 212, 0.4));
+}
+.ps99-pet-card.is-dm, .ps99-machine-card.is-dm {
+  border-color: #C084FC; box-shadow: 0 0 18px rgba(168, 85, 247, 0.55);
+}
 .ps99-pet-card.equipped { border-color: #4ADE80; }
+.ps99-pet-card.ps99-undiscovered { opacity: 0.56; filter: saturate(0.18) brightness(0.75); }
 .ps99-eq-badge { position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 6px; background: #22C55E; font-size: 9px; font-weight: 700; }
+.ps99-dm-badge { position: absolute; top: 4px; right: 4px; padding: 1px 6px; border-radius: 6px; background: #9333EA; color: #FEF08A; font-size: 9px; font-weight: 700; }
 .ps99-pool-art, .ps99-pet-art, .ps99-hatched-art { width: 58px; height: 58px; }
-.ps99-pool-name, .ps99-pet-name { font-family: 'Russo One', sans-serif; font-size: 11.5px; }
-.ps99-pool-meta, .ps99-pet-pow { font-size: 10.5px; color: #BAE6FD; }
-.ps99-hatch-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.ps99-hatch-result { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
-.ps99-pets-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ps99-pool-name, .ps99-pet-name { font-family: 'Russo One', sans-serif; font-size: 11px; line-height: 1.2; }
+.ps99-pool-meta, .ps99-pet-pow { font-size: 10px; color: #BAE6FD; }
+.ps99-hatch-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 7px; margin-top: 6px; }
+.ps99-hatch-result { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+.ps99-pets-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ps99-toolbar-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .ps99-toolbar-info { font-size: 12.5px; color: #BAE6FD; }
-.ps99-pets-grid, .ps99-machine-grid, .ps99-upg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 9px; }
-.ps99-machine-note { padding: 10px 12px; border-radius: 11px; background: rgba(250, 204, 21, 0.14); border: 1.5px solid rgba(250, 204, 21, 0.5); font-size: 12px; color: #FEF3C7; }
+.ps99-pets-grid, .ps99-machine-grid, .ps99-upg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 9px; }
+.ps99-machine-note {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 11px; background: rgba(250, 204, 21, 0.14);
+  border: 1.5px solid rgba(250, 204, 21, 0.5); font-size: 12px; color: #FEF3C7;
+}
 .ps99-rebirth-card {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 12px 14px; border-radius: 14px;
@@ -304,6 +331,72 @@ html, body, #app {
 }
 .ps99-rebirth-card strong { font-family: 'Russo One', sans-serif; font-size: 14px; color: #FEF08A; }
 .ps99-rebirth-card p { font-size: 11.5px; color: #E2E8F0; margin-top: 3px; }
+
+/* PS99 50-LOCATIONS MAP, 50-EGG SHELF, INDEX & POTIONS */
+.ps99-map-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ps99-map-progress { flex: 1; min-width: 210px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #BAE6FD; }
+.ps99-progress-track { height: 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.9); overflow: hidden; border: 1px solid rgba(125, 211, 252, 0.4); }
+.ps99-progress-fill { height: 100%; background: linear-gradient(90deg, #4ADE80, #38BDF8, #E879F9, #FACC15); }
+.ps99-map-complete { padding: 6px 12px; border-radius: 10px; background: #FACC15; color: #1E1B4B; font-family: 'Russo One', sans-serif; font-size: 12px; }
+.ps99-map-biomes { display: flex; flex-direction: column; gap: 10px; }
+.ps99-map-biome { border-radius: 14px; border: 1.5px solid #38BDF8; background: rgba(10, 18, 46, 0.86); overflow: hidden; }
+.ps99-map-biome-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; font-family: 'Russo One', sans-serif; font-size: 12.5px; color: #FFFFFF; }
+.ps99-map-biome-head small { font-family: 'Rubik', sans-serif; font-size: 11px; color: #E2E8F0; }
+.ps99-map-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 8px; }
+@media (max-width: 640px) { .ps99-map-grid { grid-template-columns: repeat(2, 1fr); } }
+.ps99-map-tile {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px;
+  padding: 8px 5px; border-radius: 11px; border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 26, 62, 0.85); color: #FFFFFF; cursor: pointer;
+}
+.ps99-map-tile.unlocked { border-color: var(--biome-col, #4ADE80); }
+.ps99-map-tile.current { border-color: #FEF08A; background: linear-gradient(180deg, rgba(37, 99, 235, 0.72), rgba(15, 26, 62, 0.95)); box-shadow: 0 0 14px rgba(250, 204, 21, 0.55); }
+.ps99-map-tile.next-unlock { border-color: #FACC15; background: rgba(120, 53, 15, 0.45); }
+.ps99-map-tile.locked { opacity: 0.48; }
+.ps99-map-num { width: 24px; height: 24px; border-radius: 7px; background: var(--biome-col, #38BDF8); color: #0F172A; font-family: 'Russo One', sans-serif; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+.ps99-map-zname { font-family: 'Russo One', sans-serif; font-size: 10.5px; line-height: 1.15; }
+.ps99-map-tile small { font-size: 9.5px; color: #FDE68A; }
+
+.ps99-egg-shelf-wrap { display: flex; flex-direction: column; gap: 6px; }
+.ps99-egg-shelf-title { font-family: 'Russo One', sans-serif; font-size: 12px; color: #FDE68A; }
+.ps99-egg-shelf {
+  display: flex; gap: 6px; overflow-x: auto; padding: 6px 4px 8px;
+  background: rgba(8, 14, 38, 0.85); border-radius: 12px; border: 1.5px solid rgba(125, 211, 252, 0.35);
+}
+.ps99-egg-shelf-item {
+  flex: 0 0 56px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 5px 4px; border-radius: 10px; border: 1.5px solid rgba(125, 211, 252, 0.3);
+  background: rgba(18, 30, 72, 0.9); color: #FFFFFF; cursor: pointer;
+  font-family: 'Russo One', sans-serif; font-size: 10px;
+}
+.ps99-egg-shelf-item.active-egg { border-color: #FACC15; background: rgba(126, 34, 206, 0.65); box-shadow: 0 0 12px rgba(250, 204, 21, 0.55); }
+.ps99-egg-shelf-item.locked-egg { opacity: 0.45; }
+.ps99-egg-shelf-svg { width: 38px; height: 42px; }
+.ps99-egg-hero-bar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 14px; background: rgba(12, 22, 54, 0.9);
+  border: 1.5px solid rgba(232, 121, 249, 0.5);
+}
+.ps99-egg-hero-svg { width: 68px; height: 74px; flex-shrink: 0; }
+.ps99-egg-hero-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 3px; }
+.ps99-egg-hero-info strong { font-family: 'Russo One', sans-serif; font-size: 14px; color: #FEF08A; }
+.ps99-egg-hero-info small { font-size: 11px; color: #BAE6FD; }
+.ps99-egg-exclusives { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (max-width: 540px) { .ps99-egg-exclusives { grid-template-columns: 1fr; } }
+.ps99-tier-pill { padding: 2px 8px; border-radius: 7px; font-family: 'Russo One', sans-serif; font-size: 9px; background: #D97706; color: #FFF; }
+.ps99-tier-pill.is-titanic { background: #0284C7; }
+.ps99-tier-pill.is-mega-titanic { background: #9333EA; }
+
+.ps99-index-summary {
+  padding: 10px 12px; border-radius: 12px; background: rgba(12, 24, 58, 0.9);
+  border: 1.5px solid rgba(56, 189, 248, 0.45); font-size: 12px; color: #E0F2FE;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.ps99-index-milestones { display: flex; flex-wrap: wrap; gap: 5px; }
+.ps99-milestone-chip { padding: 3px 8px; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.4); font-size: 10px; color: #CBD5E1; }
+.ps99-milestone-chip.done { background: rgba(22, 163, 74, 0.45); border-color: #4ADE80; color: #DCFCE7; font-weight: 700; }
+.ps99-index-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.ps99-potions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
 
 /* ==================== GORILLA 3D FULLSCREEN HUD ==================== */
 .gorilla-screen {
@@ -331,6 +424,13 @@ html, body, #app {
 .gorilla-skins-btn {
   background: linear-gradient(180deg, #E879F9, #9333EA); border-color: #F5D0FE;
 }
+.gorilla-maps-btn {
+  background: linear-gradient(180deg, #38BDF8, #0284C7); border-color: #BAE6FD;
+}
+.gorilla-modes-btn {
+  background: linear-gradient(180deg, #FB923C, #EA580C); border-color: #FED7AA;
+}
+.gorilla-top-bar .ps99-top-left { flex-wrap: wrap; gap: 5px; }
 .curr-banana { border-color: rgba(250, 204, 21, 0.85); }
 
 .gorilla-match-strip {
@@ -838,7 +938,7 @@ html, body, #app {
 
 /* STYLE BOUTIQUE MODAL */
 .boutique-tabs {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 7px;
   padding: 10px 14px 0;
 }
 .boutique-tab {

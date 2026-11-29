@@ -1,8 +1,15 @@
-/* Gorilla 3D (Горилла 3D) — Wall-Climbing Parkour, Tag/Infection Gameplay, Skins & Hats, 30s Online Wait -> Spawn Smart Climbing Bots, Live Supabase Multiplayer */
+/* Gorilla 3D (Горилла 3D) — 4 Maps, 4 Game Modes (Infection, Classic Tag, Banana Hunt, Floor is Lava), Non-Climbable Boundaries, 1st-Person Animated Hands, Skins & Hats, 30s Bots & Supabase Online */
 window.GorillaGame = (function () {
   const { Mat4, hexToRgb } = window.Engine3D;
   const GW = window.GorillaWorld3D;
   const $ = id => document.getElementById(id);
+
+  const MODES = [
+    { id: 'infection', name: 'Заражение', desc: 'Лава заражает всех при касании! Когда все стали Лавой — новый раунд и бонус!' },
+    { id: 'tag', name: 'Догонялки', desc: 'Классика: 1 Лава-горилла догоняет остальных. Выживай и получай монеты!' },
+    { id: 'hunt', name: 'Охота за Бананами', desc: '90 секунд! Собери больше золотых бананов чем боты и выиграй +250 монет!' },
+    { id: 'floorlava', name: 'Пол — это Лава!', desc: 'Пол периодически заливается лавой! Забирайся высоко на деревья и стены!' }
+  ];
 
   const BOT_PROFILES = [
     { id: 'bot_1', name: 'Банан_Про', skinId: 'emerald', hatId: 'bandana' },
@@ -21,18 +28,21 @@ window.GorillaGame = (function () {
       bananas: 0,
       tags: 0,
       wins: 0,
-      invertCam: false
+      invertCam: false,
+      mapId: 'forest',
+      modeId: 'infection'
     };
   }
 
   let hostApi = null;
   let active = false;
+  const worldCache = {};
   let worldData = null;
   let bananaMesh = null;
+  let lavaPlaneMesh = null;
   const rigCache = {};
   const remoteInterp = {};
 
-  // Player Gorilla physics & climbing state
   const me = {
     x: 0, y: 1.5, z: 16,
     vx: 0, vy: 0, vz: 0,
@@ -57,7 +67,9 @@ window.GorillaGame = (function () {
   let holdClimbBtn = false;
   let holdJumpBtn = false;
 
-  // Matchmaking (30s wait for real online players -> unlock "Подобрать ботов"!)
+  // Matchmaking & Mode State
+  let currentMapId = 'forest';
+  let currentModeId = 'infection';
   let waitTimer = 30.0;
   let botsEnabled = false;
   let bots = [];
@@ -67,6 +79,16 @@ window.GorillaGame = (function () {
   let hudSyncTimer = 0;
   let subModalOpen = false;
   let subModalTab = 'skins';
+
+  // Mode-specific runtime timers & scores
+  let huntTimer = 90.0;
+  let huntMyScore = 0;
+  let lavaPhase = 'safe'; // 'safe' | 'warn' | 'lava'
+  let lavaPhaseTimer = 10.0;
+  let lavaWaveNum = 0;
+  let lavaHitCd = 0;
+  let lavaSafeWaveRewarded = false;
+  let infectionRoundResetTimer = 0;
 
   const matWorld = Mat4.create();
   const matTemp = Mat4.create();
@@ -89,9 +111,9 @@ window.GorillaGame = (function () {
     return st.gorilla;
   }
 
-  function getSkinById(id) {
-    return GW.SKINS.find(s => s.id === id) || GW.SKINS[0];
-  }
+  function getSkinById(id) { return GW.SKINS.find(s => s.id === id) || GW.SKINS[0]; }
+  function getMapById(id) { return GW.MAPS.find(m => m.id === id) || GW.MAPS[0]; }
+  function getModeById(id) { return MODES.find(m => m.id === id) || MODES[0]; }
 
   function getRig(skinId, hatId, isLava) {
     const renderer = hostApi.getRenderer();
@@ -104,17 +126,71 @@ window.GorillaGame = (function () {
     return rigCache[key];
   }
 
-  function ensureMeshes() {
+  function ensureMeshes(mapId) {
     const renderer = hostApi.getRenderer();
     if (!renderer) return false;
-    if (!worldData) {
-      worldData = GW.buildWorld(renderer);
-      bananaMesh = GW.buildBananaMesh(renderer);
+    const mid = mapId || currentMapId || 'forest';
+    if (!bananaMesh) bananaMesh = GW.buildBananaMesh(renderer);
+    if (!lavaPlaneMesh && GW.buildLavaPlaneMesh) lavaPlaneMesh = GW.buildLavaPlaneMesh(renderer);
+    if (!worldCache[mid]) {
+      worldCache[mid] = GW.buildWorld(renderer, mid);
+    }
+    if (worldData !== worldCache[mid]) {
+      worldData = worldCache[mid];
       bananas = worldData.bananaSpawns.map((pos, idx) => ({
-        id: idx, x: pos[0], y: pos[1], z: pos[2], cooldown: 0
+        id: idx, x: pos[0], y: pos[1], z: pos[2], cooldown: 0, mega: idx % 7 === 0
       }));
     }
     return true;
+  }
+
+  function resetModeState() {
+    huntTimer = 90.0;
+    huntMyScore = 0;
+    lavaPhase = 'safe';
+    lavaPhaseTimer = 10.0;
+    lavaWaveNum = 0;
+    lavaHitCd = 0;
+    lavaSafeWaveRewarded = false;
+    infectionRoundResetTimer = 0;
+    survivalTick = 0;
+    me.isLava = false;
+    me.tagImmune = 2.0;
+    bots.forEach((b, idx) => {
+      b.huntScore = 0;
+      b.isLava = (currentModeId === 'infection' || currentModeId === 'tag') && idx === 0;
+      b.tagImmune = 1.5;
+    });
+  }
+
+  function switchMap(mapId, silent) {
+    const m = getMapById(mapId);
+    currentMapId = m.id;
+    const gs = getGState();
+    gs.mapId = m.id;
+    ensureMeshes(m.id);
+    me.x = m.spawn[0]; me.y = m.spawn[1]; me.z = m.spawn[2];
+    me.vx = 0; me.vy = 0; me.vz = 0;
+    me.yaw = Math.PI;
+    camYaw = Math.PI;
+    camPitch = 0.04;
+    particles = [];
+    if (botsEnabled) spawnBots(true);
+    else resetModeState();
+    hostApi.scheduleSave();
+    updateHud();
+    if (!silent) hostApi.showToast('Карта: ' + m.name + '!', 'gold');
+  }
+
+  function switchMode(modeId, silent) {
+    const md = getModeById(modeId);
+    currentModeId = md.id;
+    const gs = getGState();
+    gs.modeId = md.id;
+    resetModeState();
+    hostApi.scheduleSave();
+    updateHud();
+    if (!silent) hostApi.showToast('Режим: ' + md.name + '!', 'gold');
   }
 
   function spawnParticles(x, y, z, colorHex, count) {
@@ -135,28 +211,26 @@ window.GorillaGame = (function () {
     }
   }
 
-  /* ==================== COLLISION & WALL-CLIMB PHYSICS ENGINE ==================== */
+  /* ==================== COLLISION & WALL-CLIMB PHYSICS (NO BOUNDARY CLIMBING!) ==================== */
   function resolveEntityPhysics(ent, dt, radius, height, wantsClimb) {
     ent.grounded = false;
     ent.wallActive = false;
     ent.wallNx = 0;
     ent.wallNz = 0;
 
-    // 1. Move X & Z first, check side walls & collect climb normal
     ent.x += ent.vx * dt;
     ent.z += ent.vz * dt;
 
-    // Arena outer safety clamp
-    const lim = 82.0;
-    if (ent.x < -lim) { ent.x = -lim; ent.wallActive = true; ent.wallNx = 1; ent.wallNz = 0; }
-    if (ent.x > lim) { ent.x = lim; ent.wallActive = true; ent.wallNx = -1; ent.wallNz = 0; }
-    if (ent.z < -lim) { ent.z = -lim; ent.wallActive = true; ent.wallNx = 0; ent.wallNz = 1; }
-    if (ent.z > lim) { ent.z = lim; ent.wallActive = true; ent.wallNx = 0; ent.wallNz = -1; }
+    // Outer Arena Boundary Clamp — STRICTLY NON-CLIMBABLE (по границам карты нельзя лазить!)
+    const lim = 81.8;
+    if (ent.x < -lim) { ent.x = -lim; if (ent.vx < 0) ent.vx = 0; }
+    if (ent.x > lim) { ent.x = lim; if (ent.vx > 0) ent.vx = 0; }
+    if (ent.z < -lim) { ent.z = -lim; if (ent.vz < 0) ent.vz = 0; }
+    if (ent.z > lim) { ent.z = lim; if (ent.vz > 0) ent.vz = 0; }
 
     const cols = worldData ? worldData.colliders : [];
     for (let i = 0; i < cols.length; i++) {
       const c = cols[i];
-      // Vertical overlap check for side wall collision (allow stepping up 0.65m lips)
       if (ent.y + height <= c.minY + 0.1 || ent.y >= c.maxY - 0.65) continue;
 
       if (c.type === 'box') {
@@ -165,7 +239,7 @@ window.GorillaGame = (function () {
         const dx = ent.x - closestX;
         const dz = ent.z - closestZ;
         const distSq = dx * dx + dz * dz;
-        const touchR = radius + 0.28; // slightly wider detection for crisp wall-climb feel!
+        const touchR = c.climbable ? (radius + 0.28) : radius;
         if (distSq < touchR * touchR) {
           let nx = 0, nz = 0;
           const dist = Math.sqrt(distSq);
@@ -198,7 +272,7 @@ window.GorillaGame = (function () {
         const dz = ent.z - c.z;
         const dist = Math.hypot(dx, dz) || 0.001;
         const minD = c.r + radius;
-        const touchD = minD + 0.30;
+        const touchD = c.climbable ? (minD + 0.30) : minD;
         if (dist < touchD) {
           const nx = dx / dist;
           const nz = dz / dist;
@@ -215,17 +289,16 @@ window.GorillaGame = (function () {
       }
     }
 
-    // 2. Wall Climbing vs Gravity
+    // Wall Climbing vs Gravity (only on climbable walls/trees/structures!)
     ent.climbing = !!(ent.wallActive && wantsClimb);
     if (ent.climbing) {
-      ent.vy = 11.8; // Smooth upward Gorilla wall-climb!
+      ent.vy = 11.8;
     } else if (ent.wallActive && ent.vy < -3.5) {
-      ent.vy = Math.max(ent.vy, -3.5); // Gentle wall-slide friction!
+      ent.vy = Math.max(ent.vy, -3.5);
     } else {
       ent.vy -= 28.5 * dt;
     }
 
-    // 3. Move Y & resolve solid floors / tops of trees, bridges, sky islands & cliffs
     const prevY = ent.y;
     ent.y += ent.vy * dt;
 
@@ -245,8 +318,6 @@ window.GorillaGame = (function () {
         insideXZ = Math.hypot(ent.x - c.x, ent.z - c.z) <= c.r + radius * 0.65;
       }
       if (!insideXZ) continue;
-
-      // Landing on top surface
       if (ent.vy <= 0 && prevY >= c.maxY - 0.75 && ent.y <= c.maxY) {
         ent.y = c.maxY;
         ent.vy = 0;
@@ -254,7 +325,6 @@ window.GorillaGame = (function () {
       }
     }
 
-    // 4. Bounce Pads!
     if (worldData && worldData.bouncePads) {
       for (const bp of worldData.bouncePads) {
         if (Math.hypot(ent.x - bp.x, ent.z - bp.z) < bp.r && Math.abs(ent.y - bp.y) < 1.2) {
@@ -269,8 +339,8 @@ window.GorillaGame = (function () {
     }
   }
 
-  /* ==================== SMART CLIMBING GORILLA BOTS ==================== */
-  function spawnBots() {
+  /* ==================== SMART CLIMBING GORILLA BOTS (MODE-AWARE AI!) ==================== */
+  function spawnBots(silent) {
     botsEnabled = true;
     bots = BOT_PROFILES.map((bp, idx) => {
       const a = (idx / BOT_PROFILES.length) * Math.PI * 2;
@@ -289,24 +359,24 @@ window.GorillaGame = (function () {
         wallNx: 0, wallNz: 0,
         climbing: false,
         armCycle: Math.random() * 6,
-        isLava: idx === 0, // First bot starts as Lava Monkey (Водящий)!
-        tagImmune: 1.2,
+        isLava: (currentModeId === 'infection' || currentModeId === 'tag') && idx === 0,
+        tagImmune: 1.5,
         targetX: 0, targetZ: 0,
         wanderTimer: 0.5 + Math.random() * 2.5,
-        jumpCd: 0
+        jumpCd: 0,
+        huntScore: 0
       };
     });
-    me.isLava = false;
-    me.tagImmune = 2.0;
-    window.GameAudio.playHatch();
-    hostApi.showToast('Подобрано 5 ботов-горилл! Убегай по стенам и деревьям от Лавы!', 'gold');
+    resetModeState();
+    if (!silent) {
+      window.GameAudio.playHatch();
+      hostApi.showToast('Подобрано 5 ботов-горилл! Режим: ' + getModeById(currentModeId).name, 'gold');
+    }
     updateHud();
   }
 
-  function updateBots(dt, timeSec) {
+  function updateBots(dt) {
     if (!botsEnabled || bots.length === 0) return;
-
-    // Collect all participants (player + bots) for smart tag chasing/fleeing
     const allEnts = [{ ref: me, isMe: true }, ...bots.map(b => ({ ref: b, isMe: false }))];
 
     for (const b of bots) {
@@ -317,56 +387,78 @@ window.GorillaGame = (function () {
       let goalZ = b.targetZ;
       let wantsClimb = false;
 
-      if (b.isLava) {
-        // Chase nearest non-Lava gorilla!
-        let bestD = 9999;
-        let prey = null;
+      if (currentModeId === 'hunt') {
+        // Race toward nearest available Golden Banana!
+        let bestD = 9999, bestBan = null;
+        for (const ban of bananas) {
+          if (ban.cooldown > 0) continue;
+          const d = Math.hypot(ban.x - b.x, ban.z - b.z) + Math.abs(ban.y - b.y) * 0.5;
+          if (d < bestD) { bestD = d; bestBan = ban; }
+        }
+        if (bestBan) {
+          goalX = bestBan.x; goalZ = bestBan.z;
+          if (bestBan.y > b.y + 1.4 && b.wallActive) wantsClimb = true;
+          if (Math.hypot(b.x - bestBan.x, (b.y + 1.1) - bestBan.y, b.z - bestBan.z) < 2.2) {
+            bestBan.cooldown = 16.0;
+            b.huntScore = (b.huntScore || 0) + (bestBan.mega ? 3 : 1);
+            spawnParticles(bestBan.x, bestBan.y, bestBan.z, '#FACC15', 10);
+          }
+        }
+      } else if (currentModeId === 'floorlava') {
+        // Climb high during warn/lava waves!
+        if ((lavaPhase === 'warn' || lavaPhase === 'lava') && b.y < 5.0) {
+          wantsClimb = b.wallActive;
+          goalX = 0; goalZ = 0;
+        } else {
+          b.wanderTimer -= dt;
+          if (b.wanderTimer <= 0) {
+            b.wanderTimer = 2.4 + Math.random() * 3.0;
+            b.targetX = (Math.random() - 0.5) * 60;
+            b.targetZ = (Math.random() - 0.5) * 60;
+          }
+          goalX = b.targetX; goalZ = b.targetZ;
+          if (b.wallActive) wantsClimb = true;
+        }
+        if (lavaPhase === 'lava' && b.y < 1.2) {
+          b.vy = 16.5;
+        }
+      } else if (b.isLava) {
+        let bestD = 9999, prey = null;
         for (const e of allEnts) {
           if (e.ref === b || e.ref.isLava) continue;
           const d = Math.hypot(e.ref.x - b.x, e.ref.z - b.z) + Math.abs(e.ref.y - b.y) * 0.7;
           if (d < bestD) { bestD = d; prey = e.ref; }
         }
         if (prey) {
-          goalX = prey.x;
-          goalZ = prey.z;
+          goalX = prey.x; goalZ = prey.z;
           if (prey.y > b.y + 1.8 && b.wallActive) wantsClimb = true;
         }
       } else {
-        // Flee from nearest Lava gorilla OR parkour toward high trees/canyon!
-        let nearestLava = null;
-        let bestLavaD = 9999;
+        let nearestLava = null, bestLavaD = 9999;
         for (const e of allEnts) {
           if (!e.ref.isLava) continue;
           const d = Math.hypot(e.ref.x - b.x, e.ref.z - b.z);
           if (d < bestLavaD) { bestLavaD = d; nearestLava = e.ref; }
         }
         if (nearestLava && bestLavaD < 26) {
-          const fx = b.x - nearestLava.x;
-          const fz = b.z - nearestLava.z;
+          const fx = b.x - nearestLava.x, fz = b.z - nearestLava.z;
           const fd = Math.hypot(fx, fz) || 1;
           goalX = b.x + (fx / fd) * 20;
           goalZ = b.z + (fz / fd) * 20;
-          if (b.wallActive) wantsClimb = true; // Smartly climbs walls to escape!
+          if (b.wallActive) wantsClimb = true;
         } else {
           b.wanderTimer -= dt;
           if (b.wanderTimer <= 0) {
             b.wanderTimer = 2.6 + Math.random() * 3.5;
-            const spots = [
-              [0, 0], [-18, 20], [18, 22], [52, -4], [-52, -10],
-              [44, 24], [-48, 10], [22, -12], [-24, -4], [0, 34]
-            ];
-            const pick = spots[Math.floor(Math.random() * spots.length)];
-            b.targetX = pick[0] + (Math.random() - 0.5) * 10;
-            b.targetZ = pick[1] + (Math.random() - 0.5) * 10;
+            b.targetX = (Math.random() - 0.5) * 85;
+            b.targetZ = (Math.random() - 0.5) * 85;
           }
-          goalX = b.targetX;
-          goalZ = b.targetZ;
+          goalX = b.targetX; goalZ = b.targetZ;
           if (b.wallActive && Math.random() < 0.7) wantsClimb = true;
         }
       }
 
-      const dx = goalX - b.x;
-      const dz = goalZ - b.z;
+      const dx = goalX - b.x, dz = goalZ - b.z;
       const dist = Math.hypot(dx, dz) || 1;
       const spd = b.isLava ? 13.8 : 12.2;
       b.vx += ((dx / dist) * spd - b.vx) * Math.min(1, dt * 7);
@@ -380,60 +472,141 @@ window.GorillaGame = (function () {
 
       resolveEntityPhysics(b, dt, 0.85, 2.2, wantsClimb);
       b.armCycle += dt * (b.climbing ? 14 : (Math.hypot(b.vx, b.vz) > 1.5 ? 11 : 2.5));
-
-      if (b.isLava && Math.random() < dt * 6) {
-        spawnParticles(b.x, b.y + 1.1, b.z, '#FF5500', 1);
-      }
+      if (b.isLava && Math.random() < dt * 6) spawnParticles(b.x, b.y + 1.1, b.z, '#FF5500', 1);
     }
 
-    // Tagging check between Player & Bots!
-    for (const b of bots) {
-      const d = Math.hypot(b.x - me.x, b.y - me.y, b.z - me.z);
-      if (d < 2.25) {
-        if (b.isLava && !me.isLava && me.tagImmune <= 0) {
-          // Bot tagged player -> Player becomes Lava!
-          b.isLava = false;
-          b.tagImmune = 3.0;
-          me.isLava = true;
-          me.tagImmune = 2.0;
-          window.GameAudio.playMount();
-          spawnParticles(me.x, me.y + 1.4, me.z, '#FF4500', 24);
-          hostApi.showToast(b.name + ' осалил тебя! Теперь ТЫ — Лава! Догоняй!', 'violet');
-          updateHud();
-        } else if (me.isLava && !b.isLava && b.tagImmune <= 0) {
-          // Player tagged bot -> Reward coins & switch Lava!
-          me.isLava = false;
-          me.tagImmune = 2.8;
-          b.isLava = true;
-          b.tagImmune = 3.0;
-          const gs = getGState();
-          gs.tags = (gs.tags || 0) + 1;
-          hostApi.addBonusCoins(60);
-          hostApi.scheduleSave();
-          window.GameAudio.playCoin();
-          spawnParticles(b.x, b.y + 1.4, b.z, '#FACC15', 26);
-          hostApi.showToast('Ты осалил ' + b.name + '! +60 монет!', 'gold');
-          updateHud();
-        }
-      }
-    }
-
-    // Bot-to-Bot tag check
-    for (let i = 0; i < bots.length; i++) {
-      for (let j = i + 1; j < bots.length; j++) {
-        const a = bots[i], b = bots[j];
-        if (a.isLava === b.isLava) continue;
-        if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 2.1) {
-          if (a.isLava && b.tagImmune <= 0) {
-            a.isLava = false; a.tagImmune = 3.0;
-            b.isLava = true; b.tagImmune = 2.5;
-            spawnParticles(b.x, b.y + 1.3, b.z, '#FF5500', 14);
-          } else if (b.isLava && a.tagImmune <= 0) {
-            b.isLava = false; b.tagImmune = 3.0;
-            a.isLava = true; a.tagImmune = 2.5;
-            spawnParticles(a.x, a.y + 1.3, a.z, '#FF5500', 14);
+    // Tagging / Infection checks
+    if (currentModeId === 'infection' || currentModeId === 'tag') {
+      const isInf = currentModeId === 'infection';
+      for (const b of bots) {
+        const d = Math.hypot(b.x - me.x, b.y - me.y, b.z - me.z);
+        if (d < 2.25) {
+          if (b.isLava && !me.isLava && me.tagImmune <= 0) {
+            if (!isInf) { b.isLava = false; b.tagImmune = 3.0; }
+            me.isLava = true;
+            me.tagImmune = 2.0;
+            window.GameAudio.playMount();
+            spawnParticles(me.x, me.y + 1.4, me.z, '#FF4500', 24);
+            hostApi.showToast(isInf ? (b.name + ' заразил тебя! Теперь ты тоже ЛАВА!') : (b.name + ' осалил тебя! Догоняй!'), 'violet');
+            updateHud();
+          } else if (me.isLava && !b.isLava && b.tagImmune <= 0) {
+            if (!isInf) { me.isLava = false; me.tagImmune = 2.8; }
+            b.isLava = true;
+            b.tagImmune = 3.0;
+            const gs = getGState();
+            gs.tags = (gs.tags || 0) + 1;
+            hostApi.addBonusCoins(60);
+            hostApi.scheduleSave();
+            window.GameAudio.playCoin();
+            spawnParticles(b.x, b.y + 1.4, b.z, '#FACC15', 26);
+            hostApi.showToast((isInf ? 'Заражён ' : 'Осален ') + b.name + '! +60 монет!', 'gold');
+            updateHud();
           }
         }
+      }
+
+      for (let i = 0; i < bots.length; i++) {
+        for (let j = i + 1; j < bots.length; j++) {
+          const a = bots[i], b = bots[j];
+          if (a.isLava === b.isLava) continue;
+          if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 2.1) {
+            if (a.isLava && b.tagImmune <= 0) {
+              if (!isInf) { a.isLava = false; a.tagImmune = 3.0; }
+              b.isLava = true; b.tagImmune = 2.5;
+              spawnParticles(b.x, b.y + 1.3, b.z, '#FF5500', 14);
+            } else if (b.isLava && a.tagImmune <= 0) {
+              if (!isInf) { b.isLava = false; b.tagImmune = 3.0; }
+              a.isLava = true; a.tagImmune = 2.5;
+              spawnParticles(a.x, a.y + 1.3, a.z, '#FF5500', 14);
+            }
+          }
+        }
+      }
+
+      // Infection round complete check!
+      if (isInf) {
+        const allInfected = me.isLava && bots.every(b => b.isLava);
+        if (allInfected && infectionRoundResetTimer <= 0) {
+          infectionRoundResetTimer = 3.0;
+          hostApi.addBonusCoins(90);
+          hostApi.scheduleSave();
+          window.GameAudio.playHatch();
+          hostApi.showToast('Все заражены! +90 монет! Новый раунд через 3с...', 'gold');
+        }
+      }
+    }
+  }
+
+  /* ==================== MODE-SPECIFIC TIMERS (BANANA HUNT & FLOOR IS LAVA) ==================== */
+  function updateModeRules(dt, remoteCount) {
+    if (currentModeId === 'infection' && infectionRoundResetTimer > 0) {
+      infectionRoundResetTimer -= dt;
+      if (infectionRoundResetTimer <= 0) {
+        resetModeState();
+        if (bots.length > 0) bots[Math.floor(Math.random() * bots.length)].isLava = true;
+        hostApi.showToast('Новый раунд Заражения начался! Убегай!', 'gold');
+      }
+    }
+
+    if (currentModeId === 'hunt') {
+      huntTimer -= dt;
+      if (huntTimer <= 0) {
+        const bestBot = bots.reduce((mx, b) => Math.max(mx, b.huntScore || 0), 0);
+        const won = huntMyScore >= bestBot && huntMyScore > 0;
+        const reward = won ? 250 : 60;
+        const gs = getGState();
+        if (won) gs.wins = (gs.wins || 0) + 1;
+        hostApi.addBonusCoins(reward);
+        hostApi.scheduleSave();
+        window.GameAudio.playHatch();
+        hostApi.showToast(won ? ('ПОБЕДА в Охоте! ' + huntMyScore + ' очков (+250 монет!)') : ('Раунд окончен! Твои очки: ' + huntMyScore + ' (+60 монет)'), 'gold');
+        resetModeState();
+      }
+    } else if (currentModeId === 'floorlava') {
+      if (lavaHitCd > 0) lavaHitCd -= dt;
+      lavaPhaseTimer -= dt;
+      if (lavaPhase === 'safe' && lavaPhaseTimer <= 0) {
+        lavaPhase = 'warn';
+        lavaPhaseTimer = 4.5;
+        lavaSafeWaveRewarded = false;
+        window.GameAudio.playMount();
+        hostApi.showToast('ВНИМАНИЕ! Пол станет ЛАВОЙ через 4с! Лезь выше!', 'violet');
+      } else if (lavaPhase === 'warn' && lavaPhaseTimer <= 0) {
+        lavaPhase = 'lava';
+        lavaPhaseTimer = 7.5;
+        lavaWaveNum++;
+      } else if (lavaPhase === 'lava') {
+        if (me.y < 1.25 && lavaHitCd <= 0) {
+          lavaHitCd = 1.2;
+          me.vy = 18.5;
+          me.grounded = false;
+          lavaSafeWaveRewarded = true; // touched lava -> no bonus this wave
+          spawnParticles(me.x, me.y + 0.5, me.z, '#FF4500', 22);
+          window.GameAudio.playMount();
+          hostApi.showToast('ОЙ! Лава обожгла! Запрыгни на дерево или стену!', 'violet');
+        }
+        if (lavaPhaseTimer <= 0) {
+          lavaPhase = 'safe';
+          lavaPhaseTimer = 9.0;
+          if (!lavaSafeWaveRewarded) {
+            const gs = getGState();
+            gs.wins = (gs.wins || 0) + 1;
+            hostApi.addBonusCoins(55);
+            hostApi.scheduleSave();
+            window.GameAudio.playCoin();
+            hostApi.showToast('Волна #' + lavaWaveNum + ' пройдена! +55 монет!', 'gold');
+          }
+        }
+      }
+    } else if ((botsEnabled || remoteCount > 0) && !me.isLava) {
+      survivalTick += dt;
+      if (survivalTick >= 15.0) {
+        survivalTick = 0;
+        const gs = getGState();
+        gs.wins = (gs.wins || 0) + 1;
+        hostApi.addBonusCoins(35);
+        hostApi.scheduleSave();
+        hostApi.showToast('Выживание +15с! +35 монет', 'gold');
       }
     }
   }
@@ -451,10 +624,7 @@ window.GorillaGame = (function () {
   function getOnlineSyncPayload() {
     const gs = getGState();
     return {
-      x: me.x,
-      y: me.y,
-      z: me.z,
-      yaw: me.yaw,
+      x: me.x, y: me.y, z: me.z, yaw: me.yaw,
       petId: 'gorilla_tag:' + (gs.skinId || 'classic'),
       petNeon: me.isLava ? 1 : 0,
       heroOutfit: getSkinById(gs.skinId).fur,
@@ -463,11 +633,10 @@ window.GorillaGame = (function () {
     };
   }
 
-  /* ==================== PLAYER ACTIONS: JUMP / WALL-BOUNCE / SLAP BOOST ==================== */
+  /* ==================== PLAYER ACTIONS: JUMP / WALL-BOUNCE / LEAP ==================== */
   function triggerJumpOrWallBounce() {
     if (!active) return;
     if (me.wallActive && !me.grounded) {
-      // Authentic Gorilla Tag Wall-Bounce! Launches UP + AWAY from the wall
       me.vy = 16.5;
       me.vx = me.wallNx * 14.5 + Math.sin(camYaw) * 4.5;
       me.vz = me.wallNz * 14.5 + Math.cos(camYaw) * 4.5;
@@ -484,8 +653,7 @@ window.GorillaGame = (function () {
   function triggerGorillaLeap() {
     if (!active || me.boostCd > 0) return;
     me.boostCd = 2.6;
-    const fx = Math.sin(camYaw);
-    const fz = Math.cos(camYaw);
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     me.vx = fx * 24.0;
     me.vz = fz * 24.0;
     me.vy = Math.max(me.vy, 11.5);
@@ -497,18 +665,16 @@ window.GorillaGame = (function () {
   /* ==================== MAIN 3D FRAME UPDATE & RENDER ==================== */
   function updateAndRender(dt, timeSec) {
     if (!active || !hostApi) return;
-    if (!ensureMeshes()) return;
+    if (!ensureMeshes(currentMapId)) return;
     const renderer = hostApi.getRenderer();
 
-    // 1. Check real online players & 30-second countdown for "Подобрать ботов"
     const remoteGorillas = getRemoteGorillas();
     if (remoteGorillas.length === 0 && !botsEnabled && waitTimer > 0) {
       waitTimer = Math.max(0, waitTimer - dt);
     }
 
-    // 2. Player movement input (Joystick + WASD)
-    let mx = joy.dx;
-    let my = joy.dy;
+    // Player movement input (Joystick + WASD)
+    let mx = joy.dx, my = joy.dy;
     if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) my += 1;
     if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
@@ -516,10 +682,8 @@ window.GorillaGame = (function () {
     const mag = Math.hypot(mx, my);
     if (mag > 1) { mx /= mag; my /= mag; }
 
-    const fwdX = Math.sin(camYaw);
-    const fwdZ = Math.cos(camYaw);
-    const rightX = -Math.cos(camYaw);
-    const rightZ = Math.sin(camYaw);
+    const fwdX = Math.sin(camYaw), fwdZ = Math.cos(camYaw);
+    const rightX = -Math.cos(camYaw), rightZ = Math.sin(camYaw);
     const moveX = rightX * mx - fwdX * my;
     const moveZ = rightZ * mx - fwdZ * my;
 
@@ -540,7 +704,6 @@ window.GorillaGame = (function () {
     if (me.boostCd > 0) me.boostCd = Math.max(0, me.boostCd - dt);
     if (me.tagImmune > 0) me.tagImmune = Math.max(0, me.tagImmune - dt);
 
-    // Wall climbing triggers when holding Climb button, Shift, Jump near wall, OR pushing forward into a wall while airborne!
     const pushingForward = my < -0.45;
     const wantsClimb = holdClimbBtn || !!keys['ShiftLeft'] || !!keys['ShiftRight'] ||
       ((holdJumpBtn || !!keys['Space']) && me.wallActive) ||
@@ -558,43 +721,32 @@ window.GorillaGame = (function () {
       me.armCycle += dt * 2.2;
     }
 
-    if (me.isLava && Math.random() < dt * 8) {
-      spawnParticles(me.x, me.y + 1.1, me.z, '#FF5500', 1);
-    }
+    if (me.isLava && Math.random() < dt * 8) spawnParticles(me.x, me.y + 1.1, me.z, '#FF5500', 1);
 
-    // 3. Survival reward ticks when playing against bots or online players
-    if ((botsEnabled || remoteGorillas.length > 0) && !me.isLava) {
-      survivalTick += dt;
-      if (survivalTick >= 15.0) {
-        survivalTick = 0;
-        const gs = getGState();
-        gs.wins = (gs.wins || 0) + 1;
-        hostApi.addBonusCoins(35);
-        hostApi.scheduleSave();
-        hostApi.showToast('Выживание +15с! +35 монет', 'gold');
-      }
-    }
+    // Mode timers & rules
+    updateModeRules(dt, remoteGorillas.length);
 
-    // 4. Collectible 3D Golden Bananas
+    // Collectible 3D Golden Bananas
     for (const ban of bananas) {
       if (ban.cooldown > 0) { ban.cooldown -= dt; continue; }
-      if (Math.hypot(me.x - ban.x, (me.y + 1.1) - ban.y, me.z - ban.z) < 2.2) {
-        ban.cooldown = 18.0;
+      if (Math.hypot(me.x - ban.x, (me.y + 1.1) - ban.y, me.z - ban.z) < 2.25) {
+        ban.cooldown = currentModeId === 'hunt' ? 12.0 : 18.0;
         const gs = getGState();
-        gs.bananas = (gs.bananas || 0) + 1;
-        hostApi.addBonusCoins(25);
+        const pts = ban.mega ? 3 : 1;
+        const coins = ban.mega ? 65 : 25;
+        gs.bananas = (gs.bananas || 0) + pts;
+        if (currentModeId === 'hunt') huntMyScore += pts;
+        hostApi.addBonusCoins(coins);
         hostApi.scheduleSave();
         window.GameAudio.playCoin();
-        spawnParticles(ban.x, ban.y, ban.z, '#FACC15', 18);
-        hostApi.showToast('Золотой банан! +25 монет', 'gold');
+        spawnParticles(ban.x, ban.y, ban.z, ban.mega ? '#FF3B8D' : '#FACC15', ban.mega ? 26 : 16);
+        hostApi.showToast((ban.mega ? 'МЕГА Банан! +' : 'Золотой банан! +') + coins + ' монет', 'gold');
         updateHud();
       }
     }
 
-    // 5. Update smart climbing bots
-    updateBots(dt, timeSec);
+    updateBots(dt);
 
-    // 6. Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
@@ -602,7 +754,7 @@ window.GorillaGame = (function () {
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // 7. 3D CAMERA (Immersive Gorilla Tag 1st-Person by default, optional 3rd-Person toggle!)
+    // 3D Camera
     let eyeX, eyeY, eyeZ, lookX, lookY, lookZ;
     const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     const sy = Math.sin(camYaw), cy = Math.cos(camYaw);
@@ -628,19 +780,26 @@ window.GorillaGame = (function () {
 
     renderer.beginFrame([eyeX, eyeY, eyeZ], [lookX, lookY, lookZ], timeSec);
 
-    // Draw huge scenic 3D world
+    // Draw Current 3D Map
     Mat4.fromTRS(matWorld, 0, 0, 0, 0, 0, 0, 1, 1, 1);
     renderer.drawMesh(worldData.mesh, matWorld);
 
-    // Draw spinning 3D Golden Bananas
+    // Floor-is-Lava rising glowing magma plane!
+    if (currentModeId === 'floorlava' && lavaPlaneMesh && (lavaPhase === 'lava' || lavaPhase === 'warn')) {
+      const ly = lavaPhase === 'lava' ? (0.45 + Math.sin(timeSec * 5) * 0.12) : (0.14 + Math.sin(timeSec * 12) * 0.04);
+      Mat4.fromTRS(matTemp, 0, ly, 0, 0, 0, 0, 1, 1, 1);
+      renderer.drawMesh(lavaPlaneMesh, matTemp, 1, lavaPhase === 'lava' ? '#FF4500' : '#FACC15');
+    }
+
+    // Draw Spinning 3D Bananas
     for (const ban of bananas) {
       if (ban.cooldown > 0) continue;
       const bob = Math.sin(timeSec * 3.4 + ban.id) * 0.32;
-      Mat4.fromTRS(matTemp, ban.x, ban.y + bob, ban.z, 0.25, timeSec * 2.2 + ban.id, 0, 1.1, 1.1, 1.1);
-      renderer.drawMesh(bananaMesh, matTemp, 1, '#FACC15');
+      const sc = ban.mega ? 1.65 : 1.1;
+      Mat4.fromTRS(matTemp, ban.x, ban.y + bob, ban.z, 0.25, timeSec * 2.2 + ban.id, 0, sc, sc, sc);
+      renderer.drawMesh(bananaMesh, matTemp, ban.mega ? 2 : 1, ban.mega ? '#FF3B8D' : '#FACC15');
     }
 
-    // Helper: Render articulated 3D Gorilla (Body + Animated Swinging/Climbing Arms!)
     const shadowMesh = hostApi.getShadowMesh();
     function drawGorilla(ent, skinId, hatId, isLava) {
       const rig = getRig(skinId, hatId, isLava);
@@ -652,7 +811,6 @@ window.GorillaGame = (function () {
         Mat4.fromTRS(matTemp, ent.x, 0.16, ent.z, 0, 0, 0, 1.05, 1, 1.05);
         renderer.drawMesh(shadowMesh, matTemp);
       }
-
       Mat4.fromTRS(matTemp, ent.x, ent.y, ent.z, climbPitch, ent.yaw, 0, 1.0, 1.0, 1.0);
       renderer.drawMesh(rig.body, matTemp, rig.neonMode, rig.neonColor);
 
@@ -667,21 +825,15 @@ window.GorillaGame = (function () {
       renderer.drawMesh(rig.armR, mAR, rig.neonMode, rig.neonColor);
     }
 
-    // Helper: Authentic, Bold, Depth-Cleared 1st-Person Gorilla Hands/Forearms!
     function drawFirstPersonHands(skinId, hatId, isLava) {
       const rig = getRig(skinId, hatId, isLava);
       if (!rig || !rig.fpHandL || !rig.fpHandR) return;
-      // Clear depth buffer so 1st-person Gorilla hands NEVER clip into walls, trees, or cliffs!
       if (typeof renderer.clearDepth === 'function') renderer.clearDepth();
 
-      // Camera forward, right, and up orthonormal basis
       const fx = sy * cp, fy = -sp, fz = cy * cp;
       const rx = -cy, ry = 0, rz = sy;
-      const ux = ry * fz - rz * fy;
-      const uy = rz * fx - rx * fz;
-      const uz = rx * fy - ry * fx;
+      const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
 
-      // Adapt horizontal placement to viewport aspect so both hands stay clearly visible in landscape & portrait
       const cssW = window.innerWidth || 800;
       const cssH = Math.max(1, window.innerHeight || 450);
       const aspect = Math.max(0.5, Math.min(2.25, cssW / cssH));
@@ -694,34 +846,26 @@ window.GorillaGame = (function () {
       const rWave = -Math.sin(cyc);
 
       function drawSideHand(side, wave, mesh) {
-        let fwdOff = 1.08;
-        let sideOff = side * baseSide;
-        let upOff = -0.25;
-        let handPitch = camPitch - 0.14;
-        let handYaw = camYaw + side * 0.16;
-        let handRoll = side * 0.14;
+        let fwdOff = 1.08, sideOff = side * baseSide, upOff = -0.25;
+        let handPitch = camPitch - 0.14, handYaw = camYaw + side * 0.16, handRoll = side * 0.14;
 
         if (me.climbing) {
-          // Energetic alternating Gorilla hand-over-hand wall climb right in front of view!
           fwdOff = 1.06 + Math.max(0, wave) * 0.22;
           sideOff = side * (baseSide * 0.84);
           upOff = -0.04 + wave * 0.24;
           handPitch = camPitch - 0.48 - wave * 0.28;
           handYaw = camYaw + side * 0.22;
         } else if (!me.grounded) {
-          // Airborne Gorilla leap pose — both big hands reaching forward & upward!
           fwdOff = 1.14;
           sideOff = side * (baseSide * 0.94);
           upOff = -0.14 + Math.min(0.16, Math.max(-0.14, me.vy * 0.012));
           handPitch = camPitch - 0.30;
         } else if (isMoving) {
-          // Authentic Gorilla knuckle-run alternating pump!
           fwdOff = 1.06 + wave * 0.24;
           upOff = -0.24 + Math.abs(wave) * 0.12;
           handPitch = camPitch - 0.12 + wave * 0.22;
           handRoll = side * (0.14 + wave * 0.08);
         } else {
-          // Clear, unmistakable idle Gorilla stance with gentle breathing sway
           upOff = -0.25 + Math.sin(timeSec * 2.4 + side) * 0.025;
           fwdOff = 1.06 + Math.cos(timeSec * 2.4 + side) * 0.02;
         }
@@ -739,55 +883,38 @@ window.GorillaGame = (function () {
       drawSideHand(1, rWave, rig.fpHandR);
     }
 
-    // Draw Player Gorilla in 3rd-person before bots/remotes
     const gs = getGState();
-    if (!me.firstPerson) {
-      drawGorilla(me, gs.skinId, gs.hatId, me.isLava);
-    }
+    if (!me.firstPerson) drawGorilla(me, gs.skinId, gs.hatId, me.isLava);
+    for (const b of bots) drawGorilla(b, b.skinId, b.hatId, b.isLava);
 
-    // Draw Smart Climbing Bots
-    for (const b of bots) {
-      drawGorilla(b, b.skinId, b.hatId, b.isLava);
-    }
-
-    // Draw Live Remote Online Players in Gorilla 3D!
     const renderedRemotes = [];
     for (const rp of remoteGorillas) {
       const id = rp.player_id;
-      const tx = Math.max(-84, Math.min(84, Number(rp.x) || 0));
+      const tx = Math.max(-82, Math.min(82, Number(rp.x) || 0));
       const ty = Math.max(0.12, Math.min(55, Number(rp.y) || 0.25));
-      const tz = Math.max(-84, Math.min(84, Number(rp.z) || 0));
+      const tz = Math.max(-82, Math.min(82, Number(rp.z) || 0));
       const tyaw = Number(rp.yaw) || 0;
       if (!remoteInterp[id]) {
         remoteInterp[id] = { x: tx, y: ty, z: tz, yaw: tyaw, armCycle: 0 };
       } else {
         const ri = remoteInterp[id];
         const moveD = Math.hypot(tx - ri.x, tz - ri.z);
-        ri.x += (tx - ri.x) * 0.16;
-        ri.y += (ty - ri.y) * 0.16;
-        ri.z += (tz - ri.z) * 0.16;
+        ri.x += (tx - ri.x) * 0.16; ri.y += (ty - ri.y) * 0.16; ri.z += (tz - ri.z) * 0.16;
         ri.yaw += (tyaw - ri.yaw) * 0.18;
         ri.armCycle += dt * (moveD > 0.15 ? 11 : 2.5);
       }
       const ri = remoteInterp[id];
       const skinId = String(rp.pet_id || '').startsWith('gorilla_tag:')
-        ? String(rp.pet_id).slice('gorilla_tag:'.length)
-        : 'classic';
+        ? String(rp.pet_id).slice('gorilla_tag:'.length) : 'classic';
       const isLava = Number(rp.pet_neon) === 1;
-      drawGorilla(ri, skinId, rp.hero_hat || 'none', isLava, false);
+      drawGorilla(ri, skinId, rp.hero_hat || 'none', isLava);
       renderedRemotes.push({ name: rp.nickname || 'Игрок', x: ri.x, y: ri.y, z: ri.z, isLava });
     }
 
     renderer.drawParticles(particles);
-
-    // Draw 1st-Person Gorilla Hands LAST in depth-cleared viewmodel pass so they are always sharp & visible!
-    if (me.firstPerson) {
-      drawFirstPersonHands(gs.skinId, gs.hatId, me.isLava);
-    }
-
+    if (me.firstPerson) drawFirstPersonHands(gs.skinId, gs.hatId, me.isLava);
     renderer.endFrame();
 
-    // 8. Draw 3D-projected Nameplates & Wall-Climb Indicator on transparent overlay canvas
     drawOverlay(renderer, renderedRemotes);
 
     hudSyncTimer -= dt;
@@ -800,18 +927,17 @@ window.GorillaGame = (function () {
   function drawOverlay(renderer, renderedRemotes) {
     const ov = $('gorillaOverlayCanvas');
     if (!ov) return;
-    const w = window.innerWidth || 640;
-    const h = window.innerHeight || 360;
+    const w = window.innerWidth || 640, h = window.innerHeight || 360;
     if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
     const ctx = ov.getContext('2d');
     ctx.clearRect(0, 0, w, h);
     if (subModalOpen) return;
 
-    function drawTag(x, y, z, label, isLava, isBot) {
+    function drawTag(x, y, z, label, isLava, isBot, extra) {
       const p = renderer.projectToScreen(x, y + 2.95, z);
       if (!p.visible) return;
       ctx.font = '700 12px "Russo One", sans-serif';
-      const text = isLava ? ('ЛАВА • ' + label) : label;
+      const text = isLava ? ('ЛАВА • ' + label) : (extra ? (label + ' • ' + extra) : label);
       const tw = ctx.measureText(text).width + 18;
       ctx.fillStyle = isLava ? 'rgba(154, 24, 12, 0.88)' : (isBot ? 'rgba(15, 28, 66, 0.82)' : 'rgba(14, 74, 48, 0.85)');
       ctx.strokeStyle = isLava ? '#FACC15' : (isBot ? '#7DD3FC' : '#4ADE80');
@@ -827,13 +953,11 @@ window.GorillaGame = (function () {
       ctx.fillText(text, p.x, p.y - 1);
     }
 
-    for (const b of bots) drawTag(b.x, b.y, b.z, b.name, b.isLava, true);
-    for (const r of renderedRemotes) drawTag(r.x, r.y, r.z, r.name, r.isLava, false);
+    for (const b of bots) drawTag(b.x, b.y, b.z, b.name, b.isLava, true, currentModeId === 'hunt' ? String(b.huntScore || 0) : '');
+    for (const r of renderedRemotes) drawTag(r.x, r.y, r.z, r.name, r.isLava, false, '');
 
-    // Sleek 1st-Person Crosshair & Wall-Grip Reticle
     if (me.firstPerson) {
-      const cx = w * 0.5;
-      const cy = h * 0.5;
+      const cx = w * 0.5, cy = h * 0.5;
       ctx.save();
       ctx.strokeStyle = me.climbing ? '#4ADE80' : (me.wallActive ? '#FACC15' : 'rgba(255,255,255,0.72)');
       ctx.fillStyle = me.climbing ? '#4ADE80' : (me.wallActive ? '#FACC15' : 'rgba(255,255,255,0.9)');
@@ -843,18 +967,14 @@ window.GorillaGame = (function () {
       ctx.fill();
       if (me.wallActive) {
         const rr = me.climbing ? 15 : 12;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rr, -0.7, 0.7);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(cx, cy, rr, Math.PI - 0.7, Math.PI + 0.7);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, rr, -0.7, 0.7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, rr, Math.PI - 0.7, Math.PI + 0.7); ctx.stroke();
       }
       ctx.restore();
     }
   }
 
-  /* ==================== HUD & 30-SECOND BOT MATCHMAKING UI ==================== */
+  /* ==================== HUD & MODE/MAP INDICATORS ==================== */
   function updateHud(remoteCount) {
     if (!hostApi) return;
     const st = hostApi.getState();
@@ -868,9 +988,30 @@ window.GorillaGame = (function () {
 
     const roleEl = $('gorillaRoleBadge');
     if (roleEl) {
-      roleEl.textContent = me.isLava ? 'ТЫ: ЛАВА (ДОГОНЯЙ!)' : 'ТЫ: ВЫЖИВШИЙ';
-      roleEl.classList.toggle('is-lava', me.isLava);
+      if (currentModeId === 'hunt') {
+        roleEl.textContent = 'ОХОТА: ' + huntMyScore + ' • ' + Math.ceil(huntTimer) + 'с';
+        roleEl.classList.remove('is-lava');
+      } else if (currentModeId === 'floorlava') {
+        if (lavaPhase === 'lava') {
+          roleEl.textContent = 'ПОЛ-ЛАВА! (' + Math.ceil(lavaPhaseTimer) + 'с)';
+          roleEl.classList.add('is-lava');
+        } else if (lavaPhase === 'warn') {
+          roleEl.textContent = 'ЛЕЗЬ ВЫШЕ! ' + Math.ceil(lavaPhaseTimer) + 'с';
+          roleEl.classList.add('is-lava');
+        } else {
+          roleEl.textContent = 'ВОЛНА #' + (lavaWaveNum + 1) + ' • ' + Math.ceil(lavaPhaseTimer) + 'с';
+          roleEl.classList.remove('is-lava');
+        }
+      } else {
+        roleEl.textContent = me.isLava ? 'ТЫ: ЛАВА (ДОГОНЯЙ!)' : 'ТЫ: ВЫЖИВШИЙ';
+        roleEl.classList.toggle('is-lava', me.isLava);
+      }
     }
+
+    const mapBtn = $('btnGorillaMaps');
+    if (mapBtn) mapBtn.textContent = 'Карта: ' + getMapById(currentMapId).name.split(' ')[0];
+    const modeBtn = $('btnGorillaModes');
+    if (modeBtn) modeBtn.textContent = 'Режим: ' + getModeById(currentModeId).name.split(' ')[0];
 
     const climbHint = $('gorillaWallHint');
     if (climbHint) {
@@ -882,10 +1023,10 @@ window.GorillaGame = (function () {
     const botBtn = $('btnGorillaSpawnBots');
     if (matchLabel && botBtn) {
       if (remotes > 0) {
-        matchLabel.textContent = 'Онлайн: ' + (remotes + 1) + ' игроков в комнате';
+        matchLabel.textContent = 'Онлайн: ' + (remotes + 1) + ' игроков • ' + getMapById(currentMapId).name;
         botBtn.classList.add('hidden');
       } else if (botsEnabled) {
-        matchLabel.textContent = 'Матч с ботами (5 Горилл)';
+        matchLabel.textContent = getModeById(currentModeId).name + ' • 5 Ботов • ' + getMapById(currentMapId).name;
         botBtn.classList.add('hidden');
       } else if (waitTimer > 0) {
         const secs = Math.ceil(waitTimer);
@@ -903,99 +1044,129 @@ window.GorillaGame = (function () {
     }
 
     const boostBtn = $('btnGorillaBoost');
-    if (boostBtn) {
-      boostBtn.classList.toggle('on-cd', me.boostCd > 0);
-    }
+    if (boostBtn) boostBtn.classList.toggle('on-cd', me.boostCd > 0);
   }
 
-  /* ==================== SKINS & HATS WARDROBE MODAL ==================== */
-  function openSkinsModal(tab) {
+  /* ==================== UNIFIED GORILLA MODAL (SKINS / HATS / MAPS / MODES) ==================== */
+  function openSubModal(tab) {
     subModalOpen = true;
     subModalTab = tab || 'skins';
     $('gorillaSubBackdrop').classList.remove('hidden');
-    renderSkinsModal();
+    renderSubModal();
   }
 
-  function closeSkinsModal() {
+  function closeSubModal() {
     subModalOpen = false;
     $('gorillaSubBackdrop').classList.add('hidden');
   }
 
-  function renderSkinsModal() {
+  function renderSubModal() {
     const st = hostApi.getState();
     const gs = getGState();
     const body = $('gorillaSubBody');
     body.replaceChildren();
 
-    // Tabs row
     const tabs = document.createElement('div');
     tabs.className = 'boutique-tabs';
-    const tSkins = document.createElement('button');
-    tSkins.className = 'boutique-tab' + (subModalTab === 'skins' ? ' active' : '');
-    tSkins.textContent = 'Скины Гориллы (' + gs.ownedSkins.length + '/' + GW.SKINS.length + ')';
-    tSkins.addEventListener('click', () => { window.GameAudio.playClick(); subModalTab = 'skins'; renderSkinsModal(); });
-
-    const tHats = document.createElement('button');
-    tHats.className = 'boutique-tab' + (subModalTab === 'hats' ? ' active' : '');
-    tHats.textContent = '3D Шапки (' + gs.ownedHats.length + '/' + GW.HATS.length + ')';
-    tHats.addEventListener('click', () => { window.GameAudio.playClick(); subModalTab = 'hats'; renderSkinsModal(); });
-
-    tabs.appendChild(tSkins);
-    tabs.appendChild(tHats);
+    [
+      { id: 'maps', label: 'Карты (' + GW.MAPS.length + ')' },
+      { id: 'modes', label: 'Режимы (' + MODES.length + ')' },
+      { id: 'skins', label: 'Скины (' + gs.ownedSkins.length + '/' + GW.SKINS.length + ')' },
+      { id: 'hats', label: 'Шапки (' + gs.ownedHats.length + '/' + GW.HATS.length + ')' }
+    ].forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'boutique-tab' + (subModalTab === t.id ? ' active' : '');
+      btn.textContent = t.label;
+      btn.addEventListener('click', () => { window.GameAudio.playClick(); subModalTab = t.id; renderSubModal(); });
+      tabs.appendChild(btn);
+    });
     body.appendChild(tabs);
 
     const grid = document.createElement('div');
     grid.className = 'gorilla-skins-grid';
 
-    if (subModalTab === 'skins') {
+    if (subModalTab === 'maps') {
+      GW.MAPS.forEach(m => {
+        const isCur = currentMapId === m.id;
+        const card = document.createElement('div');
+        card.className = 'gorilla-skin-card' + (isCur ? ' equipped' : '');
+        const sw = document.createElement('div');
+        sw.className = 'gorilla-skin-swatch';
+        sw.style.background = m.color;
+        const nm = document.createElement('div');
+        nm.className = 'gorilla-skin-name';
+        nm.textContent = m.name;
+        const desc = document.createElement('div');
+        desc.className = 'gorilla-skin-rar';
+        desc.textContent = m.desc;
+        const btn = document.createElement('button');
+        btn.className = 'btn-game ' + (isCur ? 'btn-green' : 'btn-blue');
+        btn.textContent = isCur ? 'Выбрана' : 'Играть тут';
+        btn.addEventListener('click', () => {
+          window.GameAudio.playClick();
+          switchMap(m.id, false);
+          closeSubModal();
+        });
+        card.append(sw, nm, desc, btn);
+        grid.appendChild(card);
+      });
+    } else if (subModalTab === 'modes') {
+      MODES.forEach(md => {
+        const isCur = currentModeId === md.id;
+        const card = document.createElement('div');
+        card.className = 'gorilla-skin-card' + (isCur ? ' equipped' : '');
+        const nm = document.createElement('div');
+        nm.className = 'gorilla-skin-name';
+        nm.textContent = md.name;
+        const desc = document.createElement('div');
+        desc.className = 'gorilla-skin-rar';
+        desc.textContent = md.desc;
+        const btn = document.createElement('button');
+        btn.className = 'btn-game ' + (isCur ? 'btn-green' : 'btn-purple');
+        btn.textContent = isCur ? 'Активен' : 'Выбрать режим';
+        btn.addEventListener('click', () => {
+          window.GameAudio.playClick();
+          switchMode(md.id, false);
+          closeSubModal();
+        });
+        card.append(nm, desc, btn);
+        grid.appendChild(card);
+      });
+    } else if (subModalTab === 'skins') {
       GW.SKINS.forEach(sk => {
         const owned = gs.ownedSkins.includes(sk.id);
         const equipped = gs.skinId === sk.id;
         const card = document.createElement('div');
         card.className = 'gorilla-skin-card' + (equipped ? ' equipped' : '');
-
         const swatch = document.createElement('div');
         swatch.className = 'gorilla-skin-swatch';
         swatch.style.background = sk.neonMode === 2
           ? 'linear-gradient(135deg, #FF3B8D, #FFE600, #00F5FF, #A855F7)'
           : ('radial-gradient(circle at 35% 30%, ' + sk.belly + ', ' + sk.fur + ')');
         swatch.style.borderColor = sk.accent;
-
         const name = document.createElement('div');
         name.className = 'gorilla-skin-name';
         name.textContent = sk.name;
-
         const rar = document.createElement('div');
         rar.className = 'gorilla-skin-rar';
         rar.textContent = sk.rarity;
-
         const btn = document.createElement('button');
         btn.className = 'btn-game ' + (equipped ? 'btn-green' : (owned ? 'btn-blue' : 'btn-gold'));
         btn.textContent = equipped ? 'Надето' : (owned ? 'Надеть' : (sk.cost + ' монет'));
         btn.addEventListener('click', () => {
           window.GameAudio.playClick();
           if (owned) {
-            gs.skinId = sk.id;
-            hostApi.scheduleSave();
-            hostApi.showToast('Скин надет: ' + sk.name, 'gold');
+            gs.skinId = sk.id; hostApi.scheduleSave(); hostApi.showToast('Скин надет: ' + sk.name, 'gold');
           } else if ((st.coins || 0) >= sk.cost) {
-            st.coins -= sk.cost;
-            gs.ownedSkins.push(sk.id);
-            gs.skinId = sk.id;
-            hostApi.scheduleSave();
-            window.GameAudio.playHatch();
+            st.coins -= sk.cost; gs.ownedSkins.push(sk.id); gs.skinId = sk.id;
+            hostApi.scheduleSave(); window.GameAudio.playHatch();
             hostApi.showToast('Куплен скин: ' + sk.name + '!', 'gold');
           } else {
             hostApi.showToast('Не хватает монет! Собирай бананы и саль игроков!', 'violet');
           }
-          renderSkinsModal();
-          updateHud();
+          renderSubModal(); updateHud();
         });
-
-        card.appendChild(swatch);
-        card.appendChild(name);
-        card.appendChild(rar);
-        card.appendChild(btn);
+        card.append(swatch, name, rar, btn);
         grid.appendChild(card);
       });
     } else {
@@ -1004,41 +1175,29 @@ window.GorillaGame = (function () {
         const equipped = gs.hatId === hat.id;
         const card = document.createElement('div');
         card.className = 'gorilla-skin-card' + (equipped ? ' equipped' : '');
-
         const swatch = document.createElement('div');
         swatch.className = 'gorilla-skin-swatch';
         swatch.style.background = hat.color;
-
         const name = document.createElement('div');
         name.className = 'gorilla-skin-name';
         name.textContent = hat.name;
-
         const btn = document.createElement('button');
         btn.className = 'btn-game ' + (equipped ? 'btn-green' : (owned ? 'btn-blue' : 'btn-gold'));
         btn.textContent = equipped ? 'Надето' : (owned ? 'Надеть' : (hat.cost + ' монет'));
         btn.addEventListener('click', () => {
           window.GameAudio.playClick();
           if (owned) {
-            gs.hatId = hat.id;
-            hostApi.scheduleSave();
-            hostApi.showToast('Шапка надета: ' + hat.name, 'gold');
+            gs.hatId = hat.id; hostApi.scheduleSave(); hostApi.showToast('Шапка надета: ' + hat.name, 'gold');
           } else if ((st.coins || 0) >= hat.cost) {
-            st.coins -= hat.cost;
-            gs.ownedHats.push(hat.id);
-            gs.hatId = hat.id;
-            hostApi.scheduleSave();
-            window.GameAudio.playHatch();
+            st.coins -= hat.cost; gs.ownedHats.push(hat.id); gs.hatId = hat.id;
+            hostApi.scheduleSave(); window.GameAudio.playHatch();
             hostApi.showToast('Куплена шапка: ' + hat.name + '!', 'gold');
           } else {
             hostApi.showToast('Нужно ' + hat.cost + ' монет!', 'violet');
           }
-          renderSkinsModal();
-          updateHud();
+          renderSubModal(); updateHud();
         });
-
-        card.appendChild(swatch);
-        card.appendChild(name);
-        card.appendChild(btn);
+        card.append(swatch, name, btn);
         grid.appendChild(card);
       });
     }
@@ -1051,23 +1210,14 @@ window.GorillaGame = (function () {
     if (inputsBound) return;
     inputsBound = true;
 
-    $('btnGorillaBack').addEventListener('click', () => {
-      window.GameAudio.playClick();
-      stop();
-      hostApi.returnToHub();
-    });
-    $('btnGorillaOpenOnline').addEventListener('click', () => {
-      window.GameAudio.playClick();
-      hostApi.openOnlineModal();
-    });
-    $('btnGorillaSkins').addEventListener('click', () => {
-      window.GameAudio.playClick();
-      openSkinsModal('skins');
-    });
-    $('btnGorillaSubClose').addEventListener('click', () => {
-      window.GameAudio.playClick();
-      closeSkinsModal();
-    });
+    $('btnGorillaBack').addEventListener('click', () => { window.GameAudio.playClick(); stop(); hostApi.returnToHub(); });
+    $('btnGorillaOpenOnline').addEventListener('click', () => { window.GameAudio.playClick(); hostApi.openOnlineModal(); });
+    $('btnGorillaSkins').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('skins'); });
+    const mapsBtn = $('btnGorillaMaps');
+    if (mapsBtn) mapsBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('maps'); });
+    const modesBtn = $('btnGorillaModes');
+    if (modesBtn) modesBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('modes'); });
+    $('btnGorillaSubClose').addEventListener('click', () => { window.GameAudio.playClick(); closeSubModal(); });
     $('btnGorillaCamToggle').addEventListener('click', () => {
       window.GameAudio.playClick();
       me.firstPerson = !me.firstPerson;
@@ -1087,24 +1237,18 @@ window.GorillaGame = (function () {
     $('btnGorillaSpawnBots').addEventListener('click', () => {
       if (waitTimer > 0 || botsEnabled) return;
       window.GameAudio.playClick();
-      spawnBots();
+      spawnBots(false);
     });
 
-    // Action buttons (Jump/Wall-Bounce, Hold Climb, Gorilla Leap) — isolated multi-touch pointerIds
     const btnJump = $('btnGorillaJump');
     let jumpPtrId = null;
     btnJump.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
-      jumpPtrId = e.pointerId;
-      holdJumpBtn = true;
+      jumpPtrId = e.pointerId; holdJumpBtn = true;
       if (btnJump.setPointerCapture) try { btnJump.setPointerCapture(e.pointerId); } catch (_) {}
       triggerJumpOrWallBounce();
     });
-    const endJump = e => {
-      if (jumpPtrId !== null && e && e.pointerId !== jumpPtrId) return;
-      jumpPtrId = null;
-      holdJumpBtn = false;
-    };
+    const endJump = e => { if (jumpPtrId !== null && e && e.pointerId !== jumpPtrId) return; jumpPtrId = null; holdJumpBtn = false; };
     btnJump.addEventListener('pointerup', endJump);
     btnJump.addEventListener('pointercancel', endJump);
 
@@ -1112,45 +1256,34 @@ window.GorillaGame = (function () {
     let climbPtrId = null;
     btnClimb.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
-      climbPtrId = e.pointerId;
-      holdClimbBtn = true;
+      climbPtrId = e.pointerId; holdClimbBtn = true;
       btnClimb.classList.add('active-state');
       if (btnClimb.setPointerCapture) try { btnClimb.setPointerCapture(e.pointerId); } catch (_) {}
     });
     const endClimb = e => {
       if (climbPtrId !== null && e && e.pointerId !== climbPtrId) return;
-      climbPtrId = null;
-      holdClimbBtn = false;
+      climbPtrId = null; holdClimbBtn = false;
       btnClimb.classList.remove('active-state');
     };
     btnClimb.addEventListener('pointerup', endClimb);
     btnClimb.addEventListener('pointercancel', endClimb);
 
-    $('btnGorillaBoost').addEventListener('pointerdown', e => {
-      e.preventDefault(); e.stopPropagation();
-      triggerGorillaLeap();
-    });
+    $('btnGorillaBoost').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); triggerGorillaLeap(); });
 
-    // Multi-touch safe Camera Look touch layer (window-tracked so drags never drop!)
     const touchLayer = $('gorillaTouchLayer');
     touchLayer.addEventListener('pointerdown', e => {
       if (!active || subModalOpen) return;
       if (joy.active && e.pointerId === joy.id) return;
       e.preventDefault();
-      camDrag.active = true;
-      camDrag.id = e.pointerId;
-      camDrag.lx = e.clientX;
-      camDrag.ly = e.clientY;
+      camDrag.active = true; camDrag.id = e.pointerId;
+      camDrag.lx = e.clientX; camDrag.ly = e.clientY;
       if (touchLayer.setPointerCapture) try { touchLayer.setPointerCapture(e.pointerId); } catch (_) {}
     });
     window.addEventListener('pointermove', e => {
       if (!active || !camDrag.active || e.pointerId !== camDrag.id) return;
-      const rawDx = e.clientX - camDrag.lx;
-      const rawDy = e.clientY - camDrag.ly;
-      camDrag.lx = e.clientX;
-      camDrag.ly = e.clientY;
-      const dx = Math.max(-70, Math.min(70, rawDx));
-      const dy = Math.max(-70, Math.min(70, rawDy));
+      const dx = Math.max(-70, Math.min(70, e.clientX - camDrag.lx));
+      const dy = Math.max(-70, Math.min(70, e.clientY - camDrag.ly));
+      camDrag.lx = e.clientX; camDrag.ly = e.clientY;
       const gs = hostApi ? getGState() : null;
       const dir = gs && gs.invertCam ? -1 : 1;
       camYaw -= dx * 0.0056 * dir;
@@ -1158,28 +1291,20 @@ window.GorillaGame = (function () {
       const maxPitch = me.firstPerson ? 1.05 : 0.88;
       camPitch = Math.max(minPitch, Math.min(maxPitch, camPitch + dy * 0.0046 * dir));
     });
-    const endCam = e => {
-      if (camDrag.active && e.pointerId === camDrag.id) {
-        camDrag.active = false;
-        camDrag.id = null;
-      }
-    };
+    const endCam = e => { if (camDrag.active && e.pointerId === camDrag.id) { camDrag.active = false; camDrag.id = null; } };
     window.addEventListener('pointerup', endCam);
     window.addEventListener('pointercancel', endCam);
 
-    // Multi-touch safe Joystick movement (window-tracked by pointerId so thumb can glide freely!)
     const jz = $('gorillaJoystickZone');
     const jk = $('gorillaJoystickKnob');
     const updateJoy = (cx, cy) => {
       const r = jz.getBoundingClientRect();
       const maxR = Math.max(24, r.width * 0.38);
-      let dx = cx - (r.left + r.width * 0.5);
-      let dy = cy - (r.top + r.height * 0.5);
+      let dx = cx - (r.left + r.width * 0.5), dy = cy - (r.top + r.height * 0.5);
       const d = Math.hypot(dx, dy);
       if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      const dead = 4;
-      joy.dx = d < dead ? 0 : (dx / maxR);
-      joy.dy = d < dead ? 0 : (dy / maxR);
+      joy.dx = d < 4 ? 0 : (dx / maxR);
+      joy.dy = d < 4 ? 0 : (dy / maxR);
       jk.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
     };
     jz.addEventListener('pointerdown', e => {
@@ -1189,10 +1314,7 @@ window.GorillaGame = (function () {
       if (jz.setPointerCapture) try { jz.setPointerCapture(e.pointerId); } catch (_) {}
       updateJoy(e.clientX, e.clientY);
     });
-    window.addEventListener('pointermove', e => {
-      if (!active || !joy.active || e.pointerId !== joy.id) return;
-      updateJoy(e.clientX, e.clientY);
-    });
+    window.addEventListener('pointermove', e => { if (!active || !joy.active || e.pointerId !== joy.id) return; updateJoy(e.clientX, e.clientY); });
     const endJoy = e => {
       if (!joy.active || e.pointerId !== joy.id) return;
       joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0;
@@ -1201,7 +1323,6 @@ window.GorillaGame = (function () {
     window.addEventListener('pointerup', endJoy);
     window.addEventListener('pointercancel', endJoy);
 
-    // Desktop keyboard support
     window.addEventListener('keydown', e => {
       if (!active) return;
       keys[e.code] = true;
@@ -1224,28 +1345,32 @@ window.GorillaGame = (function () {
       waitTimer = 30.0;
       botsEnabled = false;
       bots = [];
-      survivalTick = 0;
       camDrag.active = false; camDrag.id = null;
       joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0;
       holdClimbBtn = false; holdJumpBtn = false;
-      me.x = 0; me.y = 1.5; me.z = 16;
+
+      const gs = getGState();
+      currentMapId = gs.mapId || 'forest';
+      currentModeId = gs.modeId || 'infection';
+      const m = getMapById(currentMapId);
+      me.x = m.spawn[0]; me.y = m.spawn[1]; me.z = m.spawn[2];
       me.vx = 0; me.vy = 0; me.vz = 0;
       me.yaw = Math.PI;
-      me.isLava = false;
       me.firstPerson = true;
       camYaw = Math.PI;
       camPitch = 0.04;
+      resetModeState();
+
       const camBtn = $('btnGorillaCamToggle');
       if (camBtn) camBtn.textContent = '1-е лицо';
       const invBtn = $('btnGorillaInvertCam');
-      const gs = getGState();
       if (invBtn) {
         invBtn.textContent = gs.invertCam ? 'Камера: Инверт.' : 'Камера: Обычн.';
         invBtn.classList.toggle('active-toggle', !!gs.invertCam);
       }
       $('gorillaScreen').classList.remove('hidden');
       $('gorillaSubBackdrop').classList.add('hidden');
-      ensureMeshes();
+      ensureMeshes(currentMapId);
       updateHud();
       if (window.SupabaseOnline) window.SupabaseOnline.syncNow();
     } catch (e) {
@@ -1267,20 +1392,20 @@ window.GorillaGame = (function () {
   }
 
   function handleBack() {
-    if (subModalOpen) {
-      closeSkinsModal();
-      return true;
-    }
+    if (subModalOpen) { closeSubModal(); return true; }
     return false;
   }
 
   return {
+    MODES,
     createDefaultGorillaState,
     init,
     start,
     stop,
     updateAndRender,
     handleBack,
-    getOnlineSyncPayload
+    getOnlineSyncPayload,
+    switchMap,
+    switchMode
   };
 })();
