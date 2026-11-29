@@ -612,12 +612,20 @@ window.GorillaGame = (function () {
   }
 
   /* ==================== ONLINE SUPABASE PLAYERS IN GORILLA 3D ==================== */
+  function getMapRoomNum() {
+    const idx = GW.MAPS.findIndex(m => m.id === currentMapId);
+    return idx >= 0 ? (idx + 1) : 1;
+  }
+
   function getRemoteGorillas() {
     const Online = window.SupabaseOnline;
     if (!Online) return [];
     const myId = hostApi.getState().playerId;
+    const myMapNum = getMapRoomNum();
     return Online.getRemotePlayers(myId).filter(p =>
-      (p.pet_id && String(p.pet_id).startsWith('gorilla_tag:')) || Number(p.ps99_zone) === 9
+      p.game_mode === 'hub' &&
+      p.pet_id && String(p.pet_id).startsWith('gorilla_tag:') &&
+      (Number(p.ps99_zone) || 1) === myMapNum
     );
   }
 
@@ -629,7 +637,7 @@ window.GorillaGame = (function () {
       petNeon: me.isLava ? 1 : 0,
       heroOutfit: getSkinById(gs.skinId).fur,
       heroHat: gs.hatId || 'none',
-      ps99Zone: 9
+      ps99Zone: getMapRoomNum()
     };
   }
 
@@ -985,6 +993,8 @@ window.GorillaGame = (function () {
     if (coinsEl) coinsEl.textContent = Math.floor(st.coins || 0).toLocaleString('ru-RU');
     const banEl = $('gorillaBananas');
     if (banEl) banEl.textContent = String(gs.bananas || 0);
+    const aisEl = $('gorillaAisiki');
+    if (aisEl) aisEl.textContent = Math.floor(st.aisiki || 0).toLocaleString('ru-RU');
 
     const roleEl = $('gorillaRoleBadge');
     if (roleEl) {
@@ -1396,6 +1406,16 @@ window.GorillaGame = (function () {
     return false;
   }
 
+  function unlockAllCosmetics() {
+    if (!hostApi) return;
+    const gs = getGState();
+    gs.ownedSkins = GW.SKINS.map(s => s.id);
+    gs.ownedHats = GW.HATS.map(h => h.id);
+    gs.bananas = (gs.bananas || 0) + 500;
+    hostApi.scheduleSave();
+    updateHud();
+  }
+
   return {
     MODES,
     createDefaultGorillaState,
@@ -1406,6 +1426,8 @@ window.GorillaGame = (function () {
     handleBack,
     getOnlineSyncPayload,
     switchMap,
-    switchMode
+    switchMode,
+    unlockAllCosmetics,
+    updateHud
   };
 })();

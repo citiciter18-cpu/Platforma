@@ -1,4 +1,4 @@
-/* Pet Simulator 99 3D MEGA UPDATE — 50 Locations Map, 50 Unique Eggs, 532 Pets (HUGE, TITANIC, MEGA TITANIC), Dark Matter Machine, Auto-Hatch, 3D Titanic Riding, Mega AoE Splash, Boost Potions & 10 Rebirths */
+/* Pet Simulator 99 3D — Seamless 50-Location Connected World, Energy Barriers, Pre-Location 50-Egg Pedestal Plaza, Global Aisiki Shop (Gamepasses & 3D Hoverboards), 532 Pets, HUGE/TITANIC/MEGA TITANIC & 4-Tab Inventory */
 window.PetSim99 = (function () {
   const { Mat4, hexToRgb } = window.Engine3D;
   const World3D = window.PS99World3D;
@@ -9,6 +9,8 @@ window.PetSim99 = (function () {
   const ZONES = Data.ZONES;
   const ALL_PETS = Data.ALL_PETS;
   const ALL_PETS_MAP = Data.ALL_PETS_MAP;
+  const GAMEPASSES = Data.GAMEPASSES || [];
+  const HOVERBOARDS = Data.HOVERBOARDS || [];
 
   const INDEX_MILESTONES = [
     { count: 25, slots: 1, luck: 0.20, label: '+1 слот, +20% удачи' },
@@ -30,6 +32,19 @@ window.PetSim99 = (function () {
       autoFarm: true,
       autoHatch: false,
       ridingTitanic: false,
+      hoverboardActive: false,
+      ownedHoverboards: [],
+      equippedHoverboard: null,
+      gamepasses: {
+        vip: false,
+        slots15: false,
+        superLuck: false,
+        hugeHunter: false,
+        autoHatchPro: false,
+        superMagnet: false,
+        doubleDmg: false,
+        megaSlots: false
+      },
       boosts: { coins: 0, dmg: 0, luck: 0 },
       upgrades: { equipSlots: 0, tapPower: 0, petSpeed: 0, eggLuck: 0, magnet: 0 },
       pets: [{ uid: starterUid, petId: 'ps_z1_p1', variant: 0 }],
@@ -41,23 +56,31 @@ window.PetSim99 = (function () {
   let hostApi = null;
   let running = false;
   let activeSubModal = null;
-  let petsTab = 'squad'; // 'squad' | 'index'
+  let petsTab = 'squad'; // 'squad' | 'index' | 'potions' | 'hoverboards'
   let indexFilter = 'all';
   let uiSyncTimer = 0;
   let autoHatchTimer = 1.0;
 
-  // Bounded 3D WebGL Caches (prevents GPU memory bloat across 50 zones & 532 pets)
+  // Bounded 3D WebGL Caches
   const zoneMeshCache = new Map();
   const petRigCache = new Map();
+  const hoverboardMeshCache = new Map();
+  let eggPlazaMesh = null;
   let breakableMeshes = null;
 
-  // 3D Arena Simulation State
-  const hero = { x: 0, y: 0.25, z: 11.2, yaw: Math.PI, walkCycle: 0, speed: 0 };
+  // Seamless 3D World Hero & Camera State (Spawns at z=+10.5 right between 50-Egg Plaza and Zone 1 Arch!)
+  const hero = { x: 0, y: 0.25, z: 10.5, yaw: Math.PI, walkCycle: 0, speed: 0 };
   let camYaw = 0.0;
-  let camPitch = 0.46;
+  let camPitch = 0.44;
   const joy = { active: false, id: null, dx: 0, dy: 0 };
   const touchDrag = { active: false, id: null, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: 0 };
   const keys = {};
+
+  let activeBreakableZoneId = 1;
+  let nearPedestalZoneId = null;
+  let nearBarrierShown = false;
+  let lastEggPromptKey = '';
+  let lastBarrierPromptKey = '';
 
   let breakables = [];
   let squadActors = [];
@@ -97,6 +120,17 @@ window.PetSim99 = (function () {
     if (!ps.upgrades) ps.upgrades = { equipSlots: 0, tapPower: 0, petSpeed: 0, eggLuck: 0, magnet: 0 };
     if (typeof ps.upgrades.magnet !== 'number') ps.upgrades.magnet = 0;
     if (!ps.boosts) ps.boosts = { coins: 0, dmg: 0, luck: 0 };
+    if (!ps.gamepasses || typeof ps.gamepasses !== 'object') {
+      ps.gamepasses = createDefaultPs99State().gamepasses;
+    } else {
+      ps.gamepasses = Object.assign(createDefaultPs99State().gamepasses, ps.gamepasses);
+    }
+    if (!Array.isArray(ps.ownedHoverboards)) ps.ownedHoverboards = [];
+    if (ps.equippedHoverboard && !ps.ownedHoverboards.includes(ps.equippedHoverboard)) {
+      ps.equippedHoverboard = ps.ownedHoverboards[0] || null;
+    }
+    if (typeof ps.hoverboardActive !== 'boolean') ps.hoverboardActive = false;
+
     if (!Array.isArray(ps.pets) || ps.pets.length === 0) {
       const uid = 'ps_pet_start_1';
       ps.pets = [{ uid, petId: 'ps_z1_p1', variant: 0 }];
@@ -105,9 +139,7 @@ window.PetSim99 = (function () {
     if (!Array.isArray(ps.equippedUids) || ps.equippedUids.length === 0) {
       ps.equippedUids = [ps.pets[0].uid];
     }
-    if (!Array.isArray(ps.discoveredIds)) {
-      ps.discoveredIds = [];
-    }
+    if (!Array.isArray(ps.discoveredIds)) ps.discoveredIds = [];
     const discSet = new Set(ps.discoveredIds);
     ps.pets.forEach(p => {
       const def = ALL_PETS_MAP[p.petId];
@@ -132,8 +164,21 @@ window.PetSim99 = (function () {
     return ensurePsState(st.ps99);
   }
 
+  function getAisiki() {
+    return hostApi && hostApi.getAisiki ? hostApi.getAisiki() : Math.floor((hostApi.getState().aisiki || 0));
+  }
+
+  function spendAisiki(cost) {
+    if (hostApi && hostApi.spendAisiki) return hostApi.spendAisiki(cost);
+    const st = hostApi.getState();
+    if ((st.aisiki || 0) < cost) return false;
+    st.aisiki -= cost;
+    return true;
+  }
+
   function getZone(id) { return ZONES.find(z => z.id === id) || ZONES[0]; }
   function getPetDef(petId) { return ALL_PETS_MAP[petId] || ZONES[0].pets[0]; }
+  function getHoverboardDef(id) { return HOVERBOARDS.find(h => h.id === id) || null; }
 
   function getIndexBonuses(ps) {
     const count = (ps.discoveredIds || []).length;
@@ -145,8 +190,11 @@ window.PetSim99 = (function () {
   }
 
   function getMaxEquipSlots(ps) {
+    const gp = ps.gamepasses || {};
+    if (gp.megaSlots) return 99;
     const idxB = getIndexBonuses(ps);
-    return Math.min(20, 4 + (ps.upgrades.equipSlots || 0) + (ps.rebirths || 0) + idxB.slots);
+    const passSlots = gp.slots15 ? 15 : 0;
+    return Math.min(35, 4 + (ps.upgrades.equipSlots || 0) + (ps.rebirths || 0) + idxB.slots + passSlots);
   }
 
   function getBestNormalPower(ps) {
@@ -171,7 +219,8 @@ window.PetSim99 = (function () {
     const varMul = v === 3 ? 20 : v === 2 ? 8 : v === 1 ? 3 : 1;
     const rebirthMul = 1 + (ps.rebirths || 0);
     const dmgBoost = (ps.boosts && ps.boosts.dmg > 0) ? 2 : 1;
-    return Math.round(base * varMul * rebirthMul * dmgBoost);
+    const passDmg = (ps.gamepasses && ps.gamepasses.doubleDmg) ? 2 : 1;
+    return Math.round(base * varMul * rebirthMul * dmgBoost * passDmg);
   }
 
   function getTotalSquadPower() {
@@ -185,13 +234,16 @@ window.PetSim99 = (function () {
 
   function getTapDamage(ps) {
     const dmgBoost = (ps.boosts && ps.boosts.dmg > 0) ? 2 : 1;
-    return Math.max(3, Math.round((4 + (ps.upgrades.tapPower || 0) * 8 + getTotalSquadPower() * 0.35) * (1 + (ps.rebirths || 0)) * dmgBoost));
+    const passDmg = (ps.gamepasses && ps.gamepasses.doubleDmg) ? 2 : 1;
+    return Math.max(3, Math.round((4 + (ps.upgrades.tapPower || 0) * 8 + getTotalSquadPower() * 0.35) * (1 + (ps.rebirths || 0)) * dmgBoost * passDmg));
   }
 
   function getLuckMultiplier(ps) {
     const idxB = getIndexBonuses(ps);
     const baseLuck = 1 + (ps.upgrades.eggLuck || 0) * 0.30 + (ps.rebirths || 0) * 0.45 + idxB.luck;
-    return (ps.boosts && ps.boosts.luck > 0) ? baseLuck * 3 : baseLuck;
+    const potionMul = (ps.boosts && ps.boosts.luck > 0) ? 3 : 1;
+    const passMul = (ps.gamepasses && ps.gamepasses.superLuck) ? 3 : 1;
+    return baseLuck * potionMul * passMul;
   }
 
   function findBestRideableTitanic(ps) {
@@ -218,12 +270,20 @@ window.PetSim99 = (function () {
   function getZoneMesh(zone) {
     const renderer = hostApi.getRenderer();
     if (zoneMeshCache.has(zone.id)) return zoneMeshCache.get(zone.id);
-    if (zoneMeshCache.size >= 10) {
+    if (zoneMeshCache.size >= 14) {
       const oldestKey = zoneMeshCache.keys().next().value;
       zoneMeshCache.delete(oldestKey);
     }
     const mesh = World3D.buildZoneWorld(renderer, zone);
     zoneMeshCache.set(zone.id, mesh);
+    return mesh;
+  }
+
+  function getHoverboardMesh(hb) {
+    const renderer = hostApi.getRenderer();
+    if (hoverboardMeshCache.has(hb.id)) return hoverboardMeshCache.get(hb.id);
+    const mesh = World3D.buildHoverboardMesh(renderer, hb);
+    hoverboardMeshCache.set(hb.id, mesh);
     return mesh;
   }
 
@@ -243,11 +303,11 @@ window.PetSim99 = (function () {
   function spawnParticles3D(x, y, z, colorHex, count) {
     const rgb = hexToRgb(colorHex);
     for (let i = 0; i < count; i++) {
-      if (particles.length > 240) particles.shift();
+      if (particles.length > 260) particles.shift();
       particles.push({
-        x: x + (Math.random() - 0.5) * 1.5,
+        x: x + (Math.random() - 0.5) * 1.6,
         y: y + Math.random() * 1.1,
-        z: z + (Math.random() - 0.5) * 1.5,
+        z: z + (Math.random() - 0.5) * 1.6,
         vx: (Math.random() - 0.5) * 8.0,
         vy: 3.5 + Math.random() * 6.2,
         vz: (Math.random() - 0.5) * 8.0,
@@ -258,14 +318,15 @@ window.PetSim99 = (function () {
     }
   }
 
-  /* ==================== 3D BREAKABLE SPAWNER ==================== */
+  /* ==================== SEAMLESS ZONE BREAKABLE SPAWNER ==================== */
   function spawnBreakable3D(zone, isBoss) {
-    let x = 0, z = 0;
+    const cz = World3D.getZoneCenterZ(zone.id);
+    let x = 0, z = cz;
     if (!isBoss) {
       for (let attempt = 0; attempt < 16; attempt++) {
-        x = (Math.random() - 0.5) * 30;
-        z = (Math.random() - 0.5) * 22;
-        if (Math.hypot(x, z) < 6.4) continue;
+        x = (Math.random() - 0.5) * 29;
+        z = cz + (Math.random() - 0.5) * 26;
+        if (Math.hypot(x, z - cz) < 5.8) continue;
         const tooClose = breakables.some(b => Math.hypot(b.x - x, b.z - z) < 3.4);
         if (!tooClose) break;
       }
@@ -278,6 +339,7 @@ window.PetSim99 = (function () {
 
     return {
       id: nextBreakableId++,
+      zoneId: zone.id,
       kind,
       x, y: 0.25, z,
       rotY: isBoss ? 0 : (Math.random() - 0.5) * 1.4,
@@ -291,35 +353,58 @@ window.PetSim99 = (function () {
     };
   }
 
-  function resetArenaForZone() {
-    const ps = getPsState();
-    const zone = getZone(ps.zone);
+  function populateBreakablesForZone(zoneId) {
+    const zone = getZone(zoneId);
+    activeBreakableZoneId = zone.id;
     breakables = [];
+    tapTargetId = null;
+    breakables.push(spawnBreakable3D(zone, true));
+    for (let i = 0; i < 12; i++) breakables.push(spawnBreakable3D(zone, false));
+  }
+
+  function placeHeroInZone(zoneId) {
+    const ps = getPsState();
     lootOrbs = [];
     floatTexts = [];
     particles = [];
-    tapTargetId = null;
-    hero.x = 0; hero.y = 0.25; hero.z = 11.2; hero.yaw = Math.PI;
-    breakables.push(spawnBreakable3D(zone, true));
-    for (let i = 0; i < 12; i++) breakables.push(spawnBreakable3D(zone, false));
-    rebuildSquadActors();
+    if (zoneId === 0) {
+      hero.x = 0; hero.y = 0.25; hero.z = 13.5; hero.yaw = 0;
+      populateBreakablesForZone(1);
+    } else {
+      const z = getZone(zoneId);
+      ps.zone = z.id;
+      hero.x = 0; hero.y = 0.25; hero.z = World3D.getZoneCenterZ(z.id) + 12.0; hero.yaw = Math.PI;
+      populateBreakablesForZone(z.id);
+    }
+    rebuildSquadActors(true);
   }
 
-  function rebuildSquadActors() {
+  function rebuildSquadActors(resetPos) {
     const ps = getPsState();
     const eqSet = new Set(ps.equippedUids || []);
-    const equipped = (ps.pets || []).filter(p => eqSet.has(p.uid));
-    const prevByUid = {};
-    squadActors.forEach(a => { prevByUid[a.uid] = a; });
+    const equipped = (ps.pets || [])
+      .filter(p => eqSet.has(p.uid))
+      .sort((a, b) => getPetPower(b, ps) - getPetPower(a, ps));
 
-    squadActors = equipped.map((entry, idx) => {
+    // Render top 24 strongest 3D pets on screen for 60 FPS even when 99 pets are equipped (full 99-pet damage scales cleanly!)
+    const visibleEquipped = equipped.slice(0, 24);
+    const totalPow = getTotalSquadPower();
+    let visPow = 0;
+    visibleEquipped.forEach(p => { visPow += getPetPower(p, ps); });
+    const dmgScale = visPow > 0 ? (totalPow / visPow) : 1;
+
+    const prevByUid = {};
+    if (!resetPos) squadActors.forEach(a => { prevByUid[a.uid] = a; });
+
+    squadActors = visibleEquipped.map((entry, idx) => {
       const def = getPetDef(entry.petId);
       const old = prevByUid[entry.uid];
-      const ang = (idx / Math.max(1, equipped.length)) * Math.PI * 2;
+      const ang = (idx / Math.max(1, visibleEquipped.length)) * Math.PI * 2;
       return {
         uid: entry.uid,
         entry,
         def,
+        dmgScale,
         x: old ? old.x : hero.x + Math.cos(ang) * 4.5,
         y: 0.25,
         z: old ? old.z : hero.z - 2.0 + Math.sin(ang) * 3.2,
@@ -335,6 +420,7 @@ window.PetSim99 = (function () {
   function damageBreakable(br, dmg, isTap, isSplash) {
     if (!br || br.hp <= 0) return;
     const ps = getPsState();
+    const gp = ps.gamepasses || {};
     br.hp -= dmg;
     br.shake = 0.22;
 
@@ -358,8 +444,11 @@ window.PetSim99 = (function () {
       const rebirthMul = 1 + (ps.rebirths || 0);
       const magnetMul = 1 + (ps.upgrades.magnet || 0) * 0.14;
       const coinBoost = (ps.boosts && ps.boosts.coins > 0) ? 2 : 1;
-      ps.coins += Math.round(br.coinReward * rebirthMul * magnetMul * coinBoost);
-      ps.diamonds += Math.round(br.diamReward * rebirthMul * magnetMul);
+      const vipMul = gp.vip ? 2 : 1;
+      const superMagDiam = gp.superMagnet ? 1.5 : 1;
+
+      ps.coins += Math.round(br.coinReward * rebirthMul * magnetMul * coinBoost * vipMul);
+      ps.diamonds += Math.round(br.diamReward * rebirthMul * magnetMul * vipMul * superMagDiam);
       hostApi.addBonusCoins(Math.max(5, Math.min(45, br.kind === 'boss' ? 40 : 6)));
       window.GameAudio.playCoin();
 
@@ -382,28 +471,29 @@ window.PetSim99 = (function () {
       if (idx >= 0) breakables.splice(idx, 1);
       if (tapTargetId === br.id) tapTargetId = null;
 
-      breakables.push(spawnBreakable3D(getZone(ps.zone), br.kind === 'boss'));
+      breakables.push(spawnBreakable3D(getZone(activeBreakableZoneId), br.kind === 'boss'));
       hostApi.scheduleSave();
       updateHud();
     }
   }
 
-  /* ==================== EGG HATCHING (50 EGGS + HUGE + TITANIC + MEGA TITANIC + AUTO-HATCH) ==================== */
+  /* ==================== EGG HATCHING (50 PHYSICAL PEDESTALS + EXCLUSIVE TITAN EGG) ==================== */
   function getExclusiveChances(zone, ps) {
     const luck = getLuckMultiplier(ps);
+    const hunterMul = (ps.gamepasses && ps.gamepasses.hugeHunter) ? 5 : 1;
     const zoneBonus = 1 + (zone.id - 1) * 0.015;
     return {
-      huge: Math.min(12.0, Number((1.4 * luck * zoneBonus).toFixed(2))),
-      titanic: Math.min(4.5, Number((0.28 * luck * zoneBonus).toFixed(2))),
-      megaTitanic: Math.min(2.0, Number((0.08 * luck * zoneBonus).toFixed(3)))
+      huge: Math.min(35.0, Number((1.4 * luck * zoneBonus * hunterMul).toFixed(2))),
+      titanic: Math.min(15.0, Number((0.28 * luck * zoneBonus * hunterMul).toFixed(2))),
+      megaTitanic: Math.min(6.0, Number((0.08 * luck * zoneBonus * hunterMul).toFixed(3)))
     };
   }
 
   function hatchPs99Eggs(count, silentToast, explicitZoneId) {
     const ps = getPsState();
-    const targetZid = explicitZoneId || ps.selectedEggZone || ps.zone;
+    const targetZid = explicitZoneId || nearPedestalZoneId || ps.selectedEggZone || ps.zone;
     if (targetZid > ps.maxZone) {
-      if (!silentToast) hostApi.showToast('Сначала открой Локацию #' + targetZid + '!', 'violet');
+      if (!silentToast) hostApi.showToast('Сначала сними барьер Локации #' + targetZid + '!', 'violet');
       return false;
     }
     const zone = getZone(targetZid);
@@ -412,12 +502,13 @@ window.PetSim99 = (function () {
       if (!silentToast) hostApi.showToast('Нужно ' + fmt(totalCost) + ' монет PS99!', 'violet');
       return false;
     }
-    if (ps.pets.length + count > 350) {
-      if (!silentToast) hostApi.showToast('Инвентарь полон (350)! Объедини в Машине или удали слабых.', 'violet');
+    if (ps.pets.length + count > 450) {
+      if (!silentToast) hostApi.showToast('Инвентарь полон (450)! Объедини в Машине или удали слабых.', 'violet');
       ps.autoHatch = false;
       return false;
     }
     ps.coins -= totalCost;
+    ps.selectedEggZone = targetZid;
 
     const luck = getLuckMultiplier(ps);
     const exChances = getExclusiveChances(zone, ps);
@@ -434,7 +525,7 @@ window.PetSim99 = (function () {
       } else if (exRoll < exChances.megaTitanic + exChances.titanic + exChances.huge) {
         picked = zone.featuredHuge;
       } else {
-        const weights = zone.pets.map((p, idx) => idx >= 7 ? p.chance * Math.min(4, luck) : p.chance);
+        const weights = zone.pets.map((p, idx) => idx >= 7 ? p.chance * Math.min(5, luck) : p.chance);
         const sum = weights.reduce((a, b) => a + b, 0);
         let roll = Math.random() * sum;
         picked = zone.pets[0];
@@ -445,7 +536,7 @@ window.PetSim99 = (function () {
       }
 
       const varRoll = Math.random();
-      const variant = varRoll < (0.012 * Math.min(4, luck)) ? 2 : varRoll < (0.06 * Math.min(4, luck)) ? 1 : 0;
+      const variant = varRoll < (0.014 * Math.min(4, luck)) ? 2 : varRoll < (0.065 * Math.min(4, luck)) ? 1 : 0;
       const entry = {
         uid: 'psp_' + Date.now() + '_' + Math.floor(Math.random() * 999999) + '_' + i,
         petId: picked.id,
@@ -466,30 +557,74 @@ window.PetSim99 = (function () {
     const hasTitanic = hatched.some(h => h.def.isTitanic);
     const hasHuge = hatched.some(h => h.def.isHuge);
     window.GameAudio.playHatch(hasMega || hasTitanic || hasHuge);
-    spawnParticles3D(hero.x, 2.2, hero.z, hasMega ? '#E879F9' : hasTitanic ? '#00F5FF' : hasHuge ? '#FACC15' : '#38BDF8', hasMega ? 48 : hasTitanic ? 38 : hasHuge ? 28 : 14);
+    spawnParticles3D(hero.x, 2.2, hero.z, hasMega ? '#E879F9' : hasTitanic ? '#00F5FF' : hasHuge ? '#FACC15' : '#38BDF8', hasMega ? 48 : hasTitanic ? 38 : hasHuge ? 28 : 16);
     hostApi.scheduleSave();
     updateHud();
+    renderPromptHatchPreview();
 
     if (hasMega) hostApi.showToast('НЕВЕРОЯТНО!! ВЫПАЛ MEGA TITANIC 3D ПИТОМЕЦ!!', 'gold');
     else if (hasTitanic) hostApi.showToast('ЭПИЧЕСКАЯ УДАЧА!! ВЫПАЛ TITANIC 3D (МОЖНО КАТАТЬСЯ)!', 'gold');
     else if (hasHuge) hostApi.showToast('ВЫПАЛ ОГРОМНЫЙ HUGE 3D ПИТОМЕЦ!!', 'gold');
-
-    if (activeSubModal === 'eggs') {
-      renderHatchResultStrip();
+    else if (!silentToast && hatched.length > 0) {
+      const best = hatched.reduce((a, b) => getPetPower(b.entry, ps) > getPetPower(a.entry, ps) ? b : a, hatched[0]);
+      hostApi.showToast('Вылупилось x' + count + '! Лучший: ' + variantShortPrefix(best.entry.variant) + best.def.name, 'gold');
     }
     return true;
   }
 
-  function renderHatchResultStrip() {
-    const strip = $('ps99HatchResult');
-    if (!strip || !hostApi) return;
+  function hatchExclusiveAisikiEgg() {
+    const cost = 250;
     const ps = getPsState();
-    strip.innerHTML = lastHatchedBatch.map(h => {
+    if (getAisiki() < cost) {
+      hostApi.showToast('Нужно ' + cost + ' Айсиков!', 'violet');
+      return false;
+    }
+    if (ps.pets.length >= 450) {
+      hostApi.showToast('Инвентарь полон (450)!', 'violet');
+      return false;
+    }
+    spendAisiki(cost);
+    const roll = Math.random() * 100;
+    let picked = null;
+    if (roll < 5) {
+      picked = Data.MEGA_TITANIC_PETS[Math.floor(Math.random() * Data.MEGA_TITANIC_PETS.length)];
+    } else if (roll < 20) {
+      picked = Data.TITANIC_PETS[Math.floor(Math.random() * Data.TITANIC_PETS.length)];
+    } else if (roll < 60) {
+      picked = Data.HUGE_PETS[Math.floor(Math.random() * Data.HUGE_PETS.length)];
+    } else {
+      const topZ = getZone(Math.max(10, ps.maxZone));
+      picked = topZ.pets[topZ.pets.length - 1];
+    }
+    const variant = Math.random() < 0.18 ? 2 : Math.random() < 0.45 ? 1 : 0;
+    const entry = {
+      uid: 'psp_ex_' + Date.now() + '_' + Math.floor(Math.random() * 999999),
+      petId: picked.id,
+      variant
+    };
+    ps.pets.unshift(entry);
+    if (!ps.discoveredIds.includes(picked.id)) ps.discoveredIds.push(picked.id);
+    lastHatchedBatch = [{ entry, def: picked }];
+    autoEquipBest(true);
+    window.GameAudio.playHatch(true);
+    spawnParticles3D(hero.x, 2.2, hero.z, '#E879F9', 42);
+    hostApi.scheduleSave();
+    updateHud();
+    hostApi.showToast('ЭКСКЛЮЗИВ! Выпал ' + variantShortPrefix(variant) + picked.name + '!', 'gold');
+    if (activeSubModal === 'shop') renderSubModal();
+    return true;
+  }
+
+  function renderPromptHatchPreview() {
+    const el = $('ps99PromptHatchStrip');
+    if (!el || !lastHatchedBatch.length) return;
+    const ps = getPsState();
+    el.classList.remove('hidden');
+    el.innerHTML = lastHatchedBatch.slice(0, 8).map(h => {
       const cls = h.def.isMegaTitanic ? 'is-mega-titanic' : h.def.isTitanic ? 'is-titanic' : h.def.isHuge ? 'is-huge' : '';
-      return `<div class="ps99-hatched-chip ${cls}">
-        <div class="ps99-hatched-art">${Data.getPetSvg(h.def, h.entry.variant)}</div>
-        <strong>${variantShortPrefix(h.entry.variant)}${h.def.name}</strong>
-        <small>Сила: ${fmt(getPetPower(h.entry, ps))}</small>
+      return `<div class="ps99-mini-hatch-chip ${cls}">
+        <div class="ps99-mini-hatch-svg">${Data.getPetSvg(h.def, h.entry.variant)}</div>
+        <span>${variantShortPrefix(h.entry.variant)}${h.def.name}</span>
       </div>`;
     }).join('');
   }
@@ -498,7 +633,7 @@ window.PetSim99 = (function () {
     const ps = getPsState();
     const maxSlots = getMaxEquipSlots(ps);
     ps.equippedUids = [...ps.pets].sort((a, b) => getPetPower(b, ps) - getPetPower(a, ps)).slice(0, maxSlots).map(p => p.uid);
-    rebuildSquadActors();
+    rebuildSquadActors(false);
     updateHud();
     hostApi.scheduleSave();
     if (!silent) hostApi.showToast('Надеты лучшие 3D питомцы (' + ps.equippedUids.length + '/' + maxSlots + ')!', 'gold');
@@ -520,15 +655,245 @@ window.PetSim99 = (function () {
     hostApi.showToast(removed > 0 ? ('Удалено слабых питомцев: ' + removed) : 'Нет лишних слабых питомцев!', 'violet');
   }
 
+  /* ==================== PHYSICAL BARRIER UNLOCKING (SEAMLESS WALKING!) ==================== */
+  function unlockNextBarrier() {
+    const ps = getPsState();
+    if (ps.maxZone >= ZONES.length) {
+      hostApi.showToast('Все 50 локаций уже открыты!', 'gold');
+      return false;
+    }
+    const nextZ = getZone(ps.maxZone + 1);
+    if (ps.coins < nextZ.unlockCost) {
+      hostApi.showToast('Нужно ' + fmt(nextZ.unlockCost) + ' монет чтобы снять барьер #' + nextZ.id + '!', 'violet');
+      return false;
+    }
+    const oldBarrierZ = World3D.getZoneBorderZ(ps.maxZone);
+    ps.coins -= nextZ.unlockCost;
+    ps.maxZone = nextZ.id;
+    window.GameAudio.playHatch(true);
+    spawnParticles3D(0, 2.8, oldBarrierZ, '#00F5FF', 38);
+    spawnParticles3D(-6, 2.8, oldBarrierZ, '#E879F9', 22);
+    spawnParticles3D(6, 2.8, oldBarrierZ, '#FACC15', 22);
+    hostApi.showToast('Барьер снят! Иди вперёд в Локацию #' + nextZ.id + ': ' + nextZ.name + '!', 'gold');
+    hostApi.scheduleSave();
+    updateHud();
+    return true;
+  }
+
+  function teleportOrUnlockZone(zid) {
+    const ps = getPsState();
+    if (zid === 0) {
+      window.GameAudio.playClick();
+      placeHeroInZone(0);
+      updateHud();
+      return true;
+    }
+    if (zid <= ps.maxZone) {
+      window.GameAudio.playClick();
+      placeHeroInZone(zid);
+      updateHud();
+      hostApi.scheduleSave();
+      return true;
+    }
+    if (zid === ps.maxZone + 1) {
+      return unlockNextBarrier();
+    }
+    hostApi.showToast('Сначала сними барьер Локации #' + (ps.maxZone + 1) + '!', 'violet');
+    return false;
+  }
+
+  /* ==================== GAMEPASS & HOVERBOARD PURCHASING (AISIKI) ==================== */
+  function buyGamepass(passId) {
+    const ps = getPsState();
+    const gp = GAMEPASSES.find(g => g.id === passId);
+    if (!gp) return false;
+    if (ps.gamepasses[gp.id]) {
+      hostApi.showToast('Геймпасс уже куплен!', 'gold');
+      return true;
+    }
+    if (getAisiki() < gp.cost) {
+      hostApi.showToast('Не хватает Айсиков! Нужно ' + gp.cost + ' Айсиков.', 'violet');
+      return false;
+    }
+    spendAisiki(gp.cost);
+    ps.gamepasses[gp.id] = true;
+    window.GameAudio.playHatch(true);
+    spawnParticles3D(hero.x, 2.2, hero.z, gp.color, 34);
+    if (gp.id === 'slots15' || gp.id === 'megaSlots') autoEquipBest(true);
+    hostApi.scheduleSave();
+    updateHud();
+    hostApi.showToast('Куплен геймпасс: ' + gp.name + '!', 'gold');
+    if (activeSubModal) renderSubModal();
+    return true;
+  }
+
+  function buyOrEquipHoverboard(hbId) {
+    const ps = getPsState();
+    const hb = getHoverboardDef(hbId);
+    if (!hb) return false;
+    const owned = ps.ownedHoverboards.includes(hb.id);
+    if (!owned) {
+      if (getAisiki() < hb.cost) {
+        hostApi.showToast('Нужно ' + hb.cost + ' Айсиков для «' + hb.name + '»!', 'violet');
+        return false;
+      }
+      spendAisiki(hb.cost);
+      ps.ownedHoverboards.push(hb.id);
+      window.GameAudio.playHatch(true);
+      hostApi.showToast('Куплен 3D Ховерборд: ' + hb.name + '!', 'gold');
+    } else {
+      window.GameAudio.playClick();
+      hostApi.showToast('Надет 3D Ховерборд: ' + hb.name + '!', 'gold');
+    }
+    ps.equippedHoverboard = hb.id;
+    ps.hoverboardActive = true;
+    ps.ridingTitanic = false;
+    spawnParticles3D(hero.x, 1.0, hero.z, hb.accent, 24);
+    hostApi.scheduleSave();
+    updateHud();
+    if (activeSubModal) renderSubModal();
+    return true;
+  }
+
+  function toggleHoverboard() {
+    const ps = getPsState();
+    if (!ps.equippedHoverboard) {
+      if (ps.ownedHoverboards.length > 0) {
+        ps.equippedHoverboard = ps.ownedHoverboards[0];
+      } else {
+        hostApi.showToast('Купи Ховерборд за Айсики в Магазине!', 'violet');
+        openSubModal('shop');
+        return;
+      }
+    }
+    ps.hoverboardActive = !ps.hoverboardActive;
+    if (ps.hoverboardActive) ps.ridingTitanic = false;
+    const hb = getHoverboardDef(ps.equippedHoverboard);
+    hostApi.showToast(ps.hoverboardActive ? ('Ховерборд «' + hb.name + '» активирован!') : 'Ховерборд убран', 'gold');
+    hostApi.scheduleSave();
+    updateHud();
+  }
+
+  /* ==================== PROXIMITY PROMPTS (50-EGG PEDESTALS & ENERGY BARRIER) ==================== */
+  function updateProximityPrompts(ps) {
+    const eggPrompt = $('ps99EggPrompt');
+    const barrierPrompt = $('ps99BarrierPrompt');
+
+    if (activeSubModal) {
+      if (eggPrompt) eggPrompt.classList.add('hidden');
+      if (barrierPrompt) barrierPrompt.classList.add('hidden');
+      return;
+    }
+
+    // 1. Check 50 Physical Egg Pedestals in Pre-Location Plaza (z > 4)
+    let closestPed = null;
+    let closestDist = 4.6;
+    if (hero.z > 4.0) {
+      for (let i = 0; i < World3D.EGG_PEDESTALS.length; i++) {
+        const ped = World3D.EGG_PEDESTALS[i];
+        const d = Math.hypot(hero.x - ped.x, hero.z - ped.z);
+        if (d < closestDist) { closestDist = d; closestPed = ped; }
+      }
+    }
+    nearPedestalZoneId = closestPed ? closestPed.zoneId : null;
+
+    if (eggPrompt) {
+      if (closestPed) {
+        const ez = getZone(closestPed.zoneId);
+        const unlocked = ez.id <= ps.maxZone;
+        const hasPro = !!(ps.gamepasses && ps.gamepasses.autoHatchPro);
+        const key = ez.id + '|' + (unlocked ? 1 : 0) + '|' + (ps.autoHatch ? 1 : 0) + '|' + (hasPro ? 1 : 0) + '|' + (ps.coins >= ez.eggCost ? 1 : 0);
+        if (eggPrompt.classList.contains('hidden') || key !== lastEggPromptKey) {
+          lastEggPromptKey = key;
+          const ex = getExclusiveChances(ez, ps);
+          $('ps99EggPromptArt').innerHTML = Data.getEggSvg(ez);
+          $('ps99EggPromptTitle').textContent = 'Яйцо #' + ez.id + ': ' + ez.eggName;
+          $('ps99EggPromptMeta').textContent = unlocked
+            ? ('Цена: ' + fmt(ez.eggCost) + ' • HUGE ' + ex.huge + '% • TITANIC ' + ex.titanic + '%')
+            : ('Закрыто! Сначала сними барьер Локации #' + ez.id);
+
+          const btns = $('ps99EggPromptBtns');
+          if (unlocked) {
+            btns.innerHTML = `
+              <button class="btn-game btn-blue" data-prox-hatch="1">Открыть 1</button>
+              <button class="btn-game btn-purple" data-prox-hatch="3">Открыть 3</button>
+              <button class="btn-game btn-gold" data-prox-hatch="8">Открыть 8</button>
+              ${hasPro ? '<button class="btn-game btn-green" data-prox-hatch="15">x15</button>' : ''}
+              <button id="btnProxAutoHatch" class="btn-game ${ps.autoHatch ? 'btn-green' : 'btn-locked'}">${ps.autoHatch ? 'Авто: ВКЛ' : 'Авто'}</button>`;
+            btns.querySelectorAll('[data-prox-hatch]').forEach(b => {
+              b.addEventListener('click', () => {
+                hatchPs99Eggs(parseInt(b.dataset.proxHatch, 10), false, ez.id);
+              });
+            });
+            const autoB = $('btnProxAutoHatch');
+            if (autoB) {
+              autoB.addEventListener('click', () => {
+                window.GameAudio.playClick();
+                ps.selectedEggZone = ez.id;
+                ps.autoHatch = !ps.autoHatch;
+                autoHatchTimer = 0.2;
+                lastEggPromptKey = '';
+                hostApi.scheduleSave();
+                updateHud();
+              });
+            }
+          } else {
+            btns.innerHTML = `<button class="btn-game btn-locked" disabled>Требуется Локация #${ez.id}</button>`;
+          }
+          eggPrompt.classList.remove('hidden');
+        }
+      } else {
+        if (!eggPrompt.classList.contains('hidden')) {
+          eggPrompt.classList.add('hidden');
+          lastEggPromptKey = '';
+          const strip = $('ps99PromptHatchStrip');
+          if (strip) strip.classList.add('hidden');
+        }
+      }
+    }
+
+    // 2. Check Physical Energy Barrier ahead of maxZone
+    if (barrierPrompt) {
+      if (ps.maxZone < ZONES.length) {
+        const borderZ = World3D.getZoneBorderZ(ps.maxZone);
+        const distToBarrier = Math.abs(hero.z - borderZ);
+        if (distToBarrier < 11.5) {
+          const nextZ = getZone(ps.maxZone + 1);
+          const canAfford = ps.coins >= nextZ.unlockCost;
+          const bKey = nextZ.id + '|' + (canAfford ? 1 : 0);
+          if (!nearBarrierShown || bKey !== lastBarrierPromptKey) {
+            nearBarrierShown = true;
+            lastBarrierPromptKey = bKey;
+            $('ps99BarrierTitle').textContent = 'Барьер Локации #' + nextZ.id + ': ' + nextZ.name;
+            $('ps99BarrierMeta').textContent = 'Биом: ' + nextZ.biomeName + ' • Цена снятия: ' + fmt(nextZ.unlockCost) + ' монет';
+            const btn = $('btnPs99BreakBarrier');
+            if (btn) {
+              btn.textContent = canAfford ? ('Снять барьер (' + fmt(nextZ.unlockCost) + ')') : ('Нужно ' + fmt(nextZ.unlockCost) + ' монет');
+              btn.className = 'btn-game ' + (canAfford ? 'btn-gold' : 'btn-locked');
+            }
+            barrierPrompt.classList.remove('hidden');
+          }
+        } else if (nearBarrierShown) {
+          nearBarrierShown = false;
+          barrierPrompt.classList.add('hidden');
+        }
+      } else if (nearBarrierShown) {
+        nearBarrierShown = false;
+        barrierPrompt.classList.add('hidden');
+      }
+    }
+  }
+
   /* ==================== 3D SIMULATION + WEBGL RENDER + 3D-PROJECTED OVERLAY ==================== */
   function updateAndRender(dt, timeSec) {
     if (!running || !hostApi) return;
     const renderer = hostApi.getRenderer();
     if (!renderer) return;
     if (!breakableMeshes) breakableMeshes = World3D.buildBreakableMeshes(renderer);
+    if (!eggPlazaMesh) eggPlazaMesh = World3D.buildEggPlazaWorld(renderer, ZONES);
 
     const ps = getPsState();
-    const zone = getZone(ps.zone);
+    const gp = ps.gamepasses || {};
     const speedMul = 1 + (ps.upgrades.petSpeed || 0) * 0.16;
 
     // 0. Boost Potion Timers & Auto-Hatch Loop
@@ -541,9 +906,10 @@ window.PetSim99 = (function () {
     if (ps.autoHatch) {
       autoHatchTimer -= dt;
       if (autoHatchTimer <= 0) {
-        autoHatchTimer = 1.15;
-        const ez = getZone(ps.selectedEggZone || ps.zone);
-        if (ez.id <= ps.maxZone && ps.coins >= ez.eggCost && ps.pets.length < 349) {
+        autoHatchTimer = gp.autoHatchPro ? 0.55 : 1.15;
+        const targetEggZ = nearPedestalZoneId || ps.selectedEggZone || ps.zone;
+        const ez = getZone(targetEggZ);
+        if (ez.id <= ps.maxZone && ps.coins >= ez.eggCost && ps.pets.length < 449) {
           hatchPs99Eggs(1, true, ez.id);
         }
       }
@@ -551,8 +917,13 @@ window.PetSim99 = (function () {
 
     const mountTitanic = ps.ridingTitanic ? findBestRideableTitanic(ps) : null;
     if (ps.ridingTitanic && !mountTitanic) ps.ridingTitanic = false;
+    const activeHb = (!mountTitanic && ps.hoverboardActive && ps.equippedHoverboard) ? getHoverboardDef(ps.equippedHoverboard) : null;
 
-    // 1. Walkable 3D Hero Movement (Boosted +45% when riding a TITANIC / MEGA TITANIC!)
+    // 1. Seamless Walkable 3D Hero Movement across Egg Plaza (+117) -> Zone 1 -> ... -> Barrier!
+    const lockedBarrierZ = ps.maxZone < ZONES.length
+      ? (World3D.getZoneBorderZ(ps.maxZone) + 1.65)
+      : (World3D.getZoneBorderZ(ZONES.length) + 2.2);
+
     if (!activeSubModal) {
       let ix = joy.dx, iy = joy.dy;
       if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
@@ -567,17 +938,23 @@ window.PetSim99 = (function () {
         const mx = rightX * ix - fwdX * iy;
         const mz = rightZ * ix - fwdZ * iy;
         const mLen = Math.hypot(mx, mz) || 1;
-        const spd = (mountTitanic ? 22.5 : 15.5) * Math.min(1, mag);
-        hero.x = Math.max(-17.0, Math.min(17.0, hero.x + (mx / mLen) * spd * dt));
-        hero.z = Math.max(-13.0, Math.min(13.0, hero.z + (mz / mLen) * spd * dt));
+        const baseSpd = activeHb ? (16.0 * activeHb.speedMul) : (mountTitanic ? 23.0 : 16.0);
+        const spd = baseSpd * Math.min(1, mag);
+
+        hero.x = Math.max(-17.2, Math.min(17.2, hero.x + (mx / mLen) * spd * dt));
+        hero.z = Math.max(lockedBarrierZ, Math.min(117.2, hero.z + (mz / mLen) * spd * dt));
         hero.speed = spd;
         hero.walkCycle += dt * (mountTitanic ? 9.5 : 11);
+
         const targetYaw = Math.atan2(mx, mz);
         let diff = targetYaw - hero.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         hero.yaw += diff * Math.min(1, dt * 12);
-        if (mountTitanic && Math.random() < dt * 10) {
+
+        if (activeHb && Math.random() < dt * 18) {
+          spawnParticles3D(hero.x - Math.sin(hero.yaw) * 1.1, 0.5, hero.z - Math.cos(hero.yaw) * 1.1, activeHb.accent, 1);
+        } else if (mountTitanic && Math.random() < dt * 10) {
           spawnParticles3D(hero.x, 0.9, hero.z, mountTitanic.def.isMegaTitanic ? '#E879F9' : '#00F5FF', 1);
         }
       } else {
@@ -585,16 +962,29 @@ window.PetSim99 = (function () {
       }
     }
 
+    // Clamp if barrier state changed
+    if (hero.z < lockedBarrierZ) hero.z = lockedBarrierZ;
+
+    // Detect Seamless Zone Transition while walking!
+    const currentSpaceId = World3D.getZoneIdAtZ(hero.z); // 0 = Egg Plaza, 1..50 = Zone
+    if (currentSpaceId >= 1 && currentSpaceId <= ps.maxZone && currentSpaceId !== activeBreakableZoneId) {
+      ps.zone = currentSpaceId;
+      populateBreakablesForZone(currentSpaceId);
+      updateHud();
+      if (window.SupabaseOnline) window.SupabaseOnline.syncNow();
+    }
+
+    // Update Proximity Prompts for 50 Egg Pedestals & Energy Barrier
+    updateProximityPrompts(ps);
+
     // 2. Breakable Shake Cooldowns
     breakables.forEach(br => { if (br.shake > 0) br.shake = Math.max(0, br.shake - dt); });
 
     // 3. 3D Pet Squad Rush, Attack AI & MEGA TITANIC AoE Splash Damage!
+    const inPlaza = currentSpaceId === 0;
     squadActors.forEach((a, idx) => {
-      // If hero is currently riding this exact Titanic pet, lock it directly under the hero!
       if (mountTitanic && a.uid === mountTitanic.entry.uid) {
-        a.x = hero.x;
-        a.z = hero.z;
-        a.yaw = hero.yaw;
+        a.x = hero.x; a.z = hero.z; a.yaw = hero.yaw;
         a.hopPhase += dt * (hero.speed > 1 ? 8.0 : 3.2);
         return;
       }
@@ -602,8 +992,8 @@ window.PetSim99 = (function () {
       a.hopPhase += dt * (8.5 * speedMul);
       if (a.lunge > 0) a.lunge = Math.max(0, a.lunge - dt * 4.5);
 
-      let target = breakables.find(b => b.id === (tapTargetId || a.targetId));
-      if (!target && ps.autoFarm && breakables.length > 0) {
+      let target = !inPlaza ? breakables.find(b => b.id === (tapTargetId || a.targetId)) : null;
+      if (!inPlaza && !target && ps.autoFarm && breakables.length > 0) {
         target = breakables[idx % breakables.length];
         a.targetId = target.id;
       }
@@ -615,8 +1005,8 @@ window.PetSim99 = (function () {
         const gz = target.z + Math.sin(orbitAng) * ringR;
         const dx = gx - a.x, dz = gz - a.z;
         const dist = Math.hypot(dx, dz);
-        const moveSpd = 16.5 * speedMul;
-        if (dist > 0.45) {
+        const moveSpd = Math.max(18.5 * speedMul, hero.speed * 1.25);
+        if (dist > 0.55) {
           a.x += (dx / dist) * Math.min(dist, moveSpd * dt);
           a.z += (dz / dist) * Math.min(dist, moveSpd * dt);
           a.yaw = Math.atan2(dx, dz);
@@ -626,10 +1016,9 @@ window.PetSim99 = (function () {
           if (a.atkCd <= 0) {
             a.atkCd = 0.56;
             a.lunge = 1.0;
-            const hitDmg = getPetPower(a.entry, ps);
+            const hitDmg = Math.max(1, Math.round(getPetPower(a.entry, ps) * (a.dmgScale || 1)));
             damageBreakable(target, hitDmg, false, false);
 
-            // MEGA TITANIC Signature Ability: Cosmic AoE Splash Shockwave to up to 3 nearby breakables!
             if (a.def.isMegaTitanic) {
               const splashDmg = Math.max(1, Math.round(hitDmg * 0.45));
               spawnParticles3D(target.x, 1.4, target.z, '#E879F9', 8);
@@ -641,26 +1030,28 @@ window.PetSim99 = (function () {
           }
         }
       } else {
-        const ang = (idx / Math.max(1, squadActors.length)) * Math.PI * 1.4 - Math.PI * 0.7;
-        const gx = hero.x + Math.sin(hero.yaw + Math.PI + ang) * 4.2;
-        const gz = hero.z + Math.cos(hero.yaw + Math.PI + ang) * 4.2;
+        const row = Math.floor(idx / 5);
+        const col = (idx % 5) - 2;
+        const gx = hero.x + col * 2.1;
+        const gz = hero.z + (row + 1) * 2.3;
         const dx = gx - a.x, dz = gz - a.z;
         const d = Math.hypot(dx, dz);
         if (d > 0.35) {
-          a.x += (dx / d) * Math.min(d, 15 * dt);
-          a.z += (dz / d) * Math.min(d, 15 * dt);
+          const followSpd = Math.max(18, hero.speed * 1.25);
+          a.x += (dx / d) * Math.min(d, followSpd * dt);
+          a.z += (dz / d) * Math.min(d, followSpd * dt);
           a.yaw = Math.atan2(dx, dz);
         }
       }
     });
 
     // 4. 3D Magnetized Loot Orbs flying into the 3D Hero!
-    const magnetPullSpd = 28 + (ps.upgrades.magnet || 0) * 5;
+    const magnetPullSpd = (gp.superMagnet ? 58 : 28) + (ps.upgrades.magnet || 0) * 5;
     for (let i = lootOrbs.length - 1; i >= 0; i--) {
       const o = lootOrbs[i];
       o.age += dt;
       o.rot += dt * 7.5;
-      if (o.age < 0.34) {
+      if (o.age < (gp.superMagnet ? 0.14 : 0.34)) {
         o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
         o.vy -= 18 * dt;
         if (o.y < 0.55) { o.y = 0.55; o.vy = Math.abs(o.vy) * 0.35; }
@@ -686,25 +1077,50 @@ window.PetSim99 = (function () {
       if (p.life <= 0) particles.splice(i, 1);
     }
 
-    // 6. BEGIN 3D WEBGL FRAME
-    const focusX = hero.x * 0.34;
-    const focusZ = hero.z * 0.28;
-    const camDist = mountTitanic ? 32.0 : 29.5;
+    // 6. BEGIN 3D WEBGL FRAME — Smooth Follow Camera across entire 1900-unit connected world!
+    const focusX = hero.x * 0.55;
+    const focusZ = hero.z;
+    const camDist = mountTitanic ? 29.0 : activeHb ? 26.0 : 24.5;
     const eye = [
       focusX + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-      Math.max(4.5, 2.5 + Math.sin(camPitch) * camDist),
+      Math.max(4.5, 2.4 + Math.sin(camPitch) * camDist),
       focusZ + Math.cos(camYaw) * Math.cos(camPitch) * camDist
     ];
-    const targetPt = [focusX, mountTitanic ? 2.5 : 1.5, focusZ - 1.5];
+    const targetPt = [focusX, mountTitanic ? 2.5 : 1.7, focusZ - 1.2];
     renderer.beginFrame(eye, targetPt, timeSec);
 
-    // Draw Sculpted 3D Zone World!
-    Mat4.identity(matWorld);
-    renderer.drawMesh(getZoneMesh(zone), matWorld);
+    // Draw Ocean & Sky Floor anchored under Hero
+    Mat4.fromTRS(matWorld, 0, 0, hero.z, 0, 0, 0, 1, 1, 1);
+    renderer.drawMesh(breakableMeshes.skySea, matWorld);
 
-    // Draw 3D Breakables
+    // Draw Pre-Location 50-Egg Pedestal Plaza when near south end
+    if (hero.z > -44) {
+      Mat4.identity(matWorld);
+      renderer.drawMesh(eggPlazaMesh, matWorld);
+    }
+
+    // Draw Visible Connected 3D Zones around Hero!
+    const minVisZid = Math.max(1, currentSpaceId - 1);
+    const maxVisZid = Math.min(ZONES.length, currentSpaceId === 0 ? 2 : currentSpaceId + 2);
+    for (let zid = minVisZid; zid <= maxVisZid; zid++) {
+      const zObj = getZone(zid);
+      Mat4.fromTRS(matWorld, 0, 0, World3D.getZoneCenterZ(zid), 0, 0, 0, 1, 1, 1);
+      renderer.drawMesh(getZoneMesh(zObj), matWorld);
+    }
+
+    // Draw Physical Glowing 3D Energy Barrier locking the next Zone!
+    if (ps.maxZone < ZONES.length) {
+      const barrierZ = World3D.getZoneBorderZ(ps.maxZone);
+      if (Math.abs(hero.z - barrierZ) < 115) {
+        Mat4.fromTRS(matTemp, 0, 0, barrierZ, 0, 0, 0, 1, 1, 1);
+        renderer.drawMesh(breakableMeshes.barrier, matTemp, 1, '#00F5FF');
+      }
+    }
+
+    // Draw 3D Breakables in Active Zone
     const shadowMesh = hostApi.getShadowMesh();
     breakables.forEach(br => {
+      if (Math.abs(br.z - hero.z) > 105) return;
       const jx = br.shake > 0 ? Math.sin(timeSec * 72) * 0.22 : 0;
       const sc = br.shake > 0 ? 1.0 + br.shake * 0.32 : 1.0;
       const ry = br.kind === 'coins' || br.kind === 'diamonds' ? br.rotY + timeSec * 0.9 : br.rotY;
@@ -747,7 +1163,7 @@ window.PetSim99 = (function () {
       }
     }
 
-    // Draw 3D Pet Squad (skipping mounted Titanic if drawn under Hero)
+    // Draw 3D Pet Squad
     let mountDrawn = false;
     squadActors.forEach(a => {
       const rig = getPetRig(a.def, a.entry.variant || 0);
@@ -759,20 +1175,31 @@ window.PetSim99 = (function () {
       drawPetActor(rig, a.x, a.y + hop, a.z, a.lunge * 0.35, a.yaw, a.hopPhase, rig.scale);
     });
 
-    // If riding a Titanic that isn't currently in equipped squad, draw it under the Hero anyway!
     if (mountTitanic && !mountDrawn) {
       const rig = getPetRig(mountTitanic.def, mountTitanic.entry.variant || 0);
       const hop = hero.speed > 0.6 ? Math.abs(Math.sin(hero.walkCycle)) * 0.35 : Math.sin(timeSec * 3.0) * 0.14;
       drawPetActor(rig, hero.x, hero.y + hop, hero.z, 0, hero.yaw, timeSec * 4, rig.scale);
     }
 
-    // Draw Player's Customized 3D Hero Avatar (standing or riding on top of TITANIC / MEGA TITANIC!)
+    // Draw Sculpted 3D Hoverboard beneath Hero's feet!
+    const hbHoverY = activeHb ? (0.42 + Math.sin(timeSec * 6.0) * 0.10) : 0;
+    if (activeHb) {
+      if (shadowMesh) {
+        Mat4.fromTRS(matTemp, hero.x, 0.25, hero.z, 0, 0, 0, 1.5, 1, 1.5);
+        renderer.drawMesh(shadowMesh, matTemp);
+      }
+      const tiltPitch = hero.speed > 1.5 ? 0.12 : 0;
+      Mat4.fromTRS(matTemp, hero.x, hero.y + hbHoverY, hero.z, tiltPitch, hero.yaw, 0, 1.0, 1.0, 1.0);
+      renderer.drawMesh(getHoverboardMesh(activeHb), matTemp, activeHb.neonMode, activeHb.accent);
+    }
+
+    // Draw Player's Customized 3D Hero Avatar
     const heroMeshes = hostApi.getHeroMeshes();
     if (heroMeshes && heroMeshes.heroMesh) {
-      const mountLift = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 4.35 : 3.45) : 0;
+      const mountLift = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 4.35 : 3.45) : (activeHb ? (hbHoverY + 0.34) : 0);
       const mountBob = mountTitanic ? (hero.speed > 0.6 ? Math.abs(Math.sin(hero.walkCycle)) * 0.35 : Math.sin(timeSec * 3.0) * 0.14) : 0;
-      const swing = (!mountTitanic && hero.speed > 0.5) ? Math.sin(hero.walkCycle) * 0.55 : 0;
-      if (shadowMesh && !mountTitanic) {
+      const swing = (!mountTitanic && !activeHb && hero.speed > 0.5) ? Math.sin(hero.walkCycle) * 0.55 : 0;
+      if (shadowMesh && !mountTitanic && !activeHb) {
         Mat4.fromTRS(matTemp, hero.x, 0.25, hero.z, 0, 0, 0, 1.0, 1, 1.0);
         renderer.drawMesh(shadowMesh, matTemp);
       }
@@ -797,9 +1224,10 @@ window.PetSim99 = (function () {
     // Draw Live Remote Online Players in the Same PS99 Zone
     const Online = window.SupabaseOnline;
     const remotePsPlayers = Online ? Online.getRemotePlayers(hostApi.getState().playerId).filter(p => p.game_mode === 'ps99' && (p.ps99_zone || 1) === ps.zone) : [];
+    const curCz = World3D.getZoneCenterZ(ps.zone);
     remotePsPlayers.forEach((rp, idx) => {
       const rx = -8 + (idx % 4) * 5.2;
-      const rz = 12.2;
+      const rz = curCz + 11.5;
       const rHero = hostApi.getRemoteHeroRig(rp.hero_outfit, rp.hero_hat);
       if (rHero) {
         Mat4.fromTRS(matTemp, rx, 0.25, rz, 0, Math.PI, 0, 1.05, 1.05, 1.05);
@@ -818,8 +1246,8 @@ window.PetSim99 = (function () {
     renderer.drawParticles(particles);
     renderer.endFrame();
 
-    // 7. 3D-Projected HP Bars, Boss Labels & Floating Damage Numbers
-    drawProjectedOverlay(renderer, remotePsPlayers);
+    // 7. 3D-Projected HP Bars, 50-Egg Pedestal Labels, Barrier Label & Floating Damage Numbers
+    drawProjectedOverlay(renderer, remotePsPlayers, ps, curCz);
 
     uiSyncTimer -= dt;
     if (uiSyncTimer <= 0) {
@@ -828,7 +1256,7 @@ window.PetSim99 = (function () {
     }
   }
 
-  function drawProjectedOverlay(renderer, remotePsPlayers) {
+  function drawProjectedOverlay(renderer, remotePsPlayers, ps, curCz) {
     const ov = $('ps99OverlayCanvas');
     if (!ov) return;
     const w = window.innerWidth || 640;
@@ -838,6 +1266,44 @@ window.PetSim99 = (function () {
     ctx.clearRect(0, 0, w, h);
     if (activeSubModal) return;
 
+    // 1. Floating Labels for Physical 50 Egg Pedestals in Pre-Location Plaza!
+    if (hero.z > -8) {
+      ctx.font = '700 10.5px Russo One, sans-serif';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < World3D.EGG_PEDESTALS.length; i++) {
+        const ped = World3D.EGG_PEDESTALS[i];
+        if (Math.abs(ped.z - hero.z) > 28) continue;
+        const p = renderer.projectToScreen(ped.x, 3.65, ped.z);
+        if (!p.visible) continue;
+        const ez = getZone(ped.zoneId);
+        const unlocked = ez.id <= ps.maxZone;
+        const label = '#' + ez.id + ' • ' + fmt(ez.eggCost);
+        ctx.fillStyle = '#0F172A';
+        ctx.fillText(label, p.x + 1, p.y + 1);
+        ctx.fillStyle = ped.zoneId === nearPedestalZoneId ? '#FEF08A' : unlocked ? '#7DD3FC' : '#94A3B8';
+        ctx.fillText(label, p.x, p.y);
+      }
+    }
+
+    // 2. Floating Label above the Physical Energy Barrier
+    if (ps.maxZone < ZONES.length) {
+      const bz = World3D.getZoneBorderZ(ps.maxZone);
+      if (Math.abs(hero.z - bz) < 42) {
+        const p = renderer.projectToScreen(0, 6.2, bz);
+        if (p.visible) {
+          const nz = getZone(ps.maxZone + 1);
+          const txt = 'БАРЬЕР #' + nz.id + ': ' + nz.name + ' • ' + fmt(nz.unlockCost);
+          ctx.font = '700 13px Russo One, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#0F172A';
+          ctx.fillText(txt, p.x + 1.5, p.y + 1.5);
+          ctx.fillStyle = '#00F5FF';
+          ctx.fillText(txt, p.x, p.y);
+        }
+      }
+    }
+
+    // 3. Breakables HP Bars & Boss Chest Label
     breakables.forEach(br => {
       if (br.hp >= br.maxHp && br.kind !== 'boss' && br.id !== tapTargetId) return;
       const p = renderer.projectToScreen(br.x, br.barY, br.z);
@@ -861,9 +1327,10 @@ window.PetSim99 = (function () {
       ctx.fillRect(p.x - bw / 2, p.y, bw * pct, bh);
     });
 
+    // 4. Remote Online Players
     remotePsPlayers.forEach((rp, idx) => {
       const rx = -8 + (idx % 4) * 5.2;
-      const p = renderer.projectToScreen(rx, 3.0, 12.2);
+      const p = renderer.projectToScreen(rx, 3.0, curCz + 11.5);
       if (!p.visible) return;
       ctx.font = '700 11px Russo One, sans-serif';
       ctx.textAlign = 'center';
@@ -873,6 +1340,7 @@ window.PetSim99 = (function () {
       ctx.fillText(String(rp.nickname || 'Игрок'), p.x, p.y);
     });
 
+    // 5. Floating Damage Numbers
     ctx.font = '700 14px Russo One, sans-serif';
     ctx.textAlign = 'center';
     floatTexts.forEach(ft => {
@@ -887,23 +1355,36 @@ window.PetSim99 = (function () {
     ctx.globalAlpha = 1;
   }
 
-  /* ==================== HUD & COMPACT 50-ZONE QUICK STRIP ==================== */
+  /* ==================== HUD & SEAMLESS ZONE STATUS ==================== */
   function updateHud() {
     if (!hostApi) return;
     const ps = getPsState();
-    const zone = getZone(ps.zone);
+    const gp = ps.gamepasses || {};
+    const curSpace = World3D.getZoneIdAtZ(hero.z);
+    const zone = getZone(curSpace === 0 ? 1 : curSpace);
     const maxSlots = getMaxEquipSlots(ps);
 
     $('ps99Coins').textContent = fmt(ps.coins);
     $('ps99Diamonds').textContent = fmt(ps.diamonds);
+    const aisEl = $('ps99Aisiki');
+    if (aisEl) aisEl.textContent = fmt(getAisiki());
     $('ps99Power').textContent = fmt(getTotalSquadPower());
     $('ps99SquadCount').textContent = ps.equippedUids.length + ' / ' + maxSlots;
-    $('ps99ZoneName').textContent = '#' + zone.id + '/50: ' + zone.name + ' (' + zone.biomeName + ')';
+    $('ps99ZoneName').textContent = curSpace === 0
+      ? ('Пред-локация: Площадь 50 Яиц' + (gp.vip ? ' [VIP]' : ''))
+      : ('#' + zone.id + '/50: ' + zone.name + (gp.vip ? ' [VIP]' : ''));
 
     const autoBtn = $('btnPs99AutoFarm');
     if (autoBtn) {
       autoBtn.classList.toggle('active-toggle', !!ps.autoFarm);
       autoBtn.textContent = ps.autoFarm ? 'Авто-Фарм: ВКЛ' : 'Авто-Фарм: ВЫКЛ';
+    }
+
+    const hbBtn = $('btnPs99Hoverboard');
+    if (hbBtn) {
+      const hb = getHoverboardDef(ps.equippedHoverboard);
+      hbBtn.classList.toggle('active-toggle', !!(ps.hoverboardActive && hb));
+      hbBtn.textContent = hb ? (ps.hoverboardActive ? 'Борд: ВКЛ' : 'Борд: ВЫКЛ') : 'Ховерборд';
     }
 
     const rideBtn = $('btnPs99RideTitanic');
@@ -918,9 +1399,11 @@ window.PetSim99 = (function () {
     if (boostStrip) {
       const tags = [];
       if (ps.autoHatch) tags.push('Авто-Яйца');
-      if (ps.boosts.coins > 0) tags.push('x2 Монеты ' + fmtSec(ps.boosts.coins));
-      if (ps.boosts.dmg > 0) tags.push('x2 Урон ' + fmtSec(ps.boosts.dmg));
-      if (ps.boosts.luck > 0) tags.push('x3 Удача ' + fmtSec(ps.boosts.luck));
+      if (gp.vip) tags.push('VIP x2');
+      if (gp.doubleDmg) tags.push('Урон x2');
+      if (ps.boosts.coins > 0) tags.push('Монеты ' + fmtSec(ps.boosts.coins));
+      if (ps.boosts.dmg > 0) tags.push('Сила ' + fmtSec(ps.boosts.dmg));
+      if (ps.boosts.luck > 0) tags.push('Удача ' + fmtSec(ps.boosts.luck));
       boostStrip.textContent = tags.join(' • ');
       boostStrip.classList.toggle('hidden', tags.length === 0);
     }
@@ -930,72 +1413,23 @@ window.PetSim99 = (function () {
     if (unlockBtn) {
       if (nextZone) {
         unlockBtn.classList.remove('hidden');
-        unlockBtn.textContent = 'Открыть #' + nextZone.id + ' (' + fmt(nextZone.unlockCost) + ')';
+        unlockBtn.textContent = 'Барьер #' + nextZone.id + ' (' + fmt(nextZone.unlockCost) + ')';
       } else {
         unlockBtn.classList.add('hidden');
       }
     }
 
-    // Compact sliding window around current zone + quick Map 50 button!
     const zoneRow = $('ps99ZonePills');
     if (zoneRow) {
-      const minZ = Math.max(1, ps.zone - 2);
-      const maxZ = Math.min(ZONES.length, Math.max(minZ + 4, Math.min(ps.maxZone + 1, ps.zone + 2)));
-      const windowZones = [];
-      for (let zid = minZ; zid <= maxZ; zid++) windowZones.push(getZone(zid));
-
-      zoneRow.innerHTML = `<button class="ps99-zone-pill ps99-pill-map" data-ps-open-map="1">Карта ${ps.maxZone}/50</button>` +
-        windowZones.map(z => {
-          const unlocked = z.id <= ps.maxZone;
-          const active = z.id === ps.zone;
-          return `<button class="ps99-zone-pill ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" style="border-color:${active ? '#FEF08A' : z.mapCol}" data-ps-zone="${z.id}">#${z.id} ${z.name.split(' ')[0]}</button>`;
-        }).join('');
-
-      const mapBtn = zoneRow.querySelector('[data-ps-open-map]');
-      if (mapBtn) mapBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('map'); });
-
-      zoneRow.querySelectorAll('[data-ps-zone]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const zid = parseInt(btn.dataset.psZone, 10);
-          teleportOrUnlockZone(zid);
-        });
-      });
+      zoneRow.innerHTML =
+        `<button class="ps99-zone-pill ${curSpace === 0 ? 'active' : ''}" data-ps-walk="0">50 Яиц</button>` +
+        `<span class="ps99-seamless-hint">Открыто ${ps.maxZone}/50 • Иди вперёд через барьеры!</span>`;
+      const plazaBtn = zoneRow.querySelector('[data-ps-walk="0"]');
+      if (plazaBtn) plazaBtn.addEventListener('click', () => teleportOrUnlockZone(0));
     }
   }
 
-  function teleportOrUnlockZone(zid) {
-    const ps = getPsState();
-    const z = getZone(zid);
-    if (zid <= ps.maxZone) {
-      window.GameAudio.playClick();
-      ps.zone = zid;
-      ps.selectedEggZone = zid;
-      resetArenaForZone();
-      updateHud();
-      hostApi.scheduleSave();
-      return true;
-    }
-    if (zid === ps.maxZone + 1) {
-      if (ps.coins < z.unlockCost) {
-        hostApi.showToast('Нужно ' + fmt(z.unlockCost) + ' монет для Локации #' + zid + '!', 'violet');
-        return false;
-      }
-      ps.coins -= z.unlockCost;
-      ps.maxZone = zid;
-      ps.zone = zid;
-      ps.selectedEggZone = zid;
-      window.GameAudio.playHatch(true);
-      resetArenaForZone();
-      updateHud();
-      hostApi.showToast('Открыта Локация #' + zid + ': ' + z.name + '!', 'gold');
-      hostApi.scheduleSave();
-      return true;
-    }
-    hostApi.showToast('Сначала открой Локацию #' + (ps.maxZone + 1) + '!', 'violet');
-    return false;
-  }
-
-  /* ==================== 5 SUB-MODALS (MAP 50 / 50 EGGS / SQUAD+INDEX 532 / DARK MATTER / UPGRADES+POTIONS+10 REBIRTHS) ==================== */
+  /* ==================== SUB-MODALS (4-TAB INVENTORY / AISIKI SHOP / MAP 50 / FUSION / UPGRADES) ==================== */
   function openSubModal(kind) {
     activeSubModal = kind;
     $('ps99SubBackdrop').classList.remove('hidden');
@@ -1010,17 +1444,112 @@ window.PetSim99 = (function () {
     const body = $('ps99SubBody');
     const title = $('ps99SubTitle');
     const ps = getPsState();
+    const gp = ps.gamepasses || {};
 
-    if (activeSubModal === 'map') {
+    if (activeSubModal === 'shop') {
+      const aisiki = getAisiki();
+      title.textContent = 'Эксклюзивный Магазин (Айсики: ' + fmt(aisiki) + ')';
+
+      body.innerHTML = `
+        <div class="ps99-shop-banner">
+          <div class="ps99-shop-banner-main">
+            <strong>ЭКСКЛЮЗИВНЫЙ МАГАЗИН ЗА АЙСИКИ</strong>
+            <small>Геймпасы навсегда, 3D Ховерборды, Эксклюзивное Яйцо Титана и Алмазы!</small>
+          </div>
+          <div class="curr-pill curr-aisik">
+            <span class="svg-ic ic-sm">${window.GameIcons.get('aisik')}</span>
+            <span>${fmt(aisiki)} Айсиков</span>
+          </div>
+        </div>
+
+        <h3 class="ps99-shop-sec-title">Эксклюзивные Предложения</h3>
+        <div class="ps99-shop-grid">
+          <div class="ps99-gp-card is-exclusive-egg">
+            <span class="ps99-gp-tag">ХИТ</span>
+            <div class="ps99-gp-art">${Data.getEggSvg(ZONES[49])}</div>
+            <div class="ps99-gp-name">Яйцо Титана</div>
+            <div class="ps99-gp-desc">40% HUGE • 15% TITANIC • 5% MEGA TITANIC!</div>
+            <button id="btnBuyExEgg" class="btn-game btn-green">Купить • 250 Айс.</button>
+          </div>
+          <div class="ps99-gp-card">
+            <span class="ps99-gp-tag">АЛМАЗЫ</span>
+            <div class="ps99-gp-art">${window.GameIcons.get('gem')}</div>
+            <div class="ps99-gp-name">+50 000 Алмазов</div>
+            <div class="ps99-gp-desc">Мгновенно пополняет алмазы PS99 для улучшений</div>
+            <button id="btnBuyDiamPack" class="btn-game btn-blue">Купить • 150 Айс.</button>
+          </div>
+        </div>
+
+        <h3 class="ps99-shop-sec-title">Геймпасы PS99 (Навсегда!)</h3>
+        <div class="ps99-shop-grid">
+          ${GAMEPASSES.map(g => {
+            const owned = !!gp[g.id];
+            return `<div class="ps99-gp-card ${owned ? 'owned' : ''}" style="--gp-col:${g.color}">
+              <span class="ps99-gp-tag" style="background:${g.color}">${owned ? 'АКТИВЕН' : g.tag}</span>
+              <div class="ps99-gp-badge-circle" style="background:linear-gradient(135deg, ${g.color}, ${g.accent})">
+                <span class="svg-ic ic-md">${window.GameIcons.get(g.id === 'vip' ? 'crown' : g.id === 'superLuck' || g.id === 'hugeHunter' ? 'star' : g.id === 'doubleDmg' ? 'bolt' : 'paw')}</span>
+              </div>
+              <div class="ps99-gp-name">${g.name}</div>
+              <div class="ps99-gp-desc">${g.desc}</div>
+              <button class="btn-game ${owned ? 'btn-blue' : 'btn-green'}" data-buy-gp="${g.id}" ${owned ? 'disabled' : ''}>
+                ${owned ? 'Куплено' : ('Купить • ' + g.cost + ' Айс.')}
+              </button>
+            </div>`;
+          }).join('')}
+        </div>
+
+        <h3 class="ps99-shop-sec-title">3D Ховерборды (Летай по всем 50 локациям!)</h3>
+        <div class="ps99-shop-grid">
+          ${HOVERBOARDS.map(hb => {
+            const owned = ps.ownedHoverboards.includes(hb.id);
+            const eq = ps.equippedHoverboard === hb.id;
+            return `<div class="ps99-hb-card ${eq ? 'equipped' : owned ? 'owned' : ''}" style="--gp-col:${hb.color}">
+              <div class="ps99-hb-art">${Data.getHoverboardSvg(hb)}</div>
+              <div class="ps99-gp-name">${hb.name}</div>
+              <div class="ps99-gp-desc">${hb.desc}</div>
+              <button class="btn-game ${eq ? 'btn-gold' : owned ? 'btn-blue' : 'btn-green'}" data-buy-hb="${hb.id}">
+                ${eq ? 'Надет' : owned ? 'Надеть' : ('Купить • ' + hb.cost + ' Айс.')}
+              </button>
+            </div>`;
+          }).join('')}
+        </div>`;
+
+      const exBtn = $('btnBuyExEgg');
+      if (exBtn) exBtn.addEventListener('click', () => hatchExclusiveAisikiEgg());
+
+      const diamBtn = $('btnBuyDiamPack');
+      if (diamBtn) {
+        diamBtn.addEventListener('click', () => {
+          if (getAisiki() < 150) { hostApi.showToast('Нужно 150 Айсиков!', 'violet'); return; }
+          spendAisiki(150);
+          ps.diamonds += 50000;
+          window.GameAudio.playCoin();
+          hostApi.scheduleSave();
+          updateHud();
+          hostApi.showToast('+50 000 Алмазов PS99!', 'gold');
+          renderSubModal();
+        });
+      }
+
+      body.querySelectorAll('[data-buy-gp]').forEach(btn => {
+        btn.addEventListener('click', () => buyGamepass(btn.dataset.buyGp));
+      });
+      body.querySelectorAll('[data-buy-hb]').forEach(btn => {
+        btn.addEventListener('click', () => buyOrEquipHoverboard(btn.dataset.buyHb));
+      });
+    } else if (activeSubModal === 'map') {
       title.textContent = 'Карта 50 Локаций (Открыто ' + ps.maxZone + ' / 50)';
       const nextZ = ZONES.find(z => z.id === ps.maxZone + 1);
       body.innerHTML = `
         <div class="ps99-map-header">
           <div class="ps99-map-progress">
-            <span>Прогресс мира: <b>${ps.maxZone} / 50 локаций</b> • 10 Биомов</span>
+            <span>Прогресс мира: <b>${ps.maxZone} / 50 локаций</b> • Без телепортов — все локации соединены!</span>
             <div class="ps99-progress-track"><div class="ps99-progress-fill" style="width:${(ps.maxZone / 50) * 100}%"></div></div>
           </div>
-          ${nextZ ? `<button id="btnMapUnlockNext" class="btn-game btn-gold">Открыть #${nextZ.id}: ${nextZ.name} (${fmt(nextZ.unlockCost)})</button>` : '<span class="ps99-map-complete">ВСЕ 50 ЛОКАЦИЙ ОТКРЫТЫ!</span>'}
+          <div class="ps99-map-header-btns">
+            <button id="btnMapToPlaza" class="btn-game btn-blue">К 50 Яйцам</button>
+            ${nextZ ? `<button id="btnMapUnlockNext" class="btn-game btn-gold">Снять барьер #${nextZ.id} (${fmt(nextZ.unlockCost)})</button>` : '<span class="ps99-map-complete">ВСЕ 50 ЛОКАЦИЙ ОТКРЫТЫ!</span>'}
+          </div>
         </div>
         <div class="ps99-map-biomes">
           ${BIOMES.map(b => {
@@ -1038,7 +1567,7 @@ window.PetSim99 = (function () {
                   return `<button class="ps99-map-tile ${isCur ? 'current' : unlocked ? 'unlocked' : isNext ? 'next-unlock' : 'locked'}" style="--biome-col:${b.mapCol}" data-map-zone="${z.id}">
                     <span class="ps99-map-num">${z.id}</span>
                     <span class="ps99-map-zname">${z.name}</span>
-                    <small>${isCur ? 'Ты здесь' : unlocked ? 'Телепорт' : isNext ? fmt(z.unlockCost) : 'Закрыто'}</small>
+                    <small>${isCur ? 'Ты здесь' : unlocked ? 'Перейти' : isNext ? ('Барьер: ' + fmt(z.unlockCost)) : 'За барьером'}</small>
                   </button>`;
                 }).join('')}
               </div>
@@ -1046,112 +1575,31 @@ window.PetSim99 = (function () {
           }).join('')}
         </div>`;
 
+      const plBtn = $('btnMapToPlaza');
+      if (plBtn) plBtn.addEventListener('click', () => { teleportOrUnlockZone(0); closeSubModal(); });
       const nextBtn = $('btnMapUnlockNext');
       if (nextBtn && nextZ) {
-        nextBtn.addEventListener('click', () => {
-          if (teleportOrUnlockZone(nextZ.id)) renderSubModal();
-        });
+        nextBtn.addEventListener('click', () => { if (unlockNextBarrier()) renderSubModal(); });
       }
       body.querySelectorAll('[data-map-zone]').forEach(btn => {
         btn.addEventListener('click', () => {
           const zid = parseInt(btn.dataset.mapZone, 10);
-          if (teleportOrUnlockZone(zid)) closeSubModal();
+          if (zid <= ps.maxZone) { teleportOrUnlockZone(zid); closeSubModal(); }
+          else if (zid === ps.maxZone + 1) { if (unlockNextBarrier()) renderSubModal(); }
+          else hostApi.showToast('Сначала сними барьер Локации #' + (ps.maxZone + 1) + '!', 'violet');
         });
       });
-    } else if (activeSubModal === 'eggs') {
-      const selZ = getZone(ps.selectedEggZone || ps.zone);
-      const ex = getExclusiveChances(selZ, ps);
-      const isUnlocked = selZ.id <= ps.maxZone;
-      title.textContent = '50 Уникальных Яиц — ' + selZ.eggName;
-
-      body.innerHTML = `
-        <div class="ps99-egg-shelf-wrap">
-          <div class="ps99-egg-shelf-title">Витрина всех 50 яиц (нажми любое яйцо #1..#50):</div>
-          <div class="ps99-egg-shelf">
-            ${ZONES.map(z => {
-              const unl = z.id <= ps.maxZone;
-              const act = z.id === selZ.id;
-              return `<button class="ps99-egg-shelf-item ${act ? 'active-egg' : ''} ${unl ? '' : 'locked-egg'}" data-shelf-egg="${z.id}" title="${z.eggName}">
-                <div class="ps99-egg-shelf-svg">${Data.getEggSvg(z)}</div>
-                <span>#${z.id}</span>
-              </button>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="ps99-egg-hero-bar">
-          <div class="ps99-egg-hero-svg">${Data.getEggSvg(selZ)}</div>
-          <div class="ps99-egg-hero-info">
-            <strong>${selZ.eggName} (${selZ.name})</strong>
-            <small>10 уникальных питомцев + HUGE (${ex.huge}%), TITANIC (${ex.titanic}%), MEGA TITANIC (${ex.megaTitanic}%)</small>
-            <div class="ps99-hatch-btns">
-              <button class="btn-game ${isUnlocked ? 'btn-blue' : 'btn-locked'}" data-ps-hatch="1" ${isUnlocked ? '' : 'disabled'}>x1 (${fmt(selZ.eggCost)})</button>
-              <button class="btn-game ${isUnlocked ? 'btn-purple' : 'btn-locked'}" data-ps-hatch="3" ${isUnlocked ? '' : 'disabled'}>x3 (${fmt(selZ.eggCost * 3)})</button>
-              <button class="btn-game ${isUnlocked ? 'btn-gold' : 'btn-locked'}" data-ps-hatch="8" ${isUnlocked ? '' : 'disabled'}>x8 (${fmt(selZ.eggCost * 8)})</button>
-              <button id="btnPsAutoHatch" class="btn-game ${ps.autoHatch ? 'btn-green' : 'btn-locked'}">${ps.autoHatch ? 'Авто-Яйца: ВКЛ' : 'Авто-Яйца: ВЫКЛ'}</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="ps99HatchResult" class="ps99-hatch-result"></div>
-
-        <div class="ps99-egg-exclusives">
-          ${[
-            { p: selZ.featuredHuge, ch: ex.huge, cls: 'is-huge', tag: 'HUGE' },
-            { p: selZ.featuredTitanic, ch: ex.titanic, cls: 'is-titanic', tag: 'TITANIC • Верхом' },
-            { p: selZ.featuredMegaTitanic, ch: ex.megaTitanic, cls: 'is-mega-titanic', tag: 'MEGA TITANIC • AoE' }
-          ].map(item => `<div class="ps99-pool-tile ${item.cls}">
-            <div class="ps99-pool-art">${Data.getPetSvg(item.p, 0)}</div>
-            <div class="ps99-pool-name">${item.p.name}</div>
-            <div class="ps99-pool-meta">${item.ch}% • x${item.p.hugeMul} лучш.</div>
-            <span class="ps99-tier-pill ${item.cls}">${item.tag}</span>
-          </div>`).join('')}
-        </div>
-
-        <div class="ps99-egg-pool">
-          ${selZ.pets.map(p => `<div class="ps99-pool-tile">
-            <div class="ps99-pool-art">${Data.getPetSvg(p, 0)}</div>
-            <div class="ps99-pool-name">${p.name}</div>
-            <div class="ps99-pool-meta">${p.chance}% • Сила ${fmt(p.basePower)}</div>
-          </div>`).join('')}
-        </div>`;
-
-      renderHatchResultStrip();
-
-      body.querySelectorAll('[data-shelf-egg]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          window.GameAudio.playClick();
-          ps.selectedEggZone = parseInt(btn.dataset.shelfEgg, 10);
-          renderSubModal();
-        });
-      });
-      body.querySelectorAll('[data-ps-hatch]').forEach(btn => {
-        btn.addEventListener('click', () => hatchPs99Eggs(parseInt(btn.dataset.psHatch, 10), false, selZ.id));
-      });
-      const autoH = $('btnPsAutoHatch');
-      if (autoH) {
-        autoH.addEventListener('click', () => {
-          window.GameAudio.playClick();
-          if (!isUnlocked && !ps.autoHatch) {
-            hostApi.showToast('Сначала открой Локацию #' + selZ.id + '!', 'violet');
-            return;
-          }
-          ps.autoHatch = !ps.autoHatch;
-          autoHatchTimer = 0.2;
-          hostApi.scheduleSave();
-          updateHud();
-          renderSubModal();
-        });
-      }
     } else if (activeSubModal === 'pets') {
       const maxSlots = getMaxEquipSlots(ps);
       const idxInfo = getIndexBonuses(ps);
-      title.textContent = 'Отряд (' + ps.equippedUids.length + '/' + maxSlots + ') и Индекс (' + idxInfo.count + '/' + ALL_PETS.length + ')';
+      title.textContent = 'ИНВЕНТАРЬ • Экипировано: ' + ps.equippedUids.length + ' / ' + maxSlots;
 
       const tabsHtml = `
-        <div class="boutique-tabs">
-          <button class="boutique-tab ${petsTab === 'squad' ? 'active' : ''}" data-pets-tab="squad">Мой Отряд (${ps.pets.length}/350)</button>
-          <button class="boutique-tab ${petsTab === 'index' ? 'active' : ''}" data-pets-tab="index">Индекс 500+ (${idxInfo.count}/${ALL_PETS.length})</button>
+        <div class="boutique-tabs ps99-inv-tabs">
+          <button class="boutique-tab ${petsTab === 'squad' ? 'active' : ''}" data-pets-tab="squad">Питомцы (${ps.pets.length})</button>
+          <button class="boutique-tab ${petsTab === 'index' ? 'active' : ''}" data-pets-tab="index">Индекс (${idxInfo.count}/${ALL_PETS.length})</button>
+          <button class="boutique-tab ${petsTab === 'potions' ? 'active' : ''}" data-pets-tab="potions">Зелья</button>
+          <button class="boutique-tab ${petsTab === 'hoverboards' ? 'active' : ''}" data-pets-tab="hoverboards">Ховерборды (${ps.ownedHoverboards.length}/${HOVERBOARDS.length})</button>
         </div>`;
 
       if (petsTab === 'squad') {
@@ -1165,17 +1613,18 @@ window.PetSim99 = (function () {
               <button id="btnPsDelWeak" class="btn-game btn-locked">Удалить слабых</button>
               ${hasTitanic ? `<button id="btnPsRideModal" class="btn-game ${ps.ridingTitanic ? 'btn-gold' : 'btn-purple'}">${ps.ridingTitanic ? 'Слезть с TITANIC' : 'Сесть на TITANIC'}</button>` : ''}
             </div>
-            <span class="ps99-toolbar-info">Сила отряда: <b>${fmt(getTotalSquadPower())}</b></span>
+            <span class="ps99-toolbar-info">Экипировано: <b>${ps.equippedUids.length}/${maxSlots}</b> • Сила: <b>${fmt(getTotalSquadPower())}</b></span>
           </div>
           <div class="ps99-pets-grid">
             ${sorted.map(entry => {
               const def = getPetDef(entry.petId);
               const eq = eqSet.has(entry.uid);
               const tCls = def.isMegaTitanic ? 'is-mega-titanic' : def.isTitanic ? 'is-titanic' : def.isHuge ? 'is-huge' : '';
-              const vCls = entry.variant === 3 ? 'is-dm' : '';
+              const vCls = entry.variant === 3 ? 'is-dm' : entry.variant === 2 ? 'is-rainbow' : '';
+              const vTag = entry.variant === 3 ? 'DM x20' : entry.variant === 2 ? 'RAINBOW' : entry.variant === 1 ? 'GOLD' : '';
               return `<button class="ps99-pet-card ${eq ? 'equipped' : ''} ${tCls} ${vCls}" data-ps-toggle="${entry.uid}">
                 ${eq ? '<span class="ps99-eq-badge">В бою</span>' : ''}
-                ${entry.variant === 3 ? '<span class="ps99-dm-badge">DM x20</span>' : ''}
+                ${vTag ? `<span class="ps99-dm-badge">${vTag}</span>` : ''}
                 <div class="ps99-pet-art">${Data.getPetSvg(def, entry.variant)}</div>
                 <div class="ps99-pet-name">${variantShortPrefix(entry.variant)}${def.name}</div>
                 <div class="ps99-pet-pow">Сила: ${fmt(getPetPower(entry, ps))}</div>
@@ -1190,9 +1639,8 @@ window.PetSim99 = (function () {
           rmBtn.addEventListener('click', () => {
             window.GameAudio.playClick();
             ps.ridingTitanic = !ps.ridingTitanic;
-            hostApi.scheduleSave();
-            updateHud();
-            renderSubModal();
+            if (ps.ridingTitanic) ps.hoverboardActive = false;
+            hostApi.scheduleSave(); updateHud(); renderSubModal();
           });
         }
         body.querySelectorAll('[data-ps-toggle]').forEach(btn => btn.addEventListener('click', () => {
@@ -1201,10 +1649,10 @@ window.PetSim99 = (function () {
           const idx = ps.equippedUids.indexOf(uid);
           if (idx >= 0) { if (ps.equippedUids.length > 1) ps.equippedUids.splice(idx, 1); }
           else if (ps.equippedUids.length < maxSlots) ps.equippedUids.push(uid);
-          else hostApi.showToast('Максимум ' + maxSlots + ' питомцев! Купи слоты или заполняй Индекс.', 'violet');
-          rebuildSquadActors(); updateHud(); renderSubModal(); hostApi.scheduleSave();
+          else hostApi.showToast('Максимум ' + maxSlots + ' питомцев! Купи +15 или Армию 99 в Магазине!', 'violet');
+          rebuildSquadActors(false); updateHud(); renderSubModal(); hostApi.scheduleSave();
         }));
-      } else {
+      } else if (petsTab === 'index') {
         const discSet = new Set(ps.discoveredIds || []);
         const filters = [
           { id: 'all', label: 'Все (' + ALL_PETS.length + ')' },
@@ -1222,14 +1670,13 @@ window.PetSim99 = (function () {
           if (indexFilter === 'mythic') return p.rarity === 'Мифический';
           return true;
         });
-        // Show first 120 when 'all' or all matching filtered entries for crisp performance
         const shown = indexFilter === 'all'
           ? [...filtered.filter(p => p.isMegaTitanic || p.isTitanic || p.isHuge), ...filtered.filter(p => !p.isHuge).slice(0, 120)]
           : filtered;
 
         body.innerHTML = tabsHtml + `
           <div class="ps99-index-summary">
-            <div>Открыто в Индексе: <b>${idxInfo.count} / ${ALL_PETS.length}</b> • Бонус Индекса: <b>+${idxInfo.slots} слотов, +${Math.round(idxInfo.luck * 100)}% удачи</b></div>
+            <div>Открыто в Индексе: <b>${idxInfo.count} / ${ALL_PETS.length}</b> • Бонус: <b>+${idxInfo.slots} слотов, +${Math.round(idxInfo.luck * 100)}% удачи</b></div>
             <div class="ps99-index-milestones">
               ${INDEX_MILESTONES.map(m => `<span class="ps99-milestone-chip ${idxInfo.count >= m.count ? 'done' : ''}">${m.count}: ${m.label}</span>`).join('')}
             </div>
@@ -1255,6 +1702,48 @@ window.PetSim99 = (function () {
             indexFilter = btn.dataset.idxFilter;
             renderSubModal();
           });
+        });
+      } else if (petsTab === 'potions') {
+        const potions = [
+          { key: 'coins', name: 'Зелье Монет x2', desc: 'x2 к монетам на 3 мин', cost: 40, left: ps.boosts.coins || 0, btnCls: 'btn-gold' },
+          { key: 'dmg', name: 'Зелье Урона x2', desc: 'x2 к силе отряда на 3 мин', cost: 50, left: ps.boosts.dmg || 0, btnCls: 'btn-purple' },
+          { key: 'luck', name: 'Зелье Удачи x3', desc: 'x3 шанс HUGE/TITANIC (3м)', cost: 75, left: ps.boosts.luck || 0, btnCls: 'btn-blue' }
+        ];
+        body.innerHTML = tabsHtml + `
+          <div class="ps99-potions-row">
+            ${potions.map(pt => `<div class="ps99-upg-card">
+              <div class="ps99-pet-name">${pt.name}</div>
+              <div class="ps99-pet-pow">${pt.left > 0 ? ('Активно: ' + fmtSec(pt.left)) : pt.desc}</div>
+              <button class="btn-game ${pt.btnCls}" data-ps-potion="${pt.key}" data-ps-cost="${pt.cost}">Выпить (${pt.cost} алм.)</button>
+            </div>`).join('')}
+          </div>`;
+        body.querySelectorAll('[data-ps-potion]').forEach(btn => btn.addEventListener('click', () => {
+          const key = btn.dataset.psPotion, cost = parseInt(btn.dataset.psCost, 10);
+          if (ps.diamonds < cost) { hostApi.showToast('Нужно ' + cost + ' алмазов!', 'violet'); return; }
+          ps.diamonds -= cost;
+          ps.boosts[key] = (ps.boosts[key] || 0) + 180;
+          window.GameAudio.playHatch(false);
+          hostApi.showToast('Зелье активировано (+3 минуты)!', 'gold');
+          hostApi.scheduleSave(); updateHud(); renderSubModal();
+        }));
+      } else if (petsTab === 'hoverboards') {
+        body.innerHTML = tabsHtml + `
+          <div class="ps99-shop-grid">
+            ${HOVERBOARDS.map(hb => {
+              const owned = ps.ownedHoverboards.includes(hb.id);
+              const eq = ps.equippedHoverboard === hb.id;
+              return `<div class="ps99-hb-card ${eq ? 'equipped' : owned ? 'owned' : ''}" style="--gp-col:${hb.color}">
+                <div class="ps99-hb-art">${Data.getHoverboardSvg(hb)}</div>
+                <div class="ps99-gp-name">${hb.name}</div>
+                <div class="ps99-gp-desc">${hb.desc}</div>
+                <button class="btn-game ${eq ? 'btn-gold' : owned ? 'btn-blue' : 'btn-green'}" data-inv-hb="${hb.id}">
+                  ${eq ? (ps.hoverboardActive ? 'Летишь сейчас!' : 'Включить полёт') : owned ? 'Надеть' : ('Купить • ' + hb.cost + ' Айс.')}
+                </button>
+              </div>`;
+            }).join('')}
+          </div>`;
+        body.querySelectorAll('[data-inv-hb]').forEach(btn => {
+          btn.addEventListener('click', () => buyOrEquipHoverboard(btn.dataset.invHb));
         });
       }
 
@@ -1343,19 +1832,14 @@ window.PetSim99 = (function () {
         renderSubModal();
       }));
     } else if (activeSubModal === 'upgrades') {
-      title.textContent = 'Улучшения, Зелья и 10 Перерождений';
+      title.textContent = 'Улучшения и 10 Перерождений';
       const u = ps.upgrades;
       const items = [
-        { key: 'equipSlots', name: '+1 Слот питомца', desc: 'Отряд: ' + getMaxEquipSlots(ps) + ' / 20 активных', lvl: u.equipSlots, max: 11, cost: Math.round(45 * Math.pow(2.15, u.equipSlots)) },
+        { key: 'equipSlots', name: '+1 Слот питомца', desc: 'Отряд: ' + getMaxEquipSlots(ps) + ' активных', lvl: u.equipSlots, max: 11, cost: Math.round(45 * Math.pow(2.15, u.equipSlots)) },
         { key: 'tapPower', name: 'Сила Тапа', desc: 'Урон тапа: ' + fmt(getTapDamage(ps)), lvl: u.tapPower, max: 25, cost: Math.round(30 * Math.pow(1.75, u.tapPower)) },
         { key: 'petSpeed', name: 'Скорость 3D отряда', desc: '+' + (u.petSpeed * 16) + '% скорости', lvl: u.petSpeed, max: 18, cost: Math.round(35 * Math.pow(1.85, u.petSpeed)) },
         { key: 'eggLuck', name: 'Удача HUGE & TITANIC', desc: '+' + (u.eggLuck * 30) + '% к шансу редких', lvl: u.eggLuck, max: 20, cost: Math.round(60 * Math.pow(1.9, u.eggLuck)) },
         { key: 'magnet', name: 'Магнит и Добыча', desc: '+' + ((u.magnet || 0) * 14) + '% монет и алмазов', lvl: u.magnet || 0, max: 20, cost: Math.round(50 * Math.pow(1.85, u.magnet || 0)) }
-      ];
-      const potions = [
-        { key: 'coins', name: 'Зелье Монет x2', desc: 'x2 к монетам на 3 мин', cost: 40, left: ps.boosts.coins || 0, btnCls: 'btn-gold' },
-        { key: 'dmg', name: 'Зелье Урона x2', desc: 'x2 к силе отряда на 3 мин', cost: 50, left: ps.boosts.dmg || 0, btnCls: 'btn-purple' },
-        { key: 'luck', name: 'Зелье Удачи x3', desc: 'x3 шанс HUGE/TITANIC (3м)', cost: 75, left: ps.boosts.luck || 0, btnCls: 'btn-blue' }
       ];
       const maxRebirths = 10;
       const rebirths = ps.rebirths || 0;
@@ -1363,14 +1847,6 @@ window.PetSim99 = (function () {
       const canRebirth = rebirths < maxRebirths && ps.maxZone >= rebirthReqZone;
 
       body.innerHTML = `
-        <div class="ps99-potions-row">
-          ${potions.map(pt => `<div class="ps99-upg-card">
-            <div class="ps99-pet-name">${pt.name}</div>
-            <div class="ps99-pet-pow">${pt.left > 0 ? ('Активно: ' + fmtSec(pt.left)) : pt.desc}</div>
-            <button class="btn-game ${pt.btnCls}" data-ps-potion="${pt.key}" data-ps-cost="${pt.cost}">Выпить (${pt.cost} алм.)</button>
-          </div>`).join('')}
-        </div>
-
         <div class="ps99-upg-grid">
           ${items.map(it => {
             const maxed = it.lvl >= it.max;
@@ -1387,22 +1863,12 @@ window.PetSim99 = (function () {
         <div class="ps99-rebirth-card">
           <div>
             <strong>ПЕРЕРОЖДЕНИЕ #${Math.min(maxRebirths, rebirths + 1)} из ${maxRebirths}</strong>
-            <p>${rebirths >= maxRebirths ? 'Достигнут максимальный уровень Перерождения (x11 к силе и монетам)!' : ('Навсегда даёт +100% к силе и монетам, +1 слот отряда и +45% к удаче TITANIC! Питомцы, алмазы и Индекс сохраняются. Требуется Локация #' + rebirthReqZone + '.')}</p>
+            <p>${rebirths >= maxRebirths ? 'Достигнут максимальный уровень Перерождения (x11 к силе и монетам)!' : ('Навсегда даёт +100% к силе и монетам, +1 слот отряда и +45% к удаче TITANIC! Питомцы, Геймпасы, Ховерборды, алмазы и Индекс сохраняются. Требуется Локация #' + rebirthReqZone + '.')}</p>
           </div>
           <button id="btnPsRebirth" class="btn-game ${canRebirth ? 'btn-purple' : 'btn-locked'}" ${canRebirth ? '' : 'disabled'}>
             ${rebirths >= maxRebirths ? 'Максимум!' : canRebirth ? 'Переродиться!' : ('Открой Локацию #' + rebirthReqZone)}
           </button>
         </div>`;
-
-      body.querySelectorAll('[data-ps-potion]').forEach(btn => btn.addEventListener('click', () => {
-        const key = btn.dataset.psPotion, cost = parseInt(btn.dataset.psCost, 10);
-        if (ps.diamonds < cost) { hostApi.showToast('Нужно ' + cost + ' алмазов!', 'violet'); return; }
-        ps.diamonds -= cost;
-        ps.boosts[key] = (ps.boosts[key] || 0) + 180;
-        window.GameAudio.playHatch(false);
-        hostApi.showToast('Зелье активировано (+3 минуты)!', 'gold');
-        hostApi.scheduleSave(); updateHud(); renderSubModal();
-      }));
 
       body.querySelectorAll('[data-ps-upg]').forEach(btn => btn.addEventListener('click', () => {
         const key = btn.dataset.psUpg, cost = parseInt(btn.dataset.psCost, 10);
@@ -1418,13 +1884,51 @@ window.PetSim99 = (function () {
         rbBtn.addEventListener('click', () => {
           ps.rebirths = (ps.rebirths || 0) + 1;
           ps.coins = 0; ps.zone = 1; ps.maxZone = 1; ps.selectedEggZone = 1;
-          autoEquipBest(true); resetArenaForZone();
+          autoEquipBest(true); placeHeroInZone(0);
           window.GameAudio.playHatch(true);
           hostApi.showToast('Перерождение #' + ps.rebirths + '! Сила и монеты выросли навсегда!', 'gold');
           hostApi.scheduleSave(); updateHud(); renderSubModal();
         });
       }
     }
+  }
+
+  /* ==================== ADMIN HELPERS ==================== */
+  function unlockAllZones() {
+    const ps = getPsState();
+    ps.maxZone = ZONES.length;
+    hostApi.scheduleSave();
+    updateHud();
+  }
+
+  function grantAllPassesAndBoards() {
+    const ps = getPsState();
+    GAMEPASSES.forEach(g => { ps.gamepasses[g.id] = true; });
+    HOVERBOARDS.forEach(hb => {
+      if (!ps.ownedHoverboards.includes(hb.id)) ps.ownedHoverboards.push(hb.id);
+    });
+    ps.equippedHoverboard = 'hb_cosmic';
+    ps.hoverboardActive = true;
+    autoEquipBest(true);
+    hostApi.scheduleSave();
+    updateHud();
+  }
+
+  function spawnAdminPet(petId, variant) {
+    const ps = getPsState();
+    const def = getPetDef(petId);
+    const v = Math.max(0, Math.min(3, Number(variant) || 0));
+    const entry = {
+      uid: 'psp_adm_' + Date.now() + '_' + Math.floor(Math.random() * 999999),
+      petId: def.id,
+      variant: v
+    };
+    ps.pets.unshift(entry);
+    if (!ps.discoveredIds.includes(def.id)) ps.discoveredIds.push(def.id);
+    autoEquipBest(true);
+    hostApi.scheduleSave();
+    updateHud();
+    return def;
   }
 
   /* ==================== 3D TOUCH PICKING, CAMERA ORBIT & JOYSTICK ==================== */
@@ -1439,15 +1943,6 @@ window.PetSim99 = (function () {
       const hitLimit = br.kind === 'boss' ? 96 : 64;
       if (d < hitLimit && d < bestDist) { bestDist = d; best = br; }
     }
-    if (!best) {
-      let minD = Infinity;
-      for (const br of breakables) {
-        const p = renderer.projectToScreen(br.x, 1.1, br.z);
-        if (!p.visible) continue;
-        const d = Math.hypot(clientX - p.x, clientY - p.y);
-        if (d < minD) { minD = d; best = br; }
-      }
-    }
     return best;
   }
 
@@ -1460,6 +1955,9 @@ window.PetSim99 = (function () {
       const ps = getPsState(); ps.autoFarm = !ps.autoFarm;
       updateHud(); hostApi.scheduleSave();
     });
+    const hbBtn = $('btnPs99Hoverboard');
+    if (hbBtn) hbBtn.addEventListener('click', () => { window.GameAudio.playClick(); toggleHoverboard(); });
+
     const rideBtn = $('btnPs99RideTitanic');
     if (rideBtn) {
       rideBtn.addEventListener('click', () => {
@@ -1470,24 +1968,21 @@ window.PetSim99 = (function () {
           return;
         }
         ps.ridingTitanic = !ps.ridingTitanic;
-        hostApi.showToast(ps.ridingTitanic ? 'Ты верхом на TITANIC (+45% скорости)!' : 'Ты спешился с TITANIC', 'gold');
+        if (ps.ridingTitanic) ps.hoverboardActive = false;
+        hostApi.showToast(ps.ridingTitanic ? 'Ты верхом на TITANIC!' : 'Ты спешился с TITANIC', 'gold');
         updateHud(); hostApi.scheduleSave();
       });
     }
-    $('btnPs99UnlockZone').addEventListener('click', () => {
-      const ps = getPsState();
-      teleportOrUnlockZone(ps.maxZone + 1);
-    });
+    $('btnPs99UnlockZone').addEventListener('click', () => unlockNextBarrier());
+
+    const breakBtn = $('btnPs99BreakBarrier');
+    if (breakBtn) breakBtn.addEventListener('click', () => unlockNextBarrier());
 
     const mapOpenBtn = $('btnPs99OpenMap');
     if (mapOpenBtn) mapOpenBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('map'); });
-    $('btnPs99OpenEggs').addEventListener('click', () => {
-      window.GameAudio.playClick();
-      const ps = getPsState();
-      ps.selectedEggZone = ps.zone;
-      openSubModal('eggs');
-    });
-    $('btnPs99OpenPets').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('pets'); });
+    const shopOpenBtn = $('btnPs99OpenShop');
+    if (shopOpenBtn) shopOpenBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('shop'); });
+    $('btnPs99OpenPets').addEventListener('click', () => { window.GameAudio.playClick(); petsTab = 'squad'; openSubModal('pets'); });
     $('btnPs99OpenMachine').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('machine'); });
     $('btnPs99OpenUpgrades').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('upgrades'); });
     $('btnPs99OpenOnline').addEventListener('click', () => { window.GameAudio.playClick(); hostApi.openOnlineModal(); });
@@ -1559,23 +2054,39 @@ window.PetSim99 = (function () {
       window.addEventListener('pointercancel', endTouch);
     }
 
-    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keydown', e => {
+      if (!running) return;
+      keys[e.code] = true;
+      if (e.code === 'KeyQ' && !activeSubModal) toggleHoverboard();
+    });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
   }
 
   function start() {
     running = true;
     closeSubModal();
-    camYaw = 0.0; camPitch = 0.46;
+    camYaw = 0.0; camPitch = 0.44;
+    lastEggPromptKey = '';
+    lastBarrierPromptKey = '';
+    nearBarrierShown = false;
     $('ps99Screen').classList.remove('hidden');
-    resetArenaForZone();
+    // Spawn right at the Pre-Location 50-Egg Pedestal Plaza entrance facing Zone 1!
+    hero.x = 0; hero.y = 0.25; hero.z = 10.5; hero.yaw = Math.PI;
+    const ps = getPsState();
+    populateBreakablesForZone(1);
+    rebuildSquadActors(true);
     updateHud();
+    if (ps.maxZone === 1) {
+      hostApi.showToast('Иди назад к 50 Яйцам на подиумах или вперёд в Локацию #1!', 'gold');
+    }
   }
 
   function stop() {
     running = false;
     closeSubModal();
     $('ps99Screen').classList.add('hidden');
+    const ep = $('ps99EggPrompt'); if (ep) ep.classList.add('hidden');
+    const bp = $('ps99BarrierPrompt'); if (bp) bp.classList.add('hidden');
     const ov = $('ps99OverlayCanvas');
     if (ov) ov.getContext('2d').clearRect(0, 0, ov.width, ov.height);
   }
@@ -1596,7 +2107,16 @@ window.PetSim99 = (function () {
     getZoneCount: () => ZONES.length,
     getPetCount: () => ALL_PETS.length,
     hatchPs99Eggs,
+    hatchExclusiveAisikiEgg,
+    unlockNextBarrier,
     teleportOrUnlockZone,
-    openSubModal
+    buyGamepass,
+    buyOrEquipHoverboard,
+    toggleHoverboard,
+    openSubModal,
+    unlockAllZones,
+    grantAllPassesAndBoards,
+    spawnAdminPet,
+    updateHud
   };
 })();

@@ -1,6 +1,42 @@
-/* Pet Simulator 99 3D — 10 Distinct 3D Biome Worlds (Covering All 50 Locations Including Candy Land, Cyber City & Golden Heaven Gates!), Sculpted Breakables & HUGE / TITANIC / MEGA TITANIC 3D Pet Rigs */
+/* Pet Simulator 99 3D — Seamless 50-Location Connected World, Pre-Location 50-Egg Pedestal Plaza, Energy Barriers, 6 Sculpted 3D Hoverboards & HUGE / TITANIC / MEGA TITANIC 3D Pet Rigs */
 window.PS99World3D = (function () {
   const { MeshBuilder } = window.Engine3D;
+
+  /* ==================== SEAMLESS WORLD COORDINATE SYSTEM ==================== */
+  // Egg Plaza (Pre-Location): z = +6 .. +118 (Hero spawns at z = +10 facing the Egg Plaza or Zone 1!)
+  // Zone 1..50 continuous corridor along -Z: each zone is 36 units deep!
+  // Zone 1: z = +6 .. -30 (center -12)
+  // Zone 2: z = -30 .. -66 (center -48) ... Zone N: center = -(N - 1) * 36 - 12
+  const ZONE_LEN = 36;
+  const ZONE_HALF_W = 19;
+
+  function getZoneCenterZ(zoneId) {
+    return -(zoneId - 1) * ZONE_LEN - 12;
+  }
+
+  function getZoneBorderZ(zoneId) {
+    // North border between Zone `zoneId` and Zone `zoneId + 1`
+    return 6 - zoneId * ZONE_LEN;
+  }
+
+  function getZoneIdAtZ(z) {
+    if (z > 6) return 0; // 0 = Pre-Location Egg Plaza!
+    const zid = Math.floor((6 - z) / ZONE_LEN) + 1;
+    return Math.max(1, Math.min(50, zid));
+  }
+
+  // Exact 3D world positions of all 50 Eggs on Pedestals in the Pre-Location Egg Plaza!
+  const EGG_PEDESTALS = [];
+  for (let i = 0; i < 50; i++) {
+    const row = Math.floor(i / 2);
+    const side = (i % 2 === 0) ? -1 : 1; // Odd eggs on left, even eggs on right
+    EGG_PEDESTALS.push({
+      zoneId: i + 1,
+      x: side * 10.6,
+      z: 14.5 + row * 4.1,
+      side
+    });
+  }
 
   /* ==================== BIOME-SPECIFIC SCULPTED 3D PROPS ==================== */
   function addOakTree(mb, x, y, z, s) {
@@ -12,14 +48,12 @@ window.PS99World3D = (function () {
   function addDesertPyramid(mb, x, y, z, s) {
     mb.addCylinder(x, y + 2.4 * s, z, 0.05, 3.2 * s, 4.8 * s, 4, '#F59E0B');
     mb.addCylinder(x + 2.4 * s, y + 1.4 * s, z + 1.2 * s, 0.32 * s, 0.38 * s, 2.8 * s, 6, '#16A34A');
-    mb.addCapsule(x + 2.4 * s, y + 1.5 * s, z + 1.2 * s, x + 3.2 * s, y + 2.2 * s, z + 1.2 * s, 0.22 * s, 0.20 * s, 5, '#22C55E');
   }
 
   function addCandyLollipop(mb, x, y, z, s) {
     mb.addCylinder(x, y + 2.4 * s, z, 0.24 * s, 0.26 * s, 4.8 * s, 7, '#FFF1F2');
     mb.addCylinder(x, y + 5.2 * s, z, 1.8 * s, 1.8 * s, 0.65 * s, 10, '#F472B6', 0.25);
     mb.addTorus(x, y + 5.2 * s, z, 1.25 * s, 0.25 * s, 10, 5, '#FFF1F2', 0.35);
-    mb.addSphere(x, y + 5.2 * s, z, 0.55 * s, 0.55 * s, 0.55 * s, 4, 6, '#FDE047', 0.5);
   }
 
   function addPalmTree(mb, x, y, z, s) {
@@ -34,72 +68,95 @@ window.PS99World3D = (function () {
     mb.addCylinder(x, y + 0.35 * s, z, 1.3 * s, 1.6 * s, 0.7 * s, 7, '#1E293B');
     mb.addOctahedron(x, y + 2.4 * s, z, 0.85 * s, 2.3 * s, 0.85 * s, mainCol, 0.55);
     mb.addOctahedron(x + 0.85 * s, y + 1.55 * s, z + 0.45 * s, 0.55 * s, 1.45 * s, 0.55 * s, glowCol, 0.78);
-    mb.addOctahedron(x - 0.78 * s, y + 1.35 * s, z - 0.42 * s, 0.52 * s, 1.3 * s, 0.52 * s, glowCol, 0.72);
   }
 
   function addVolcanoSpire(mb, x, y, z, s) {
     mb.addCylinder(x, y + 2.8 * s, z, 1.2 * s, 3.4 * s, 5.6 * s, 8, '#292524');
     mb.addCylinder(x, y + 5.55 * s, z, 1.0 * s, 1.15 * s, 0.35 * s, 8, '#F97316', 0.95);
-    mb.addCapsule(x + 1.1 * s, y + 5.3 * s, z + 0.3 * s, x + 2.4 * s, y + 0.6 * s, z + 0.8 * s, 0.25 * s, 0.44 * s, 5, '#EA580C', 0.88);
   }
 
   function addCoralReef(mb, x, y, z, s) {
     mb.addCylinder(x, y + 1.8 * s, z, 0.6 * s, 1.2 * s, 3.6 * s, 7, '#EC4899', 0.35);
     mb.addSphere(x, y + 3.8 * s, z, 1.4 * s, 1.0 * s, 1.4 * s, 5, 7, '#22D3EE', 0.5);
-    mb.addSphere(x + 1.2 * s, y + 2.6 * s, z + 0.6 * s, 0.9 * s, 0.9 * s, 0.9 * s, 4, 6, '#F472B6', 0.45);
   }
 
   function addCyberTower(mb, x, y, z, s) {
     mb.addBox(x, y + 3.4 * s, z, 2.2 * s, 6.8 * s, 2.2 * s, '#1E1B4B', 0.15);
     mb.addBox(x, y + 2.4 * s, z, 2.4 * s, 0.45 * s, 2.4 * s, '#00F5FF', 0.9);
     mb.addBox(x, y + 4.6 * s, z, 2.4 * s, 0.45 * s, 2.4 * s, '#E879F9', 0.9);
-    mb.addOctahedron(x, y + 7.6 * s, z, 0.7 * s, 1.0 * s, 0.7 * s, '#00F5FF', 0.95);
   }
 
   function addSpaceObelisk(mb, x, y, z, s) {
-    mb.addCylinder(x, y + 0.5 * s, z, 1.3 * s, 1.6 * s, 1.0 * s, 6, '#1E1B4B');
-    mb.addCylinder(x, y + 3.2 * s, z, 0.52 * s, 0.95 * s, 4.8 * s, 6, '#4C1D95');
-    mb.addOctahedron(x, y + 6.4 * s, z, 0.65 * s, 1.0 * s, 0.65 * s, '#E879F9', 0.92);
-    mb.addTorus(x, y + 6.4 * s, z, 1.35 * s, 0.12 * s, 10, 5, '#38BDF8', 0.85);
+    mb.addCylinder(x, y + 3.0 * s, z, 0.52 * s, 0.95 * s, 4.8 * s, 6, '#4C1D95');
+    mb.addOctahedron(x, y + 6.2 * s, z, 0.65 * s, 1.0 * s, 0.65 * s, '#E879F9', 0.92);
+    mb.addTorus(x, y + 6.2 * s, z, 1.35 * s, 0.12 * s, 10, 5, '#38BDF8', 0.85);
   }
 
   function addHeavenPillar(mb, x, y, z, s) {
-    mb.addCylinder(x, y + 0.5 * s, z, 1.35 * s, 1.6 * s, 1.0 * s, 8, '#FACC15', 0.45);
-    mb.addCylinder(x, y + 3.4 * s, z, 0.75 * s, 0.9 * s, 5.2 * s, 8, '#FFFFFF', 0.25);
-    mb.addTorus(x, y + 6.4 * s, z, 1.15 * s, 0.16 * s, 10, 5, '#FDE047', 0.95);
-    mb.addOctahedron(x, y + 7.5 * s, z, 0.6 * s, 0.95 * s, 0.6 * s, '#FEF08A', 0.98);
+    mb.addCylinder(x, y + 3.2 * s, z, 0.75 * s, 0.9 * s, 5.2 * s, 8, '#FFFFFF', 0.25);
+    mb.addTorus(x, y + 6.2 * s, z, 1.15 * s, 0.16 * s, 10, 5, '#FDE047', 0.95);
+    mb.addOctahedron(x, y + 7.3 * s, z, 0.6 * s, 0.95 * s, 0.6 * s, '#FEF08A', 0.98);
   }
 
-  function addEggStand(mb, x, y, z, c1, c2, c3) {
-    mb.addCylinder(x, y + 0.4, z, 2.8, 3.2, 0.8, 10, '#1E293B');
-    mb.addCylinder(x, y + 0.9, z, 2.3, 2.5, 0.35, 10, c3, 0.45);
-    mb.addTorus(x, y + 1.05, z, 2.45, 0.18, 12, 5, '#FDE047', 0.65);
-    [[0, 0, 1.15], [-1.35, -0.45, 0.82], [1.35, -0.45, 0.82]].forEach(([ox, oz, sc]) => {
-      mb.addSphere(x + ox, y + 1.0 + 1.35 * sc, z + oz, 0.95 * sc, 1.32 * sc, 0.95 * sc, 6, 10, c1, 0.18);
-      mb.addTorus(x + ox, y + 1.0 + 1.25 * sc, z + oz, 0.96 * sc, 0.14 * sc, 10, 5, c3, 0.55);
-    });
-  }
-
-  function addZoneGate(mb, x, y, z, pillarCol, archCol, glowCol, isGoldenHeaven) {
-    mb.addCylinder(x - 6.2, y + 0.6, z, 1.4, 1.7, 1.2, 8, isGoldenHeaven ? '#FACC15' : '#1E293B', isGoldenHeaven ? 0.45 : 0);
-    mb.addCylinder(x + 6.2, y + 0.6, z, 1.4, 1.7, 1.2, 8, isGoldenHeaven ? '#FACC15' : '#1E293B', isGoldenHeaven ? 0.45 : 0);
-    mb.addCylinder(x - 6.2, y + 4.4, z, 0.92, 1.15, 6.8, 8, pillarCol, isGoldenHeaven ? 0.4 : 0);
-    mb.addCylinder(x + 6.2, y + 4.4, z, 0.92, 1.15, 6.8, 8, pillarCol, isGoldenHeaven ? 0.4 : 0);
-    mb.addBox(x, y + 8.1, z, 14.8, 1.5, 1.9, archCol, isGoldenHeaven ? 0.55 : 0);
-    mb.addBox(x, y + 9.2, z, 12.2, 0.85, 1.5, glowCol, 0.72);
-    mb.addOctahedron(x, y + 10.8, z, 1.2, 1.6, 1.2, '#FDE047', 0.95);
+  function addArchGateFrame(mb, x, y, z, pillarCol, archCol, glowCol, isGoldenHeaven) {
+    mb.addCylinder(x - 10.5, y + 4.4, z, 0.92, 1.15, 8.2, 8, pillarCol, isGoldenHeaven ? 0.45 : 0.1);
+    mb.addCylinder(x + 10.5, y + 4.4, z, 0.92, 1.15, 8.2, 8, pillarCol, isGoldenHeaven ? 0.45 : 0.1);
+    mb.addBox(x, y + 8.6, z, 23.0, 1.4, 1.8, archCol, isGoldenHeaven ? 0.55 : 0.1);
+    mb.addBox(x, y + 9.6, z, 19.0, 0.7, 1.4, glowCol, 0.82);
+    mb.addOctahedron(x, y + 11.1, z, 1.1, 1.45, 1.1, '#FDE047', 0.95);
     if (isGoldenHeaven) {
-      // Iconic Golden Heaven Gate bars from Location 50 in the screenshot!
-      for (let gx = -4.2; gx <= 4.2; gx += 1.4) {
-        mb.addCylinder(x + gx, y + 4.0, z, 0.14, 0.14, 7.0, 6, '#FACC15', 0.75);
-      }
-      mb.addTorus(x, y + 10.8, z, 2.2, 0.2, 12, 5, '#FEF08A', 0.95);
-    } else {
-      mb.addQuad([x - 5.2, y + 0.4, z], [x + 5.2, y + 0.4, z], [x + 5.2, y + 7.3, z], [x - 5.2, y + 7.3, z], glowCol, 0.42);
+      mb.addTorus(x, y + 11.1, z, 2.2, 0.2, 12, 5, '#FEF08A', 0.95);
     }
   }
 
-  /* ==================== 10 BIOME 3D THEMES COVERING ALL 50 LOCATIONS ==================== */
+  /* ==================== PRE-LOCATION: 50-EGG PEDESTAL PLAZA (LIKE ORIGINAL PS99!) ==================== */
+  function buildEggPlazaWorld(renderer, zones) {
+    const mb = new MeshBuilder();
+    // Grand Plaza Deck (z = 6 .. 120, center z = 63, depth 114)
+    mb.addBox(0, -1.8, 63, 38.0, 3.6, 116.0, '#1E293B');
+    // Royal checkerboard & glowing golden center boulevard carpet!
+    for (let iz = 0; iz < 19; iz++) {
+      const cz = 9 + iz * 6;
+      const isA = iz % 2 === 0;
+      mb.addBox(-12.5, 0.05, cz, 12.8, 0.35, 5.9, isA ? '#312E81' : '#1E1B4B', 0.08);
+      mb.addBox(12.5, 0.05, cz, 12.8, 0.35, 5.9, isA ? '#312E81' : '#1E1B4B', 0.08);
+      mb.addBox(0, 0.10, cz, 11.8, 0.36, 5.9, isA ? '#FACC15' : '#F59E0B', 0.22);
+    }
+    // Side Glowing Curbs & Back Wall (z = 120)
+    mb.addBox(-18.6, 0.7, 63, 1.2, 1.4, 115.0, '#38BDF8', 0.35);
+    mb.addBox(18.6, 0.7, 63, 1.2, 1.4, 115.0, '#38BDF8', 0.35);
+    mb.addBox(0, 1.2, 120.5, 38.4, 2.4, 1.6, '#FACC15', 0.45);
+
+    // Grand Archway at Entrance from Egg Plaza into Zone 1 (z = +6)
+    addArchGateFrame(mb, 0, 0.2, 6.2, '#7C3AED', '#A855F7', '#FDE047', false);
+
+    // All 50 Unique 3D Eggs standing physically on 50 Glowing Pedestals!
+    for (let i = 0; i < Math.min(50, zones.length); i++) {
+      const zObj = zones[i];
+      const ped = EGG_PEDESTALS[i];
+      const [c1, c2, c3] = zObj.eggColors;
+      // Pedestal base + glowing rim
+      mb.addCylinder(ped.x, 0.45, ped.z, 1.45, 1.68, 0.9, 8, '#0F172A');
+      mb.addCylinder(ped.x, 0.98, ped.z, 1.28, 1.35, 0.24, 8, c3, 0.55);
+      mb.addTorus(ped.x, 1.08, ped.z, 1.35, 0.11, 10, 4, zObj.mapCol || c1, 0.72);
+      // Giant Sculpted 3D Egg on top of the Pedestal!
+      mb.addSphere(ped.x, 2.45, ped.z, 1.02, 1.42, 1.02, 6, 9, c1, 0.22);
+      mb.addTorus(ped.x, 2.35, ped.z, 1.03, 0.14, 10, 4, c3, 0.65);
+      mb.addOctahedron(ped.x, 4.18, ped.z, 0.28, 0.38, 0.28, c2, 0.92);
+    }
+
+    // Flanking Decorative Royal Pillars along the Grand Egg Hall
+    for (let rz = 16; rz <= 116; rz += 20) {
+      [-17.2, 17.2].forEach(px => {
+        mb.addCylinder(px, 3.8, rz, 0.7, 0.85, 7.0, 7, '#4C1D95');
+        mb.addOctahedron(px, 8.0, rz, 0.8, 1.15, 0.8, '#00F5FF', 0.9);
+      });
+    }
+
+    return mb.build(renderer);
+  }
+
+  /* ==================== 10 BIOME 3D THEMES COVERING ALL 50 SEAMLESS LOCATIONS ==================== */
   const BIOME_THEMES = {
     meadow:  { sea: '#0284C7', cliff: '#78716C', tileA: '#4ADE80', tileB: '#22C55E', curb: '#F8FAFC', path: '#FDE68A', ring: '#FACC15', gateP: '#2563EB', gateA: '#38BDF8', gateG: '#FDE047' },
     desert:  { sea: '#0EA5E9', cliff: '#92400E', tileA: '#FDE68A', tileB: '#F59E0B', curb: '#FEF3C7', path: '#FACC15', ring: '#D97706', gateP: '#B45309', gateA: '#F59E0B', gateG: '#FEF08A' },
@@ -119,11 +176,10 @@ window.PS99World3D = (function () {
     const th = BIOME_THEMES[bKey] || BIOME_THEMES.meadow;
     const glowingFloor = bKey === 'cyber' || bKey === 'galaxy' || bKey === 'heaven';
 
-    mb.addCylinder(0, -6.5, 0, 260, 260, 1.0, 22, th.sea, bKey === 'volcano' || bKey === 'cyber' ? 0.35 : 0.1);
-    mb.addCylinder(0, -4.6, 0, 38, 25, 8.2, 20, th.cliff);
-    mb.addCylinder(0, -0.45, 0, 39.5, 39.0, 1.1, 20, th.tileB);
+    // Seamless corridor segment: width 38, depth 36 (local z = -18 .. +18)
+    mb.addBox(0, -2.0, 0, 42.0, 3.8, ZONE_LEN + 0.4, th.cliff);
 
-    const cols = 9, rows = 7, cellW = 4.0, cellD = 4.0;
+    const cols = 8, rows = 8, cellW = 4.6, cellD = ZONE_LEN / rows;
     for (let ix = 0; ix < cols; ix++) {
       for (let iz = 0; iz < rows; iz++) {
         const cx = (ix - (cols - 1) * 0.5) * cellW;
@@ -133,30 +189,22 @@ window.PS99World3D = (function () {
       }
     }
 
-    mb.addBox(0, 0.45, -14.5, 37.6, 0.9, 1.1, th.curb, glowingFloor ? 0.28 : 0.05);
-    mb.addBox(0, 0.45, 14.5, 37.6, 0.9, 1.1, th.curb, glowingFloor ? 0.28 : 0.05);
-    mb.addBox(-18.5, 0.45, 0, 1.1, 0.9, 29.8, th.curb, glowingFloor ? 0.28 : 0.05);
-    mb.addBox(18.5, 0.45, 0, 1.1, 0.9, 29.8, th.curb, glowingFloor ? 0.28 : 0.05);
+    // Left & Right side curbs (North & South remain OPEN for seamless walking!)
+    mb.addBox(-18.8, 0.55, 0, 1.2, 1.1, ZONE_LEN + 0.2, th.curb, glowingFloor ? 0.3 : 0.05);
+    mb.addBox(18.8, 0.55, 0, 1.2, 1.1, ZONE_LEN + 0.2, th.curb, glowingFloor ? 0.3 : 0.05);
 
-    [[-18.5, -14.5], [18.5, -14.5], [-18.5, 14.5], [18.5, 14.5]].forEach(([px, pz]) => {
-      mb.addCylinder(px, 1.4, pz, 0.85, 1.05, 2.4, 8, th.gateP);
-      mb.addSphere(px, 2.95, pz, 0.72, 0.72, 0.72, 5, 7, th.gateG, 0.82);
-    });
+    // Center Boss Ring
+    mb.addTorus(0, 0.32, 0, 5.2, 0.22, 18, 5, th.ring, 0.55);
+    mb.addCylinder(0, 0.2, 0, 4.9, 5.1, 0.16, 14, th.path, 0.18);
 
-    mb.addTorus(0, 0.32, 0, 5.4, 0.24, 20, 5, th.ring, 0.55);
-    mb.addCylinder(0, 0.2, 0, 5.1, 5.3, 0.16, 16, th.path, 0.18);
+    // Open Portal Archway on North Border (-18) leading seamlessly into the next zone!
+    addArchGateFrame(mb, 0, 0.2, -ZONE_LEN * 0.5, th.gateP, th.gateA, th.gateG, bKey === 'heaven');
 
-    addZoneGate(mb, 0, 0.2, -16.2, th.gateP, th.gateA, th.gateG, bKey === 'heaven');
-    addEggStand(mb, -23.0, 0.2, 3.5, zone.eggColors[0], zone.eggColors[1], zone.eggColors[2]);
-
-    // Fusion Machine Shrine at Right-Front (+23.0, 3.5)
-    {
-      const mx = 23.0, mz = 3.5;
-      mb.addCylinder(mx, 0.6, mz, 2.8, 3.2, 0.9, 10, '#1E293B');
-      mb.addCylinder(mx, 2.4, mz, 1.65, 1.9, 2.9, 10, '#FACC15', 0.28);
-      mb.addTorus(mx, 2.6, mz, 2.25, 0.2, 12, 5, '#E879F9', 0.82);
-      mb.addTorus(mx, 3.6, mz, 1.85, 0.16, 12, 5, '#00F5FF', 0.85);
-      mb.addOctahedron(mx, 5.1, mz, 0.85, 1.2, 0.85, '#FDE047', 0.92);
+    // Final Golden Heaven Gate Walls at North end of Zone 50!
+    if (zone.id === 50) {
+      for (let gx = -9.0; gx <= 9.0; gx += 1.8) {
+        mb.addCylinder(gx, 4.4, -ZONE_LEN * 0.5, 0.18, 0.18, 8.2, 6, '#FACC15', 0.85);
+      }
     }
 
     function addBiomeProp(dx, dy, dz, sc) {
@@ -164,7 +212,7 @@ window.PS99World3D = (function () {
       else if (bKey === 'desert') addDesertPyramid(mb, dx, dy, dz, sc);
       else if (bKey === 'candy') addCandyLollipop(mb, dx, dy, dz, sc);
       else if (bKey === 'jungle') addPalmTree(mb, dx, dy, dz, sc);
-      else if (bKey === 'glacier') addCrystalCluster(mb, dx, dy, dz, sc * 1.15, '#38BDF8', '#E0F2FE');
+      else if (bKey === 'glacier') addCrystalCluster(mb, dx, dy, dz, sc * 1.1, '#38BDF8', '#E0F2FE');
       else if (bKey === 'volcano') addVolcanoSpire(mb, dx, dy, dz, sc);
       else if (bKey === 'reef') addCoralReef(mb, dx, dy, dz, sc);
       else if (bKey === 'cyber') addCyberTower(mb, dx, dy, dz, sc);
@@ -172,20 +220,58 @@ window.PS99World3D = (function () {
       else addHeavenPillar(mb, dx, dy, dz, sc);
     }
 
-    const decorSpots = [
-      [-24, -12, 1.15], [-26, -3, 1.0], [-24, 12, 1.1],
-      [24, -12, 1.2], [26, -3, 1.05], [24, 12, 1.15],
-      [-14, -22, 1.25], [14, -22, 1.25]
-    ];
-    decorSpots.forEach(([dx, dz, sc]) => addBiomeProp(dx, 0.1, dz, sc));
-
-    // Distant Floating Islands in the Sky
-    [[-56, 18, -52, 11], [58, 22, -48, 12], [0, 28, -76, 14]].forEach(([fx, fy, fz, fr]) => {
-      mb.addCylinder(fx, fy - 3.0, fz, fr * 0.9, fr * 0.2, 6.0, 8, th.cliff);
-      mb.addCylinder(fx, fy + 0.4, fz, fr, fr * 0.95, 1.0, 10, th.tileA);
-      addBiomeProp(fx, fy + 0.8, fz, 1.3);
+    // Scenic Biome Props lining Left & Right cliffs outside the arena
+    [[-23.5, -10, 1.15], [-23.5, 10, 1.05], [23.5, -10, 1.15], [23.5, 10, 1.05]].forEach(([dx, dz, sc]) => {
+      addBiomeProp(dx, 0.1, dz, sc);
     });
 
+    return mb.build(renderer);
+  }
+
+  /* ==================== GLOWING 3D ZONE LOCK BARRIER ==================== */
+  function buildBarrierMesh(renderer) {
+    const mb = new MeshBuilder();
+    // Side Energy Pylons
+    mb.addCylinder(-17.8, 3.8, 0, 1.0, 1.2, 7.6, 8, '#0F172A');
+    mb.addCylinder(17.8, 3.8, 0, 1.0, 1.2, 7.6, 8, '#0F172A');
+    mb.addOctahedron(-17.8, 8.4, 0, 0.9, 1.3, 0.9, '#FACC15', 0.98);
+    mb.addOctahedron(17.8, 8.4, 0, 0.9, 1.3, 0.9, '#FACC15', 0.98);
+    // Horizontal Energy Laser Beams blocking passage
+    for (let y = 1.2; y <= 6.8; y += 1.4) {
+      mb.addBox(0, y, 0, 35.6, 0.28, 0.28, '#00F5FF', 0.95, 1);
+    }
+    // Glowing translucent-look vertical forcefield bars
+    for (let x = -14; x <= 14; x += 3.5) {
+      mb.addBox(x, 3.8, 0, 0.18, 6.8, 0.18, '#FACC15', 0.85, 1);
+    }
+    // Center Giant Lock Emblem
+    mb.addBox(0, 3.8, 0.25, 3.2, 2.8, 0.65, '#F59E0B', 0.72);
+    mb.addTorus(0, 5.5, 0.25, 1.1, 0.28, 12, 5, '#FEF08A', 0.92);
+    mb.addOctahedron(0, 3.8, 0.68, 0.45, 0.65, 0.25, '#0F172A');
+    return mb.build(renderer);
+  }
+
+  /* ==================== SCULPTED 3D HOVERBOARD MESHES ==================== */
+  function buildHoverboardMesh(renderer, hb) {
+    const mb = new MeshBuilder();
+    const neonFlag = hb.neonMode === 2 ? 1 : 0;
+    // Sleek futuristic deck
+    mb.addBox(0, 0.42, 0, 1.55, 0.20, 3.15, hb.color, 0.45, neonFlag);
+    mb.addSphere(0, 0.42, 1.52, 0.78, 0.13, 0.65, 5, 8, hb.accent, 0.72, 1);
+    mb.addSphere(0, 0.42, -1.52, 0.78, 0.13, 0.65, 5, 8, hb.accent, 0.72, 1);
+    // Neon Side Rails
+    mb.addBox(-0.82, 0.44, 0, 0.14, 0.16, 2.75, hb.accent, 0.92, 1);
+    mb.addBox(0.82, 0.44, 0, 0.14, 0.16, 2.75, hb.accent, 0.92, 1);
+    // Rear Twin Thrusters
+    mb.addCylinder(-0.45, 0.40, -1.78, 0.22, 0.18, 0.45, 8, '#0F172A');
+    mb.addCylinder(0.45, 0.40, -1.78, 0.22, 0.18, 0.45, 8, '#0F172A');
+    mb.addSphere(-0.45, 0.40, -2.02, 0.22, 0.22, 0.28, 4, 6, '#00F5FF', 0.98, 1);
+    mb.addSphere(0.45, 0.40, -2.02, 0.22, 0.22, 0.28, 4, 6, '#00F5FF', 0.98, 1);
+    // Underneath Hover Energy Ring
+    mb.addTorus(0, 0.20, 0, 1.15, 0.08, 14, 4, hb.accent, 0.95, 1);
+    if (hb.id === 'hb_cosmic') {
+      mb.addTorus(0, 0.55, 0, 1.65, 0.07, 14, 4, '#FDE047', 0.98, 1);
+    }
     return mb.build(renderer);
   }
 
@@ -241,6 +327,9 @@ window.PS99World3D = (function () {
     const mbTargetRing = new MeshBuilder();
     mbTargetRing.addTorus(0, 0.18, 0, 2.25, 0.14, 16, 5, '#FDE047', 0.95);
 
+    const mbSkySea = new MeshBuilder();
+    mbSkySea.addBox(0, -6.5, 0, 480, 1.0, 480, '#0284C7', 0.12);
+
     return {
       coins: mbCoins.build(renderer),
       diamonds: mbDiams.build(renderer),
@@ -249,15 +338,17 @@ window.PS99World3D = (function () {
       boss: mbBoss.build(renderer),
       lootCoin: mbLootCoin.build(renderer),
       lootDiam: mbLootDiam.build(renderer),
-      targetRing: mbTargetRing.build(renderer)
+      targetRing: mbTargetRing.build(renderer),
+      skySea: mbSkySea.build(renderer),
+      barrier: buildBarrierMesh(renderer)
     };
   }
 
-  /* ==================== SCULPTED 3D PET RIGS (NORMAL, GOLD, RAINBOW, DARK MATTER, HUGE, TITANIC, MEGA TITANIC!) ==================== */
+  /* ==================== SCULPTED 3D PET RIGS (NORMAL, GOLD, RAINBOW, DARK MATTER, HUGE, TITANIC, MEGA TITANIC) ==================== */
   function buildPetRig(renderer, def, variant) {
     const isGold = variant === 1;
     const isRain = variant === 2;
-    const isDM = variant === 3; // Dark Matter!
+    const isDM = variant === 3;
     const cMain = isDM ? '#3B0764' : isGold ? '#FACC15' : def.color;
     const cAcc = isDM ? '#E879F9' : isGold ? '#FEF08A' : def.acc;
     const cBelly = isDM ? '#6D28D9' : isGold ? '#FDE68A' : '#FFF7ED';
@@ -266,14 +357,12 @@ window.PS99World3D = (function () {
     const body = new MeshBuilder();
     let wingL = null, wingR = null;
 
-    // 1. Chunky Rounded Sculpted Roblox PS99 Pet Cube-Body
     body.addBox(0, 0.92, 0, 1.32, 1.18, 1.32, cMain, emBase, neonFlag);
     body.addSphere(0, 0.92, 0, 0.82, 0.74, 0.82, 6, 10, cMain, emBase, neonFlag);
     body.addSphere(0, 0.72, 0.44, 0.56, 0.46, 0.42, 5, 8, cBelly, emBase * 0.5, isRain ? 1 : 0);
     body.addSphere(-0.46, 0.78, 0.62, 0.22, 0.16, 0.18, 4, 6, '#FDA4AF', 0.15);
     body.addSphere(0.46, 0.78, 0.62, 0.22, 0.16, 0.18, 4, 6, '#FDA4AF', 0.15);
 
-    // 2. Expressive Glossy Eyes
     [-0.34, 0.34].forEach(ex => {
       body.addSphere(ex, 1.05, 0.67, 0.18, 0.21, 0.12, 5, 7, isDM ? '#00F5FF' : '#0F172A', isDM ? 0.95 : 0);
       body.addSphere(ex - 0.05, 1.12, 0.76, 0.068, 0.068, 0.05, 4, 5, '#FFFFFF', 0.95);
@@ -281,12 +370,10 @@ window.PS99World3D = (function () {
     body.addSphere(0, 0.84, 0.76, 0.22, 0.15, 0.16, 4, 6, cBelly, emBase * 0.4);
     body.addSphere(0, 0.90, 0.89, 0.095, 0.075, 0.08, 4, 5, '#1E1B4B');
 
-    // 3. Four Cute Stubby Feet
     [[-0.44, 0.44], [0.44, 0.44], [-0.44, -0.44], [0.44, -0.44]].forEach(([fx, fz]) => {
       body.addCapsule(fx, 0.44, fz, fx, 0.14, fz, 0.21, 0.19, 6, cAcc, emBase, neonFlag);
     });
 
-    // 4. Species-Specific Anatomy
     const b = def.body;
     if (b === 'cat') {
       body.addCylinder(-0.48, 1.66, 0.08, 0.04, 0.28, 0.52, 6, cMain, emBase, neonFlag);
@@ -367,7 +454,6 @@ window.PS99World3D = (function () {
       }
     }
 
-    // 5. Flapping 3D Wings for Winged Species + ALL TITANIC & MEGA TITANIC Pets!
     const hasWings = b === 'dragon' || b === 'bird' || b === 'butterfly' || def.isTitanic || def.isMegaTitanic;
     if (hasWings) {
       const mbWL = new MeshBuilder();
@@ -382,7 +468,6 @@ window.PS99World3D = (function () {
       wingR = mbWR.build(renderer);
     }
 
-    // 6. HUGE / TITANIC / MEGA TITANIC Crowns & Cosmic Halo Rings!
     if (def.isHuge || def.isTitanic || def.isMegaTitanic) {
       body.addCylinder(0, 1.88, 0, 0.52, 0.42, 0.32, 8, '#FACC15', 0.78);
       for (let i = 0; i < 5; i++) {
@@ -395,7 +480,6 @@ window.PS99World3D = (function () {
       body.addTorus(0, 2.45, 0, 0.95, 0.08, 14, 5, '#00F5FF', 0.95, 1);
     }
     if (def.isMegaTitanic) {
-      // Double Radiant Cosmic Ring for MEGA TITANIC!
       body.addTorus(0, 1.45, 0, 1.72, 0.11, 16, 5, '#FDE047', 0.96, 1);
     }
 
@@ -406,5 +490,17 @@ window.PS99World3D = (function () {
     return { body: body.build(renderer), wingL, wingR, scale, neonMode, neonColor };
   }
 
-  return { buildZoneWorld, buildBreakableMeshes, buildPetRig };
+  return {
+    ZONE_LEN,
+    ZONE_HALF_W,
+    EGG_PEDESTALS,
+    getZoneCenterZ,
+    getZoneBorderZ,
+    getZoneIdAtZ,
+    buildEggPlazaWorld,
+    buildZoneWorld,
+    buildBreakableMeshes,
+    buildHoverboardMesh,
+    buildPetRig
+  };
 })();

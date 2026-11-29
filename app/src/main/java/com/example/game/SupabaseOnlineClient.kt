@@ -106,7 +106,7 @@ class SupabaseOnlineClient {
         val heroHat = sanitizeText(input.optString("heroHat", "none"), 24, "none")
         val coins = input.optLong("coins", 0L).coerceAtLeast(0L)
         val ps99Power = input.optLong("ps99Power", 1L).coerceAtLeast(0L)
-        val ps99Zone = input.optInt("ps99Zone", 1).coerceIn(1, 10)
+        val ps99Zone = input.optInt("ps99Zone", 1).coerceIn(1, 50)
 
         val upsertBody = JSONObject()
             .put("player_id", playerId)

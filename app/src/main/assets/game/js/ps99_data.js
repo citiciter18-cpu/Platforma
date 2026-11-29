@@ -324,6 +324,43 @@ window.PS99Data = (function () {
     </svg>`;
   }
 
+  /* ==================== GAMEPASSES & HOVERBOARDS (FOR AISIKI) ==================== */
+  const GAMEPASSES = [
+    { id: 'vip', name: 'VIP Статус', desc: 'x2 Монеты и Алмазы навсегда + Золотой бейдж VIP!', cost: 400, color: '#FACC15', accent: '#FEF08A', tag: 'ХИТ' },
+    { id: 'slots15', name: '+15 Питомцев', desc: 'Навсегда +15 слотов отряда (можно до 99 питомцев!)', cost: 800, color: '#E879F9', accent: '#F5D0FE', tag: 'ТОП' },
+    { id: 'superLuck', name: 'Супер Удача x3', desc: 'Навсегда x3 к шансу Мифических, Секретных и HUGE!', cost: 800, color: '#4ADE80', accent: '#FEF08A', tag: 'СКИДКА' },
+    { id: 'hugeHunter', name: 'Охотник HUGE / TITANIC', desc: 'Навсегда x5 шанс на HUGE, TITANIC и MEGA TITANIC!', cost: 1200, color: '#A855F7', accent: '#00F5FF', tag: 'ЛЕГЕНДА' },
+    { id: 'autoHatchPro', name: 'Мега-Инкубатор x15', desc: 'Авто-яйца в 2 раза быстрее + кнопка Открыть x15!', cost: 400, color: '#38BDF8', accent: '#E0F2FE', tag: 'УДОБНО' },
+    { id: 'superMagnet', name: 'Супер Магнит', desc: 'Мгновенный сбор всего лута +50% алмазов навсегда!', cost: 350, color: '#06B6D4', accent: '#67E8F9', tag: 'ФАРМ' },
+    { id: 'doubleDmg', name: 'Двойной Урон x2', desc: 'Весь отряд и тап наносят x2 урона навсегда!', cost: 600, color: '#EF4444', accent: '#FDE047', tag: 'СИЛА' },
+    { id: 'megaSlots', name: 'Армия 99 Питомцев', desc: 'Открывает экипировку до 99 питомцев (как на скрине)!', cost: 1500, color: '#EC4899', accent: '#FDE047', tag: 'МЕГА' }
+  ];
+
+  const HOVERBOARDS = [
+    { id: 'hb_classic', name: 'Классик Ховерборд', desc: '+65% к скорости полёта по всем 50 локациям', cost: 120, speedMul: 1.65, color: '#38BDF8', accent: '#00F5FF', neonMode: 1 },
+    { id: 'hb_flame', name: 'Огненный Сёрф', desc: '+95% скорости + горящий лавовый шлейф', cost: 280, speedMul: 1.95, color: '#EF4444', accent: '#FACC15', neonMode: 1 },
+    { id: 'hb_cyber', name: 'Неон Кибер-Борд', desc: '+125% скорости + неоновые турбины', cost: 450, speedMul: 2.25, color: '#6366F1', accent: '#E879F9', neonMode: 1 },
+    { id: 'hb_vip', name: 'Золотой VIP Борд', desc: '+155% скорости + золотое свечение', cost: 650, speedMul: 2.55, color: '#FACC15', accent: '#FFFFFF', neonMode: 1 },
+    { id: 'hb_rainbow', name: 'Радужный Борд', desc: '+185% скорости + переливающийся 3D корпус', cost: 900, speedMul: 2.85, color: '#FF3B8D', accent: '#00F5FF', neonMode: 2 },
+    { id: 'hb_cosmic', name: 'Космо-Титан Борд', desc: '+230% скорости + двойные кольца энергии!', cost: 1400, speedMul: 3.30, color: '#7C3AED', accent: '#E879F9', neonMode: 2 }
+  ];
+
+  function getHoverboardSvg(hb) {
+    const gid = 'hbg_' + hb.id;
+    return `<svg viewBox="0 0 90 60" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${hb.color}"/><stop offset="100%" stop-color="${hb.accent}"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="45" cy="48" rx="30" ry="6" fill="${hb.accent}" opacity="0.35"/>
+      <path d="M10 30 C16 18, 74 18, 80 30 C74 42, 16 42, 10 30 Z" fill="url(#${gid})" stroke="#0F172A" stroke-width="3"/>
+      <ellipse cx="45" cy="30" rx="20" ry="6" fill="#0F172A" opacity="0.35"/>
+      <rect x="30" y="27" width="30" height="6" rx="3" fill="#FFFFFF" opacity="0.82"/>
+      <circle cx="22" cy="30" r="4" fill="${hb.accent}"/><circle cx="68" cy="30" r="4" fill="${hb.accent}"/>
+    </svg>`;
+  }
+
   return {
     BIOMES,
     ZONES,
@@ -332,7 +369,10 @@ window.PS99Data = (function () {
     HUGE_PETS,
     TITANIC_PETS,
     MEGA_TITANIC_PETS,
+    GAMEPASSES,
+    HOVERBOARDS,
     getEggSvg,
-    getPetSvg
+    getPetSvg,
+    getHoverboardSvg
   };
 })();

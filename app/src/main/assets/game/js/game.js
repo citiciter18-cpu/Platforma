@@ -53,6 +53,12 @@
 
   /* ==================== PERSISTENCE (v2/v3/v4 -> v5 Migration + PS99 + Online Identity) ==================== */
   function ensureOnlineAndPs99Defaults() {
+    if (typeof state.aisiki !== 'number' || !isFinite(state.aisiki) || state.aisiki < 0) {
+      state.aisiki = 0;
+    } else {
+      state.aisiki = Math.floor(state.aisiki);
+    }
+    state.isAdmin = !!state.isAdmin;
     if (!state.playerId || typeof state.playerId !== 'string') {
       state.playerId = 'pl_' + Date.now().toString(36) + '_' + Math.floor(1000 + Math.random() * 9000);
     }
@@ -66,6 +72,8 @@
       } else {
         state.ps99 = Object.assign({}, defPs, state.ps99);
         state.ps99.upgrades = Object.assign({}, defPs.upgrades, state.ps99.upgrades || {});
+        state.ps99.gamepasses = Object.assign({}, defPs.gamepasses, state.ps99.gamepasses || {});
+        if (!Array.isArray(state.ps99.ownedHoverboards)) state.ps99.ownedHoverboards = [];
         if (!Array.isArray(state.ps99.pets) || state.ps99.pets.length === 0) state.ps99.pets = defPs.pets;
         if (!Array.isArray(state.ps99.equippedUids) || state.ps99.equippedUids.length === 0) {
           state.ps99.equippedUids = [state.ps99.pets[0].uid];
@@ -87,6 +95,19 @@
       }
     }
   }
+
+  function hashAccessCode(raw) {
+    const s = String(raw || '').trim().toUpperCase();
+    let h1 = 2166136261 >>> 0;
+    let h2 = 3735928559 >>> 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i * 31), 2246822519) >>> 0;
+    }
+    return h1.toString(16) + ':' + h2.toString(16);
+  }
+  const ADMIN_DIGEST = '1df1355b:91ca9a33';
 
   function loadSave() {
     try {
@@ -387,6 +408,108 @@
     },
 
     scheduleSave,
+
+    getAisiki() {
+      return Math.floor(state.aisiki || 0);
+    },
+
+    addAisiki(amount) {
+      const add = Math.max(0, Math.floor(Number(amount) || 0));
+      state.aisiki = Math.floor(state.aisiki || 0) + add;
+      saveNow();
+      UI.refreshAll();
+      if (PS99 && PS99.updateHud) PS99.updateHud();
+      if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
+      return state.aisiki;
+    },
+
+    spendAisiki(amount) {
+      const cost = Math.max(0, Math.floor(Number(amount) || 0));
+      if ((state.aisiki || 0) < cost) return false;
+      state.aisiki = Math.floor(state.aisiki) - cost;
+      saveNow();
+      UI.refreshAll();
+      if (PS99 && PS99.updateHud) PS99.updateHud();
+      if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
+      return true;
+    },
+
+    verifyAdminCode(rawCode) {
+      if (hashAccessCode(rawCode) === ADMIN_DIGEST) {
+        state.isAdmin = true;
+        saveNow();
+        Audio.playHatch(true);
+        return { ok: true, msg: 'Доступ к Админ-Панели открыт!' };
+      }
+      return { ok: false, msg: 'Неверный код доступа!' };
+    },
+
+    runAdminCommand(cmd, payload) {
+      if (!state.isAdmin) return { ok: false, msg: 'Нет прав администратора!' };
+      if (cmd === 'aisiki') {
+        const amt = Math.max(1, Math.min(100000000, Math.floor(Number(payload) || 10000)));
+        this.addAisiki(amt);
+        return { ok: true, msg: 'Выдано +' + amt.toLocaleString('ru-RU') + ' Айсиков!' };
+      }
+      if (cmd === 'adopt_coins') {
+        state.coins += 250000;
+        state.gems += 5000;
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: '+250 000 монет и +5 000 кристаллов!' };
+      }
+      if (cmd === 'adopt_potions') {
+        state.potions.ride = (state.potions.ride || 0) + 10;
+        state.potions.fly = (state.potions.fly || 0) + 10;
+        state.potions.luck = (state.potions.luck || 0) + 10;
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: '+10 зелий Райда, Полёта и Удачи!' };
+      }
+      if (cmd === 'ps99_wealth') {
+        if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
+        state.ps99.coins = (state.ps99.coins || 0) + 1e15;
+        state.ps99.diamonds = (state.ps99.diamonds || 0) + 1000000;
+        saveNow(); UI.refreshAll();
+        if (PS99 && PS99.updateHud) PS99.updateHud();
+        return { ok: true, msg: 'Выдано +1Qa монет и +1M алмазов PS99!' };
+      }
+      if (cmd === 'ps99_zones') {
+        if (PS99 && PS99.unlockAllZones) PS99.unlockAllZones();
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: 'Все 50 локаций PS99 открыты, барьеры сняты!' };
+      }
+      if (cmd === 'ps99_passes') {
+        if (PS99 && PS99.grantAllPassesAndBoards) PS99.grantAllPassesAndBoards();
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: 'Выданы все 8 Геймпасов и 6 3D Ховербордов!' };
+      }
+      if (cmd === 'ps99_rebirth') {
+        if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
+        state.ps99.rebirths = Math.min(10, (state.ps99.rebirths || 0) + 1);
+        state.ps99.upgrades.equipSlots = 11;
+        state.ps99.upgrades.tapPower = 25;
+        state.ps99.upgrades.petSpeed = 18;
+        state.ps99.upgrades.eggLuck = 20;
+        state.ps99.upgrades.magnet = 20;
+        saveNow(); UI.refreshAll();
+        if (PS99 && PS99.updateHud) PS99.updateHud();
+        return { ok: true, msg: 'Перерождение #' + state.ps99.rebirths + ' и макс. улучшения PS99!' };
+      }
+      if (cmd === 'ps99_pet') {
+        const petId = (payload && payload.petId) || 'mega_cosmic_dragon';
+        const variant = (payload && payload.variant) || 0;
+        if (PS99 && PS99.spawnAdminPet) {
+          const def = PS99.spawnAdminPet(petId, variant);
+          saveNow(); UI.refreshAll();
+          return { ok: true, msg: 'Выдан питомец PS99: ' + (def ? def.name : petId) + '!' };
+        }
+      }
+      if (cmd === 'gorilla_all') {
+        if (Gorilla && Gorilla.unlockAllCosmetics) Gorilla.unlockAllCosmetics();
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: 'Открыты все скины, шапки и +500 бананов в Горилла 3D!' };
+      }
+      return { ok: false, msg: 'Неизвестная команда' };
+    },
 
     addBonusCoins(amount) {
       state.coins += Math.max(0, Math.floor(amount || 0));
@@ -1319,6 +1442,9 @@
           getHeroMeshes: () => props,
           getShadowMesh: () => props && props.shadowMesh,
           getRemoteHeroRig,
+          getAisiki: gameApi.getAisiki,
+          addAisiki: gameApi.addAisiki,
+          spendAisiki: gameApi.spendAisiki,
           scheduleSave,
           addBonusCoins: gameApi.addBonusCoins,
           showToast: UI.showToast,
@@ -1331,6 +1457,9 @@
           getState: () => state,
           getRenderer: () => renderer,
           getShadowMesh: () => props && props.shadowMesh,
+          getAisiki: gameApi.getAisiki,
+          addAisiki: gameApi.addAisiki,
+          spendAisiki: gameApi.spendAisiki,
           scheduleSave,
           addBonusCoins: gameApi.addBonusCoins,
           showToast: UI.showToast,

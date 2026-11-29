@@ -1175,3 +1175,311 @@ html, body, #app {
 .btn-cyan { background: linear-gradient(180deg, #38BDF8, #0284C7); }
 .btn-violet { background: linear-gradient(180deg, #A855F7, #6D28D9); }
 .btn-danger { background: linear-gradient(180deg, #F87171, #B91C1C); }
+
+/* ==================== AISIKI GLOBAL CURRENCY, PS99 PEDESTAL/BARRIER PROMPTS, SHOP & ADMIN PANEL ==================== */
+.curr-aisik {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.42), rgba(109, 40, 217, 0.72)) !important;
+  border-color: #67E8F9 !important;
+  color: #E0F2FE !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+.hub-settings-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.ps99-btn-shop {
+  background: linear-gradient(180deg, #EC4899, #9D174D) !important;
+  border-color: #FBCFE8 !important;
+}
+.ps99-hb-btn {
+  background: linear-gradient(180deg, #06B6D4, #0369A1);
+  border-color: #67E8F9;
+}
+.ps99-seamless-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #BAE6FD;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(12, 22, 54, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  white-space: nowrap;
+}
+
+/* Proximity 50-Egg Pedestal Prompt */
+.ps99-egg-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: calc(96px + var(--safe-bottom, 8px));
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(92vw, 440px);
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(15, 28, 70, 0.96), rgba(9, 15, 42, 0.97));
+  border: 2px solid #38BDF8;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 22px rgba(56, 189, 248, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+.ps99-egg-prompt-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ps99-egg-prompt-art {
+  width: 52px;
+  height: 56px;
+  flex-shrink: 0;
+}
+.ps99-egg-prompt-art svg { width: 100%; height: 100%; }
+.ps99-egg-prompt-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ps99-egg-prompt-info strong {
+  font-family: 'Russo One', sans-serif;
+  font-size: 14px;
+  color: #FEF08A;
+}
+.ps99-egg-prompt-info small {
+  font-size: 11px;
+  color: #BAE6FD;
+}
+.ps99-egg-prompt-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ps99-egg-prompt-btns .btn-game {
+  flex: 1 1 auto;
+  min-height: 36px;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.ps99-prompt-hatch-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-top: 4px;
+  border-top: 1px solid rgba(125, 211, 252, 0.25);
+}
+.ps99-mini-hatch-chip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  background: rgba(20, 34, 78, 0.9);
+  border: 1px solid rgba(125, 211, 252, 0.4);
+  font-size: 10px;
+  font-weight: 700;
+  color: #E0F2FE;
+}
+.ps99-mini-hatch-chip.is-huge { border-color: #FACC15; color: #FEF08A; }
+.ps99-mini-hatch-chip.is-titanic { border-color: #00F5FF; color: #CFFAFE; }
+.ps99-mini-hatch-chip.is-mega-titanic { border-color: #E879F9; color: #FAE8FF; }
+.ps99-mini-hatch-svg { width: 22px; height: 22px; }
+.ps99-mini-hatch-svg svg { width: 100%; height: 100%; }
+
+/* Proximity 3D Energy Barrier Prompt */
+.ps99-barrier-prompt {
+  position: absolute;
+  left: 50%;
+  top: 116px;
+  transform: translateX(-50%);
+  z-index: 24;
+  width: min(92vw, 450px);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(16, 30, 74, 0.95), rgba(14, 18, 52, 0.96));
+  border: 2px solid #00F5FF;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), 0 0 22px rgba(0, 245, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: auto;
+}
+.ps99-barrier-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ps99-barrier-info strong {
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  color: #67E8F9;
+}
+.ps99-barrier-info small {
+  font-size: 11px;
+  color: #E2E8F0;
+}
+
+/* PS99 Exclusive Shop (Gamepasses & 3D Hoverboards for Aisiki) */
+.ps99-shop-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.35), rgba(14, 165, 233, 0.35));
+  border: 1.5px solid rgba(103, 232, 249, 0.5);
+  margin-bottom: 10px;
+}
+.ps99-shop-banner-main { display: flex; flex-direction: column; gap: 2px; }
+.ps99-shop-banner-main strong { font-family: 'Russo One', sans-serif; font-size: 14px; color: #FEF08A; }
+.ps99-shop-banner-main small { font-size: 11px; color: #E0F2FE; }
+.ps99-shop-sec-title {
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  color: #7DD3FC;
+  margin: 10px 0 8px;
+}
+.ps99-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 10px;
+}
+.ps99-gp-card, .ps99-hb-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 15px;
+  background: rgba(12, 22, 54, 0.9);
+  border: 2px solid var(--gp-col, #38BDF8);
+}
+.ps99-gp-card.owned, .ps99-hb-card.equipped {
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.4);
+  border-color: #4ADE80;
+}
+.ps99-gp-card.is-exclusive-egg {
+  border-color: #E879F9;
+  background: radial-gradient(circle at 50% 25%, rgba(168, 85, 247, 0.38), rgba(12, 20, 52, 0.94));
+}
+.ps99-gp-tag {
+  position: absolute;
+  top: -8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #EC4899;
+  color: #0F172A;
+  font-family: 'Russo One', sans-serif;
+  font-size: 9px;
+}
+.ps99-gp-art { width: 58px; height: 58px; display: flex; align-items: center; justify-content: center; }
+.ps99-gp-art svg { width: 100%; height: 100%; }
+.ps99-hb-art { width: 84px; height: 56px; }
+.ps99-hb-art svg { width: 100%; height: 100%; }
+.ps99-gp-badge-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+.ps99-gp-name { font-family: 'Russo One', sans-serif; font-size: 12.5px; color: #FFFFFF; }
+.ps99-gp-desc { font-size: 10.5px; color: #CBD5E1; line-height: 1.3; flex: 1; }
+.ps99-gp-card .btn-game, .ps99-hb-card .btn-game { width: 100%; min-height: 34px; font-size: 11px; }
+.ps99-inv-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.ps99-map-header-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* Hub Settings Secret Access Box & Admin Panel */
+.hub-secret-box {
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 54, 0.88);
+  border: 1.5px solid rgba(168, 85, 247, 0.45);
+}
+.hub-secret-label {
+  font-family: 'Russo One', sans-serif;
+  font-size: 12px;
+  color: #DDD6FE;
+  margin-bottom: 8px;
+}
+.hub-secret-row {
+  display: flex;
+  gap: 8px;
+}
+.hub-secret-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(125, 211, 252, 0.4);
+  background: rgba(8, 13, 34, 0.92);
+  color: #FFFFFF;
+  font-size: 13px;
+}
+.modal-admin { max-width: 680px; border-color: #E879F9; }
+.admin-panel-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+.admin-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.35), rgba(14, 165, 233, 0.35));
+  border: 1.5px solid #E879F9;
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  color: #FEF08A;
+}
+.admin-section {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(11, 19, 46, 0.86);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-section h3 {
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  color: #7DD3FC;
+}
+.admin-btn-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+.admin-pet-spawner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.admin-pet-spawner select {
+  flex: 1 1 160px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(125, 211, 252, 0.4);
+  background: rgba(8, 13, 34, 0.94);
+  color: #FFFFFF;
+  font-size: 12px;
+}

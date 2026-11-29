@@ -279,6 +279,25 @@ window.GameIcons = (function () {
     banana: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M23 6c2 7.5-1.5 16.5-11.5 19.5-3.2 1-6.5.2-7.2-1.4-.5-1.2 1.2-2.2 3.2-2.7 6.5-1.6 11.2-6.8 11.8-13.6.2-1.6 2.8-2.6 3.7-1.8z" fill="#FACC15" stroke="#FEF9C3" stroke-width="1.6" stroke-linejoin="round"/>
       <path d="M21 5l2.5-1.5 1 2.2" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+    </svg>`,
+
+    aisik: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="16" cy="16" r="14" fill="#0284C7" stroke="#BAE6FD" stroke-width="2"/>
+      <circle cx="16" cy="16" r="10.5" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.4"/>
+      <polygon points="16,6 22.5,16 16,26 9.5,16" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.3"/>
+      <polygon points="16,9.5 19.5,16 16,22.5 12.5,16" fill="#7DD3FC"/>
+      <circle cx="16" cy="16" r="2.2" fill="#FFFFFF"/>
+    </svg>`,
+
+    hoverboard: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 18c2-4 7-6 12-6s10 2 12 6c-2 3.5-7 5-12 5S6 21.5 4 18z" fill="#E879F9" stroke="#FFFFFF" stroke-width="1.7"/>
+      <ellipse cx="16" cy="17.5" rx="7.5" ry="2.6" fill="#38BDF8"/>
+      <path d="M7 23h5M20 23h5" stroke="#00F5FF" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`,
+
+    shield: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M16 3l11 4.5v8.2c0 6.8-4.7 11.4-11 13.3C9.7 27.1 5 22.5 5 15.7V7.5L16 3z" fill="#7C3AED" stroke="#FDE047" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M16 9l2.1 4.4 4.7.7-3.4 3.3.8 4.7L16 19.8l-4.2 2.3.8-4.7-3.4-3.3 4.7-.7L16 9z" fill="#FDE047"/>
     </svg>`
   };
 

@@ -206,7 +206,7 @@ window.SupabaseOnline = (function () {
       hero_hat: sanitizeText(payload.heroHat, 24, 'none'),
       coins: Math.max(0, Math.floor(Number(payload.coins) || 0)),
       ps99_power: Math.max(0, Math.floor(Number(payload.ps99Power) || 1)),
-      ps99_zone: Math.max(1, Math.min(10, Math.floor(Number(payload.ps99Zone) || 1))),
+      ps99_zone: Math.max(1, Math.min(50, Math.floor(Number(payload.ps99Zone) || 1))),
       updated_at: new Date().toISOString()
     };
 

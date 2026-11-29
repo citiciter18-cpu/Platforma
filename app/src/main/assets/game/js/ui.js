@@ -303,6 +303,49 @@ window.GameUI = (function () {
       window.GameAudio.playClick();
       openModal('online');
     });
+    const btnHubSettings = $('btnHubSettings');
+    if (btnHubSettings) {
+      btnHubSettings.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        openModal('hubSettings');
+      });
+    }
+    const btnActivateSecret = $('btnHubActivateCode');
+    if (btnActivateSecret) {
+      const submitSecret = () => {
+        const inp = $('hubSecretCodeInput');
+        if (!inp) return;
+        const res = gameApi.verifyAdminCode(inp.value);
+        inp.value = '';
+        showToast(res.msg, res.ok ? 'gold' : 'violet');
+        if (res.ok) {
+          openModal('admin');
+        } else {
+          renderHubSettingsModal();
+        }
+      };
+      btnActivateSecret.addEventListener('click', submitSecret);
+      const secInp = $('hubSecretCodeInput');
+      if (secInp) {
+        secInp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); submitSecret(); }
+        });
+      }
+    }
+    const btnOpenAdminDirect = $('btnHubOpenAdmin');
+    if (btnOpenAdminDirect) {
+      btnOpenAdminDirect.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        if (gameApi.getState().isAdmin) openModal('admin');
+      });
+    }
+    const hubSfx = $('hubOptSfx');
+    if (hubSfx) hubSfx.addEventListener('change', e => gameApi.updateSetting('sfx', e.target.checked));
+    const hubMusic = $('hubOptMusic');
+    if (hubMusic) hubMusic.addEventListener('change', e => gameApi.updateSetting('music', e.target.checked));
+    const hubHq = $('hubOptHighQuality');
+    if (hubHq) hubHq.addEventListener('change', e => gameApi.updateSetting('highQuality', e.target.checked));
 
     // Supabase Online Modal Controls
     $('tabOnlinePlayers').addEventListener('click', () => {
@@ -612,12 +655,20 @@ window.GameUI = (function () {
     activeModal = name;
     $('petOverheadTag').classList.add('hidden');
     $('modalBackdrop').classList.remove('hidden');
-    ['modalStarter', 'modalOnline', 'modalBigMap', 'modalNeon', 'modalBoutique', 'modalPets', 'modalEggs', 'modalHatchReveal', 'modalPotions', 'modalShop', 'modalQuests', 'modalSettings'].forEach(id => {
-      $(id).classList.add('hidden');
+    ['modalStarter', 'modalOnline', 'modalHubSettings', 'modalAdminPanel', 'modalBigMap', 'modalNeon', 'modalBoutique', 'modalPets', 'modalEggs', 'modalHatchReveal', 'modalPotions', 'modalShop', 'modalQuests', 'modalSettings'].forEach(id => {
+      const el = $(id);
+      if (el) el.classList.add('hidden');
     });
 
     if (name === 'starter') {
       $('modalStarter').classList.remove('hidden');
+    } else if (name === 'hubSettings') {
+      $('modalHubSettings').classList.remove('hidden');
+      renderHubSettingsModal();
+    } else if (name === 'admin') {
+      if (!gameApi.getState().isAdmin) { closeModal(); return; }
+      $('modalAdminPanel').classList.remove('hidden');
+      renderAdminPanelModal();
     } else if (name === 'online') {
       $('modalOnline').classList.remove('hidden');
       if (Online) {
@@ -681,12 +732,14 @@ window.GameUI = (function () {
     $('hubNickLabel').textContent = st.nickname || 'Игрок';
     $('hubCoins').textContent = fmt(st.coins);
     $('hubGems').textContent = fmt(st.gems);
+    if ($('hubAisiki')) $('hubAisiki').textContent = fmt(st.aisiki || 0);
     updateOnlineBadges();
 
     $('menuLevelText').textContent = 'Ур. ' + st.level;
     $('menuPetCountText').textContent = 'Питомцев: ' + st.ownedPets.length;
     $('menuCoins').textContent = fmt(st.coins);
     $('menuGems').textContent = fmt(st.gems);
+    if ($('menuAisiki')) $('menuAisiki').textContent = fmt(st.aisiki || 0);
 
     const showcase = gameApi.getShowcasePet();
     if (showcase) {
@@ -699,6 +752,7 @@ window.GameUI = (function () {
     $('hudXpText').textContent = `${Math.floor(st.xp)} / ${xpReq}`;
     $('hudCoins').textContent = fmt(st.coins);
     $('hudGems').textContent = fmt(st.gems);
+    if ($('hudAisiki')) $('hudAisiki').textContent = fmt(st.aisiki || 0);
 
     // Ride & Fly Lock Badges
     const canRide = !!(activeEntry && activeEntry.canRide);
@@ -1494,6 +1548,90 @@ window.GameUI = (function () {
     $('optMusic').checked = s.music;
     $('optHighQuality').checked = s.highQuality;
     $('optCamSens').value = s.camSens;
+  }
+
+  function renderHubSettingsModal() {
+    const st = gameApi.getState();
+    const s = st.settings;
+    if ($('hubOptSfx')) $('hubOptSfx').checked = s.sfx;
+    if ($('hubOptMusic')) $('hubOptMusic').checked = s.music;
+    if ($('hubOptHighQuality')) $('hubOptHighQuality').checked = s.highQuality;
+    const openBtn = $('btnHubOpenAdmin');
+    if (openBtn) openBtn.classList.toggle('hidden', !st.isAdmin);
+  }
+
+  function renderAdminPanelModal() {
+    const body = $('adminPanelBody');
+    if (!body || !gameApi) return;
+    const st = gameApi.getState();
+    const psData = window.PS99Data;
+    const exPets = psData ? [...psData.MEGA_TITANIC_PETS, ...psData.TITANIC_PETS, ...psData.HUGE_PETS] : [];
+
+    body.innerHTML = `
+      <div class="admin-status-bar">
+        <span>Режим Администратора активен</span>
+        <strong>Айсики: ${fmt(st.aisiki || 0)}</strong>
+      </div>
+
+      <div class="admin-section">
+        <h3>Общая Донатная Валюта (Айсики)</h3>
+        <div class="admin-btn-row">
+          <button class="btn-game btn-gold" data-adm="aisiki" data-val="1000">+1 000 Айсиков</button>
+          <button class="btn-game btn-gold" data-adm="aisiki" data-val="10000">+10 000 Айсиков</button>
+          <button class="btn-game btn-purple" data-adm="aisiki" data-val="100000">+100 000 Айсиков</button>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <h3>Pet Simulator 99 3D</h3>
+        <div class="admin-btn-row">
+          <button class="btn-game btn-green" data-adm="ps99_wealth">+1Qa Монет и +1M Алмазов</button>
+          <button class="btn-game btn-blue" data-adm="ps99_zones">Открыть все 50 локаций</button>
+          <button class="btn-game btn-purple" data-adm="ps99_passes">Все Геймпасы + 6 Ховербордов</button>
+          <button class="btn-game btn-gold" data-adm="ps99_rebirth">+Перерождение и Макс. Улучшения</button>
+        </div>
+        <div class="admin-pet-spawner">
+          <select id="adminPsPetSelect" aria-label="Выбор питомца PS99">
+            ${exPets.map(p => `<option value="${p.id}">${p.isMegaTitanic ? '[MEGA TITANIC] ' : p.isTitanic ? '[TITANIC] ' : '[HUGE] '}${p.name}</option>`).join('')}
+          </select>
+          <select id="adminPsVarSelect" aria-label="Вариант питомца">
+            <option value="0">Обычный</option>
+            <option value="1">Золотой (x3)</option>
+            <option value="2">Радужный (x8)</option>
+            <option value="3" selected>Тёмная Материя (x20)</option>
+          </select>
+          <button id="btnAdminSpawnPet" class="btn-game btn-purple">Выдать питомца</button>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <h3>Драконий Край 3D и Горилла 3D</h3>
+        <div class="admin-btn-row">
+          <button class="btn-game btn-gold" data-adm="adopt_coins">+250K Монет и +5K Кристаллов</button>
+          <button class="btn-game btn-blue" data-adm="adopt_potions">+10 Зелий Райда / Полёта / Удачи</button>
+          <button class="btn-game btn-green" data-adm="gorilla_all">Все Скины, Шапки и +500 Бананов (Горилла)</button>
+        </div>
+      </div>`;
+
+    body.querySelectorAll('[data-adm]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playCoin();
+        const res = gameApi.runAdminCommand(btn.dataset.adm, btn.dataset.val);
+        showToast(res.msg, res.ok ? 'gold' : 'violet');
+        renderAdminPanelModal();
+      });
+    });
+
+    const spawnBtn = $('btnAdminSpawnPet');
+    if (spawnBtn) {
+      spawnBtn.addEventListener('click', () => {
+        window.GameAudio.playHatch(true);
+        const petId = $('adminPsPetSelect') ? $('adminPsPetSelect').value : 'mega_cosmic_dragon';
+        const variant = parseInt($('adminPsVarSelect') ? $('adminPsVarSelect').value : '3', 10);
+        const res = gameApi.runAdminCommand('ps99_pet', { petId, variant });
+        showToast(res.msg, res.ok ? 'gold' : 'violet');
+      });
+    }
   }
 
   /* ==================== COMPACT TOP-RIGHT MINIMAP ==================== */

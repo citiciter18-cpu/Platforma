@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Pet Simulator 99</title>
-  <link rel="stylesheet" href="css/style.css?v=14" />
+  <link rel="stylesheet" href="css/style.css?v=16" />
 </head>
 <body>
   <div id="app">
@@ -41,6 +41,10 @@
             <span class="svg-ic ic-sm" data-icon="globe"></span>
             <span id="hubOnlineLabel">Онлайн</span>
           </button>
+          <div class="curr-pill curr-aisik" title="Айсики — общая донатная валюта">
+            <span class="svg-ic ic-sm" data-icon="aisik"></span>
+            <span id="hubAisiki">0</span>
+          </div>
           <div class="curr-pill curr-coin">
             <span class="svg-ic ic-sm" data-icon="coin"></span>
             <span id="hubCoins">0</span>
@@ -49,6 +53,9 @@
             <span class="svg-ic ic-sm" data-icon="gem"></span>
             <span id="hubGems">0</span>
           </div>
+          <button id="btnHubSettings" class="hud-rect-btn hub-settings-btn" aria-label="Настройки портала">
+            <span class="svg-ic ic-sm" data-icon="settings"></span>
+          </button>
         </div>
       </div>
 
@@ -83,7 +90,7 @@
             </div>
             <div class="hub-card-info">
               <h2>Pet Simulator 99 3D</h2>
-              <p>50 локаций на карте, 50 уникальных яиц, 500+ питомцев, HUGE, TITANIC (катание верхом!), MEGA TITANIC и Тёмная Материя!</p>
+              <p>50 соединённых локаций за барьерами, пред-локация с 50 яйцами на подиумах, геймпасы и 3D ховерборды за Айсики, HUGE и TITANIC!</p>
             </div>
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
@@ -132,6 +139,10 @@
           </div>
         </div>
         <div class="ps99-top-right">
+          <div class="curr-pill curr-aisik" title="Айсики">
+            <span class="svg-ic ic-sm" data-icon="aisik"></span>
+            <span id="ps99Aisiki">0</span>
+          </div>
           <div class="curr-pill curr-coin">
             <span class="svg-ic ic-sm" data-icon="coin"></span>
             <span id="ps99Coins">0</span>
@@ -151,10 +162,33 @@
         <div id="ps99ZonePills" class="ps99-zone-pills"></div>
         <div class="ps99-strip-actions">
           <span id="ps99BoostStrip" class="ps99-boost-strip hidden"></span>
+          <button id="btnPs99Hoverboard" class="ps99-mini-btn ps99-hb-btn">Ховерборд</button>
           <button id="btnPs99RideTitanic" class="ps99-mini-btn ps99-ride-btn hidden">Верхом на TITANIC</button>
           <button id="btnPs99AutoFarm" class="ps99-mini-btn active-toggle">Авто-Фарм: ВКЛ</button>
-          <button id="btnPs99UnlockZone" class="ps99-mini-btn ps99-unlock-btn">Открыть #2 (900)</button>
+          <button id="btnPs99UnlockZone" class="ps99-mini-btn ps99-unlock-btn">Барьер #2 (900)</button>
         </div>
+      </div>
+
+      <!-- Proximity Prompt: Physical 50-Egg Pedestal in Pre-Location Plaza -->
+      <div id="ps99EggPrompt" class="ps99-egg-prompt hidden" aria-live="polite">
+        <div class="ps99-egg-prompt-top">
+          <div id="ps99EggPromptArt" class="ps99-egg-prompt-art"></div>
+          <div class="ps99-egg-prompt-info">
+            <strong id="ps99EggPromptTitle">Яйцо #1</strong>
+            <small id="ps99EggPromptMeta">Цена: 120</small>
+          </div>
+        </div>
+        <div id="ps99EggPromptBtns" class="ps99-egg-prompt-btns"></div>
+        <div id="ps99PromptHatchStrip" class="ps99-prompt-hatch-strip hidden"></div>
+      </div>
+
+      <!-- Proximity Prompt: Physical 3D Energy Barrier between Locations -->
+      <div id="ps99BarrierPrompt" class="ps99-barrier-prompt hidden" aria-live="polite">
+        <div class="ps99-barrier-info">
+          <strong id="ps99BarrierTitle">Барьер Локации #2</strong>
+          <small id="ps99BarrierMeta">Сними барьер чтобы пройти дальше!</small>
+        </div>
+        <button id="btnPs99BreakBarrier" class="btn-game btn-gold">Снять барьер</button>
       </div>
 
       <div class="ps99-bottom-dock">
@@ -165,21 +199,21 @@
         </div>
 
         <div class="ps99-bottom-bar">
-          <button id="btnPs99OpenMap" class="ps99-nav-btn ps99-btn-map">
-            <span class="svg-ic ic-sm" data-icon="map"></span>
-            <span>Карта 50</span>
-          </button>
-          <button id="btnPs99OpenEggs" class="ps99-nav-btn ps99-btn-eggs">
-            <span class="svg-ic ic-sm" data-icon="egg"></span>
-            <span>50 Яиц</span>
-          </button>
           <button id="btnPs99OpenPets" class="ps99-nav-btn ps99-btn-pets">
             <span class="svg-ic ic-sm" data-icon="paw"></span>
-            <span>Отряд 500+</span>
+            <span>Инвентарь</span>
+          </button>
+          <button id="btnPs99OpenShop" class="ps99-nav-btn ps99-btn-shop">
+            <span class="svg-ic ic-sm" data-icon="shop"></span>
+            <span>Магазин</span>
           </button>
           <button id="btnPs99OpenMachine" class="ps99-nav-btn ps99-btn-machine">
             <span class="svg-ic ic-sm" data-icon="star"></span>
             <span>Слияние</span>
+          </button>
+          <button id="btnPs99OpenMap" class="ps99-nav-btn ps99-btn-map">
+            <span class="svg-ic ic-sm" data-icon="map"></span>
+            <span>Карта 50</span>
           </button>
           <button id="btnPs99OpenUpgrades" class="ps99-nav-btn ps99-btn-upg">
             <span class="svg-ic ic-sm" data-icon="bolt"></span>
@@ -223,6 +257,10 @@
           <button id="btnGorillaSkins" class="ps99-mini-btn gorilla-skins-btn">Скины</button>
         </div>
         <div class="ps99-top-right">
+          <div class="curr-pill curr-aisik" title="Айсики">
+            <span class="svg-ic ic-sm" data-icon="aisik"></span>
+            <span id="gorillaAisiki">0</span>
+          </div>
           <div class="curr-pill curr-coin">
             <span class="svg-ic ic-sm" data-icon="coin"></span>
             <span id="gorillaCoins">0</span>
@@ -320,6 +358,10 @@
         </div>
 
         <div class="menu-currencies">
+          <div class="curr-pill curr-aisik" title="Айсики">
+            <span class="svg-ic ic-sm" data-icon="aisik"></span>
+            <span id="menuAisiki">0</span>
+          </div>
           <div class="curr-pill curr-coin">
             <span class="svg-ic ic-sm" data-icon="coin"></span>
             <span id="menuCoins">0</span>
@@ -413,6 +455,10 @@
             </div>
           </div>
 
+          <div class="curr-pill curr-aisik" title="Айсики">
+            <span class="svg-ic ic-sm" data-icon="aisik"></span>
+            <span id="hudAisiki">0</span>
+          </div>
           <button class="curr-pill curr-coin" data-open-modal="quests" aria-label="Монеты">
             <span class="svg-ic ic-sm" data-icon="coin"></span>
             <span id="hudCoins">0</span>
@@ -859,21 +905,65 @@
         </div>
       </div>
 
+      <!-- 9B. PRE-MAIN-MENU HUB SETTINGS MODAL (SOUND, QUALITY & HIDDEN CODE ACCESS) -->
+      <div id="modalHubSettings" class="fantasy-modal modal-settings hidden" role="dialog" aria-label="Настройки портала">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="settings"></span>
+            <h2>Настройки портала</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="settings-body">
+          <label class="setting-row"><span>Звуковые эффекты</span><input type="checkbox" id="hubOptSfx" checked /></label>
+          <label class="setting-row"><span>Волшебная музыка</span><input type="checkbox" id="hubOptMusic" checked /></label>
+          <label class="setting-row"><span>Высокое качество 3D</span><input type="checkbox" id="hubOptHighQuality" checked /></label>
+
+          <div class="hub-secret-box">
+            <div class="hub-secret-label">Специальный код доступа</div>
+            <div class="hub-secret-row">
+              <input id="hubSecretCodeInput" type="password" autocomplete="off" spellcheck="false" maxlength="32" placeholder="Введите код..." aria-label="Специальный код" />
+              <button id="btnHubActivateCode" class="btn-game btn-purple">Активировать</button>
+            </div>
+            <button id="btnHubOpenAdmin" class="btn-game btn-gold hidden" style="width:100%;margin-top:8px">
+              <span class="svg-ic ic-xs" data-icon="shield"></span>
+              <span>Открыть Админ-Панель</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9C. ADMIN PANEL MODAL -->
+      <div id="modalAdminPanel" class="fantasy-modal modal-admin hidden" role="dialog" aria-label="Админ-Панель">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="shield"></span>
+            <h2>Админ-Панель</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div id="adminPanelBody" class="admin-panel-body"></div>
+      </div>
+
     </div>
   </div>
 
-  <script src="js/icons.js?v=14"></script>
-  <script src="js/data.js?v=14"></script>
-  <script src="js/audio.js?v=14"></script>
-  <script src="js/engine3d.js?v=14"></script>
-  <script src="js/world3d.js?v=14"></script>
-  <script src="js/online.js?v=14"></script>
-  <script src="js/ps99_data.js?v=14"></script>
-  <script src="js/ps99_world3d.js?v=14"></script>
-  <script src="js/ps99.js?v=14"></script>
-  <script src="js/gorilla_world3d.js?v=14"></script>
-  <script src="js/gorilla.js?v=14"></script>
-  <script src="js/ui.js?v=14"></script>
-  <script src="js/game.js?v=14"></script>
+  <script src="js/icons.js?v=16"></script>
+  <script src="js/data.js?v=16"></script>
+  <script src="js/audio.js?v=16"></script>
+  <script src="js/engine3d.js?v=16"></script>
+  <script src="js/world3d.js?v=16"></script>
+  <script src="js/online.js?v=16"></script>
+  <script src="js/ps99_data.js?v=16"></script>
+  <script src="js/ps99_world3d.js?v=16"></script>
+  <script src="js/ps99.js?v=16"></script>
+  <script src="js/gorilla_world3d.js?v=16"></script>
+  <script src="js/gorilla.js?v=16"></script>
+  <script src="js/ui.js?v=16"></script>
+  <script src="js/game.js?v=16"></script>
 </body>
 </html>
