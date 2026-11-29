@@ -560,6 +560,22 @@ html, body, #app {
 .action-orb.on-cd { opacity: 0.5; filter: grayscale(0.6); }
 
 #gorillaSubBackdrop { pointer-events: auto; z-index: 45; }
+.gorilla-wardrobe-bar {
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 9px 12px; border-radius: 12px;
+  background: rgba(14, 28, 66, 0.92); border: 1.5px solid rgba(125, 211, 252, 0.45);
+}
+.gorilla-wardrobe-info {
+  font-family: 'Russo One', sans-serif; font-size: 11.5px; color: #FEF08A;
+}
+.gorilla-sub-tabs { flex-shrink: 0; padding: 0; }
+.gorilla-wardrobe-tip {
+  flex-shrink: 0;
+  padding: 7px 11px; border-radius: 10px;
+  background: rgba(126, 34, 206, 0.28); border: 1px solid rgba(232, 121, 249, 0.5);
+  font-size: 11.5px; color: #F5D0FE; text-align: center;
+}
 .gorilla-skins-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 9px;
 }
@@ -570,12 +586,15 @@ html, body, #app {
 }
 .gorilla-skin-card.equipped { border-color: #4ADE80; box-shadow: 0 0 16px rgba(74, 222, 128, 0.4); }
 .gorilla-skin-swatch {
-  width: 48px; height: 48px; border-radius: 14px;
+  width: 54px; height: 54px; border-radius: 14px;
   border: 2.5px solid rgba(255, 255, 255, 0.55);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
 }
+.gorilla-skin-svg-box svg { width: 44px; height: 44px; display: block; }
 .gorilla-skin-name { font-family: 'Russo One', sans-serif; font-size: 12px; }
-.gorilla-skin-rar { font-size: 10px; color: #BAE6FD; }
+.gorilla-skin-rar { font-size: 10px; color: #BAE6FD; flex: 1; }
 
 /* ==================== SUPABASE ONLINE MODAL ==================== */
 .modal-online { max-width: 720px; }

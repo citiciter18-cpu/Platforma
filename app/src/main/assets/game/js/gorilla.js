@@ -96,22 +96,31 @@ window.GorillaGame = (function () {
 
   function getGState() {
     const st = hostApi.getState();
+    const def = createDefaultGorillaState();
     if (!st.gorilla || typeof st.gorilla !== 'object') {
-      st.gorilla = createDefaultGorillaState();
+      st.gorilla = def;
     } else {
-      const def = createDefaultGorillaState();
-      st.gorilla = Object.assign({}, def, st.gorilla);
-      if (!Array.isArray(st.gorilla.ownedSkins) || !st.gorilla.ownedSkins.includes('classic')) {
-        st.gorilla.ownedSkins = ['classic'];
+      for (const k of Object.keys(def)) {
+        if (st.gorilla[k] === undefined || st.gorilla[k] === null) {
+          st.gorilla[k] = def[k];
+        }
       }
-      if (!Array.isArray(st.gorilla.ownedHats) || !st.gorilla.ownedHats.includes('none')) {
+      if (!Array.isArray(st.gorilla.ownedSkins)) {
+        st.gorilla.ownedSkins = ['classic'];
+      } else if (!st.gorilla.ownedSkins.includes('classic')) {
+        st.gorilla.ownedSkins.unshift('classic');
+      }
+      if (!Array.isArray(st.gorilla.ownedHats)) {
         st.gorilla.ownedHats = ['none'];
+      } else if (!st.gorilla.ownedHats.includes('none')) {
+        st.gorilla.ownedHats.unshift('none');
       }
     }
     return st.gorilla;
   }
 
   function getSkinById(id) { return GW.SKINS.find(s => s.id === id) || GW.SKINS[0]; }
+  function getHatById(id) { return GW.HATS.find(h => h.id === id) || GW.HATS[0]; }
   function getMapById(id) { return GW.MAPS.find(m => m.id === id) || GW.MAPS[0]; }
   function getModeById(id) { return MODES.find(m => m.id === id) || MODES[0]; }
 
@@ -777,13 +786,13 @@ window.GorillaGame = (function () {
       lookY = eyeY - sp * 12;
       lookZ = eyeZ + cy * cp * 12;
     } else {
-      const dist = 10.5;
+      const dist = 6.4;
       eyeX = me.x - sy * cp * dist;
-      eyeY = Math.max(1.2, me.y + 3.2 + sp * dist);
+      eyeY = Math.max(1.1, me.y + 2.55 + sp * dist);
       eyeZ = me.z - cy * cp * dist;
-      lookX = me.x + sy * 2.5;
-      lookY = me.y + 1.8;
-      lookZ = me.z + cy * 2.5;
+      lookX = me.x + sy * 0.9;
+      lookY = me.y + 1.65;
+      lookZ = me.z + cy * 0.9;
     }
 
     renderer.beginFrame([eyeX, eyeY, eyeZ], [lookX, lookY, lookZ], timeSec);
@@ -845,8 +854,8 @@ window.GorillaGame = (function () {
       const cssW = window.innerWidth || 800;
       const cssH = Math.max(1, window.innerHeight || 450);
       const aspect = Math.max(0.5, Math.min(2.25, cssW / cssH));
-      const baseSide = Math.min(0.62, 0.29 * aspect);
-      const handScale = aspect < 0.85 ? 0.64 : 1.05;
+      const baseSide = Math.min(0.58, 0.30 * aspect);
+      const handScale = aspect < 0.85 ? 0.72 : 1.08;
 
       const isMoving = horizSpeed > 1.2;
       const cyc = me.armCycle;
@@ -854,28 +863,28 @@ window.GorillaGame = (function () {
       const rWave = -Math.sin(cyc);
 
       function drawSideHand(side, wave, mesh) {
-        let fwdOff = 1.08, sideOff = side * baseSide, upOff = -0.25;
+        let fwdOff = 1.02, sideOff = side * baseSide, upOff = -0.20;
         let handPitch = camPitch - 0.14, handYaw = camYaw + side * 0.16, handRoll = side * 0.14;
 
         if (me.climbing) {
-          fwdOff = 1.06 + Math.max(0, wave) * 0.22;
+          fwdOff = 1.02 + Math.max(0, wave) * 0.22;
           sideOff = side * (baseSide * 0.84);
-          upOff = -0.04 + wave * 0.24;
-          handPitch = camPitch - 0.48 - wave * 0.28;
+          upOff = -0.02 + wave * 0.22;
+          handPitch = camPitch - 0.46 - wave * 0.26;
           handYaw = camYaw + side * 0.22;
         } else if (!me.grounded) {
-          fwdOff = 1.14;
+          fwdOff = 1.08;
           sideOff = side * (baseSide * 0.94);
-          upOff = -0.14 + Math.min(0.16, Math.max(-0.14, me.vy * 0.012));
-          handPitch = camPitch - 0.30;
+          upOff = -0.11 + Math.min(0.16, Math.max(-0.14, me.vy * 0.012));
+          handPitch = camPitch - 0.28;
         } else if (isMoving) {
-          fwdOff = 1.06 + wave * 0.24;
-          upOff = -0.24 + Math.abs(wave) * 0.12;
-          handPitch = camPitch - 0.12 + wave * 0.22;
+          fwdOff = 1.01 + wave * 0.22;
+          upOff = -0.19 + Math.abs(wave) * 0.11;
+          handPitch = camPitch - 0.12 + wave * 0.20;
           handRoll = side * (0.14 + wave * 0.08);
         } else {
-          upOff = -0.25 + Math.sin(timeSec * 2.4 + side) * 0.025;
-          fwdOff = 1.06 + Math.cos(timeSec * 2.4 + side) * 0.02;
+          upOff = -0.20 + Math.sin(timeSec * 2.4 + side) * 0.025;
+          fwdOff = 1.02 + Math.cos(timeSec * 2.4 + side) * 0.02;
         }
 
         const hx = eyeX + fx * fwdOff + rx * sideOff + ux * upOff;
@@ -1058,6 +1067,81 @@ window.GorillaGame = (function () {
   }
 
   /* ==================== UNIFIED GORILLA MODAL (SKINS / HATS / MAPS / MODES) ==================== */
+  function makeSkinPreviewSvg(sk) {
+    const stroke = sk.neonMode === 2 ? '#00F5FF' : sk.accent;
+    return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="14" cy="30" r="8" fill="${sk.face}" stroke="${stroke}" stroke-width="2"/>
+      <circle cx="50" cy="30" r="8" fill="${sk.face}" stroke="${stroke}" stroke-width="2"/>
+      <circle cx="32" cy="32" r="20" fill="${sk.fur}" stroke="${stroke}" stroke-width="2.6"/>
+      <ellipse cx="32" cy="15" rx="11" ry="6" fill="${sk.fur}"/>
+      <ellipse cx="32" cy="38" rx="14" ry="11" fill="${sk.face}"/>
+      <circle cx="25" cy="28" r="4.2" fill="#FFFFFF"/>
+      <circle cx="39" cy="28" r="4.2" fill="#FFFFFF"/>
+      <circle cx="25.5" cy="28" r="2.4" fill="#0F172A"/>
+      <circle cx="39.5" cy="28" r="2.4" fill="#0F172A"/>
+      <circle cx="26" cy="27.5" r="1" fill="${sk.accent}"/>
+      <circle cx="40" cy="27.5" r="1" fill="${sk.accent}"/>
+      <circle cx="28" cy="37" r="2" fill="#1E1B4B"/>
+      <circle cx="36" cy="37" r="2" fill="#1E1B4B"/>
+      <path d="M24 43 Q32 47 40 43" stroke="#1E1B4B" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function makeHatPreviewSvg(hat) {
+    const id = hat.id;
+    let shape = '';
+    if (id === 'crown') {
+      shape = `<path d="M14 44 L18 22 L26 32 L32 16 L38 32 L46 22 L50 44 Z" fill="#FACC15" stroke="#FEF08A" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="32" cy="35" r="4.5" fill="#EF4444" stroke="#FFFFFF" stroke-width="1.2"/>`;
+    } else if (id === 'bandana') {
+      shape = `<rect x="12" y="24" width="40" height="12" rx="5" fill="#EF4444" stroke="#FCA5A5" stroke-width="2"/>
+        <rect x="23" y="25" width="18" height="10" rx="2.5" fill="#E2E8F0"/>
+        <path d="M48 30 L58 38 L53 43 L45 34 Z" fill="#DC2626"/>`;
+    } else if (id === 'tophat') {
+      shape = `<rect x="20" y="14" width="24" height="26" rx="3" fill="#1E293B" stroke="#94A3B8" stroke-width="1.8"/>
+        <rect x="20" y="32" width="24" height="6" fill="#EF4444"/>
+        <rect x="10" y="39" width="44" height="7" rx="3.5" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>`;
+    } else if (id === 'cowboy') {
+      shape = `<path d="M18 36 C18 20 26 16 32 18 C38 16 46 20 46 36 Z" fill="#92400E" stroke="#FDE68A" stroke-width="1.8"/>
+        <rect x="18" y="31" width="28" height="5" fill="#FDE047"/>
+        <ellipse cx="32" cy="38" rx="24" ry="6" fill="#B45309" stroke="#FDE68A" stroke-width="1.8"/>`;
+    } else if (id === 'horns') {
+      shape = `<path d="M22 44 C14 36 12 22 18 14 C18 24 23 30 28 38 Z" fill="#DC2626" stroke="#FCA5A5" stroke-width="1.8"/>
+        <path d="M42 44 C50 36 52 22 46 14 C46 24 41 30 36 38 Z" fill="#DC2626" stroke="#FCA5A5" stroke-width="1.8"/>`;
+    } else if (id === 'halo') {
+      shape = `<ellipse cx="32" cy="32" rx="20" ry="9" fill="none" stroke="#FEF08A" stroke-width="6"/>
+        <ellipse cx="32" cy="32" rx="20" ry="9" fill="none" stroke="#FFFFFF" stroke-width="2"/>`;
+    } else if (id === 'astro') {
+      shape = `<circle cx="32" cy="33" r="19" fill="#F8FAFC" stroke="#38BDF8" stroke-width="2.5"/>
+        <rect x="19" y="23" width="26" height="16" rx="7" fill="#0EA5E9" stroke="#BAE6FD" stroke-width="2"/>
+        <line x1="44" y1="18" x2="49" y2="10" stroke="#CBD5E1" stroke-width="2.4"/>
+        <circle cx="49" cy="9" r="3.5" fill="#00F5FF"/>`;
+    } else {
+      shape = `<circle cx="32" cy="32" r="16" fill="none" stroke="#94A3B8" stroke-width="3" stroke-dasharray="5 4"/>
+        <line x1="22" y1="42" x2="42" y2="22" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>`;
+    }
+    return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">${shape}</svg>`;
+  }
+
+  function syncCamToggleLabel() {
+    const txt = me.firstPerson ? '1-е лицо' : '3-е лицо';
+    const camBtn = $('btnGorillaCamToggle');
+    if (camBtn) camBtn.textContent = txt;
+  }
+
+  function toggleFirstPerson() {
+    me.firstPerson = !me.firstPerson;
+    syncCamToggleLabel();
+  }
+
+  function persistCosmetics() {
+    if (hostApi.saveNow) hostApi.saveNow();
+    else hostApi.scheduleSave();
+    if (hostApi.refreshAll) hostApi.refreshAll();
+    updateHud();
+    if (window.SupabaseOnline) window.SupabaseOnline.syncNow();
+  }
+
   function openSubModal(tab) {
     subModalOpen = true;
     subModalTab = tab || 'skins';
@@ -1076,13 +1160,33 @@ window.GorillaGame = (function () {
     const body = $('gorillaSubBody');
     body.replaceChildren();
 
+    const curSkin = getSkinById(gs.skinId);
+    const curHat = getHatById(gs.hatId);
+
+    const statusBar = document.createElement('div');
+    statusBar.className = 'gorilla-wardrobe-bar';
+    const statusInfo = document.createElement('div');
+    statusInfo.className = 'gorilla-wardrobe-info';
+    statusInfo.textContent = 'Монеты: ' + Math.floor(st.coins || 0).toLocaleString('ru-RU') +
+      ' • Скин: ' + curSkin.name + ' • Декор: ' + curHat.name;
+    const camQuickBtn = document.createElement('button');
+    camQuickBtn.className = 'btn-game ' + (me.firstPerson ? 'btn-blue' : 'btn-green');
+    camQuickBtn.textContent = me.firstPerson ? 'Вид: 1-е лицо (сменить)' : 'Вид: 3-е лицо (видно всё)';
+    camQuickBtn.addEventListener('click', () => {
+      window.GameAudio.playClick();
+      toggleFirstPerson();
+      renderSubModal();
+    });
+    statusBar.append(statusInfo, camQuickBtn);
+    body.appendChild(statusBar);
+
     const tabs = document.createElement('div');
-    tabs.className = 'boutique-tabs';
+    tabs.className = 'boutique-tabs gorilla-sub-tabs';
     [
       { id: 'maps', label: 'Карты (' + GW.MAPS.length + ')' },
       { id: 'modes', label: 'Режимы (' + MODES.length + ')' },
       { id: 'skins', label: 'Скины (' + gs.ownedSkins.length + '/' + GW.SKINS.length + ')' },
-      { id: 'hats', label: 'Шапки (' + gs.ownedHats.length + '/' + GW.HATS.length + ')' }
+      { id: 'hats', label: 'Украшения (' + gs.ownedHats.length + '/' + GW.HATS.length + ')' }
     ].forEach(t => {
       const btn = document.createElement('button');
       btn.className = 'boutique-tab' + (subModalTab === t.id ? ' active' : '');
@@ -1091,6 +1195,15 @@ window.GorillaGame = (function () {
       tabs.appendChild(btn);
     });
     body.appendChild(tabs);
+
+    if (subModalTab === 'skins' || subModalTab === 'hats') {
+      const tip = document.createElement('div');
+      tip.className = 'gorilla-wardrobe-tip';
+      tip.textContent = subModalTab === 'hats'
+        ? 'Украшения видны на запястьях в 1-м лице и на голове в 3-м лице!'
+        : 'Скины меняют руки в 1-м лице и всю гориллу в 3-м лице!';
+      body.appendChild(tip);
+    }
 
     const grid = document.createElement('div');
     grid.className = 'gorilla-skins-grid';
@@ -1149,32 +1262,42 @@ window.GorillaGame = (function () {
         const card = document.createElement('div');
         card.className = 'gorilla-skin-card' + (equipped ? ' equipped' : '');
         const swatch = document.createElement('div');
-        swatch.className = 'gorilla-skin-swatch';
+        swatch.className = 'gorilla-skin-swatch gorilla-skin-svg-box';
         swatch.style.background = sk.neonMode === 2
           ? 'linear-gradient(135deg, #FF3B8D, #FFE600, #00F5FF, #A855F7)'
           : ('radial-gradient(circle at 35% 30%, ' + sk.belly + ', ' + sk.fur + ')');
         swatch.style.borderColor = sk.accent;
+        swatch.innerHTML = makeSkinPreviewSvg(sk);
         const name = document.createElement('div');
         name.className = 'gorilla-skin-name';
         name.textContent = sk.name;
         const rar = document.createElement('div');
         rar.className = 'gorilla-skin-rar';
-        rar.textContent = sk.rarity;
+        rar.textContent = sk.rarity + (sk.neonMode === 2 ? ' • РАДУГА' : sk.neonMode === 1 ? ' • НЕОН' : '');
         const btn = document.createElement('button');
         btn.className = 'btn-game ' + (equipped ? 'btn-green' : (owned ? 'btn-blue' : 'btn-gold'));
         btn.textContent = equipped ? 'Надето' : (owned ? 'Надеть' : (sk.cost + ' монет'));
         btn.addEventListener('click', () => {
           window.GameAudio.playClick();
-          if (owned) {
-            gs.skinId = sk.id; hostApi.scheduleSave(); hostApi.showToast('Скин надет: ' + sk.name, 'gold');
-          } else if ((st.coins || 0) >= sk.cost) {
-            st.coins -= sk.cost; gs.ownedSkins.push(sk.id); gs.skinId = sk.id;
-            hostApi.scheduleSave(); window.GameAudio.playHatch();
-            hostApi.showToast('Куплен скин: ' + sk.name + '!', 'gold');
+          const curSt = hostApi.getState();
+          const curGs = getGState();
+          const isOwned = curGs.ownedSkins.includes(sk.id);
+          const lavaNote = me.isLava ? ' (сейчас ты Лава — скин проявится после раунда!)' : '';
+          if (isOwned) {
+            curGs.skinId = sk.id;
+            persistCosmetics();
+            hostApi.showToast('Скин надет: ' + sk.name + lavaNote, 'gold');
+          } else if ((curSt.coins || 0) >= sk.cost) {
+            curSt.coins -= sk.cost;
+            if (!curGs.ownedSkins.includes(sk.id)) curGs.ownedSkins.push(sk.id);
+            curGs.skinId = sk.id;
+            persistCosmetics();
+            window.GameAudio.playHatch();
+            hostApi.showToast('Куплен скин: ' + sk.name + '!' + lavaNote, 'gold');
           } else {
-            hostApi.showToast('Не хватает монет! Собирай бананы и саль игроков!', 'violet');
+            hostApi.showToast('Не хватает монет (' + Math.floor(curSt.coins || 0) + '/' + sk.cost + ')! Собирай бананы!', 'violet');
           }
-          renderSubModal(); updateHud();
+          renderSubModal();
         });
         card.append(swatch, name, rar, btn);
         grid.appendChild(card);
@@ -1186,28 +1309,41 @@ window.GorillaGame = (function () {
         const card = document.createElement('div');
         card.className = 'gorilla-skin-card' + (equipped ? ' equipped' : '');
         const swatch = document.createElement('div');
-        swatch.className = 'gorilla-skin-swatch';
-        swatch.style.background = hat.color;
+        swatch.className = 'gorilla-skin-swatch gorilla-skin-svg-box';
+        swatch.style.background = 'radial-gradient(circle at 35% 30%, rgba(255,255,255,0.2), rgba(15,23,42,0.92))';
+        swatch.style.borderColor = hat.color;
+        swatch.innerHTML = makeHatPreviewSvg(hat);
         const name = document.createElement('div');
         name.className = 'gorilla-skin-name';
         name.textContent = hat.name;
+        const desc = document.createElement('div');
+        desc.className = 'gorilla-skin-rar';
+        desc.textContent = hat.desc || '';
         const btn = document.createElement('button');
         btn.className = 'btn-game ' + (equipped ? 'btn-green' : (owned ? 'btn-blue' : 'btn-gold'));
         btn.textContent = equipped ? 'Надето' : (owned ? 'Надеть' : (hat.cost + ' монет'));
         btn.addEventListener('click', () => {
           window.GameAudio.playClick();
-          if (owned) {
-            gs.hatId = hat.id; hostApi.scheduleSave(); hostApi.showToast('Шапка надета: ' + hat.name, 'gold');
-          } else if ((st.coins || 0) >= hat.cost) {
-            st.coins -= hat.cost; gs.ownedHats.push(hat.id); gs.hatId = hat.id;
-            hostApi.scheduleSave(); window.GameAudio.playHatch();
-            hostApi.showToast('Куплена шапка: ' + hat.name + '!', 'gold');
+          const curSt = hostApi.getState();
+          const curGs = getGState();
+          const isOwned = curGs.ownedHats.includes(hat.id);
+          if (isOwned) {
+            curGs.hatId = hat.id;
+            persistCosmetics();
+            hostApi.showToast('Украшение надето: ' + hat.name, 'gold');
+          } else if ((curSt.coins || 0) >= hat.cost) {
+            curSt.coins -= hat.cost;
+            if (!curGs.ownedHats.includes(hat.id)) curGs.ownedHats.push(hat.id);
+            curGs.hatId = hat.id;
+            persistCosmetics();
+            window.GameAudio.playHatch();
+            hostApi.showToast('Куплено украшение: ' + hat.name + '!', 'gold');
           } else {
-            hostApi.showToast('Нужно ' + hat.cost + ' монет!', 'violet');
+            hostApi.showToast('Нужно ' + hat.cost + ' монет (у тебя ' + Math.floor(curSt.coins || 0) + ')!', 'violet');
           }
-          renderSubModal(); updateHud();
+          renderSubModal();
         });
-        card.append(swatch, name, btn);
+        card.append(swatch, name, desc, btn);
         grid.appendChild(card);
       });
     }
@@ -1235,10 +1371,12 @@ window.GorillaGame = (function () {
     const modesBtn = $('btnGorillaModes');
     if (modesBtn) modesBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('modes'); });
     $('btnGorillaSubClose').addEventListener('click', () => { window.GameAudio.playClick(); closeSubModal(); });
+    $('gorillaSubBackdrop').addEventListener('click', e => {
+      if (e.target === $('gorillaSubBackdrop')) { window.GameAudio.playClick(); closeSubModal(); }
+    });
     $('btnGorillaCamToggle').addEventListener('click', () => {
       window.GameAudio.playClick();
-      me.firstPerson = !me.firstPerson;
-      $('btnGorillaCamToggle').textContent = me.firstPerson ? '1-е лицо' : '3-е лицо';
+      toggleFirstPerson();
     });
     const invBtn = $('btnGorillaInvertCam');
     if (invBtn) {

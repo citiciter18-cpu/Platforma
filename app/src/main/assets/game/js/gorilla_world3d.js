@@ -23,14 +23,14 @@ window.GorillaWorld3D = (function () {
   ];
 
   const HATS = [
-    { id: 'none', name: 'Без шапки', cost: 0, color: '#64748B' },
-    { id: 'bandana', name: 'Повязка Ниндзя', cost: 150, color: '#EF4444' },
-    { id: 'tophat', name: 'Цилиндр Джентльмена', cost: 320, color: '#1E293B' },
-    { id: 'cowboy', name: 'Шляпа Ковбоя', cost: 480, color: '#B45309' },
-    { id: 'horns', name: 'Рожки Демона', cost: 680, color: '#DC2626' },
-    { id: 'halo', name: 'Нимб Ангела', cost: 950, color: '#FDE047' },
-    { id: 'astro', name: 'Шлем Космонавта', cost: 1400, color: '#38BDF8' },
-    { id: 'crown', name: 'Корона Короля', cost: 2000, color: '#FACC15' }
+    { id: 'none', name: 'Без украшения', cost: 0, color: '#64748B', desc: 'Классический вид гориллы' },
+    { id: 'bandana', name: 'Повязка Ниндзя', cost: 150, color: '#EF4444', desc: 'Алая повязка на лоб и наручи' },
+    { id: 'tophat', name: 'Цилиндр Джентльмена', cost: 320, color: '#1E293B', desc: 'Элегантный цилиндр и запонки' },
+    { id: 'cowboy', name: 'Шляпа Ковбоя', cost: 480, color: '#B45309', desc: 'Ковбойская шляпа и золотая пряжка' },
+    { id: 'horns', name: 'Рожки Демона', cost: 680, color: '#DC2626', desc: 'Пылающие рожки и шипы на руках' },
+    { id: 'halo', name: 'Нимб Ангела', cost: 950, color: '#FDE047', desc: 'Сияющий нимб и кольца света' },
+    { id: 'astro', name: 'Шлем Космонавта', cost: 1400, color: '#38BDF8', desc: 'Открытый космо-шлем и визор' },
+    { id: 'crown', name: 'Корона Короля', cost: 2000, color: '#FACC15', desc: 'Золотая корона с рубином и наручами' }
   ];
 
   /* ==================== SHARED BUILDER HELPERS ==================== */
@@ -467,20 +467,30 @@ window.GorillaWorld3D = (function () {
     const faceCol = isLava ? '#FEF08A' : skin.face;
     const accentCol = isLava ? '#FFFFFF' : skin.accent;
     const glow = isLava ? 0.62 : (skin.neonMode > 0 ? 0.45 : 0.06);
+    const furNeon = (isLava || skin.neonMode === 2) ? 1 : 0;
+    const accentNeon = (isLava || skin.neonMode > 0) ? 1 : 0;
 
     const mbBody = new MeshBuilder();
-    mbBody.addSphere(0, 1.05, 0, 0.74, 0.72, 0.62, 8, 12, furCol, glow * 0.5);
-    mbBody.addSphere(0, 0.52, -0.04, 0.56, 0.42, 0.48, 7, 10, furCol, glow * 0.4);
-    mbBody.addSphere(0, 1.08, 0.34, 0.54, 0.48, 0.34, 7, 10, bellyCol, glow * 0.7);
-    mbBody.addSphere(-0.74, 1.32, 0.02, 0.34, 0.32, 0.32, 6, 8, furCol, glow * 0.5);
-    mbBody.addSphere(0.74, 1.32, 0.02, 0.34, 0.32, 0.32, 6, 8, furCol, glow * 0.5);
-    mbBody.addSphere(0, 1.24, -0.44, 0.48, 0.46, 0.3, 6, 8, furCol, glow * 0.3);
+    mbBody.addSphere(0, 1.05, 0, 0.74, 0.72, 0.62, 8, 12, furCol, glow * 0.5, furNeon);
+    mbBody.addSphere(0, 0.52, -0.04, 0.56, 0.42, 0.48, 7, 10, furCol, glow * 0.4, furNeon);
+    mbBody.addSphere(0, 1.08, 0.34, 0.54, 0.48, 0.34, 7, 10, bellyCol, glow * 0.75, accentNeon);
+    // Back & shoulder markings so skin colors/glow are unmistakable from 3rd-person rear view
+    mbBody.addSphere(0, 1.24, -0.44, 0.48, 0.46, 0.30, 6, 8, furCol, glow * 0.3, furNeon);
+    mbBody.addBox(0, 1.18, -0.58, 0.30, 0.62, 0.16, bellyCol, Math.max(0.18, glow * 0.8), accentNeon);
+    mbBody.addBox(0, 1.20, -0.63, 0.14, 0.54, 0.10, accentCol, 0.78, accentNeon);
+    mbBody.addSphere(-0.74, 1.32, 0.02, 0.35, 0.33, 0.33, 6, 8, furCol, glow * 0.5, furNeon);
+    mbBody.addSphere(0.74, 1.32, 0.02, 0.35, 0.33, 0.33, 6, 8, furCol, glow * 0.5, furNeon);
+    mbBody.addTorus(-0.74, 1.34, 0.02, 0.30, 0.06, 10, 5, accentCol, 0.75, accentNeon);
+    mbBody.addTorus(0.74, 1.34, 0.02, 0.30, 0.06, 10, 5, accentCol, 0.75, accentNeon);
+    if (skin.neonMode > 0 || isLava) {
+      mbBody.addTorus(0, 1.32, 0, 0.68, 0.07, 14, 5, accentCol, 0.88, 1);
+    }
 
-    mbBody.addSphere(0, 1.92, 0.08, 0.54, 0.52, 0.52, 8, 12, furCol, glow * 0.55);
-    mbBody.addSphere(0, 2.24, -0.02, 0.36, 0.28, 0.38, 6, 8, furCol, glow * 0.5);
-    mbBody.addBox(0, 2.04, 0.46, 0.66, 0.16, 0.24, furCol, glow * 0.5);
-    mbBody.addSphere(0, 1.82, 0.44, 0.42, 0.32, 0.30, 7, 10, faceCol, glow * 0.35);
-    mbBody.addSphere(0, 1.72, 0.60, 0.32, 0.20, 0.22, 6, 8, faceCol, glow * 0.35);
+    mbBody.addSphere(0, 1.92, 0.08, 0.54, 0.52, 0.52, 8, 12, furCol, glow * 0.55, furNeon);
+    mbBody.addSphere(0, 2.24, -0.02, 0.36, 0.28, 0.38, 6, 8, furCol, glow * 0.5, furNeon);
+    mbBody.addBox(0, 2.04, 0.46, 0.66, 0.16, 0.24, furCol, glow * 0.5, furNeon);
+    mbBody.addSphere(0, 1.82, 0.44, 0.42, 0.32, 0.30, 7, 10, faceCol, glow * 0.35, furNeon);
+    mbBody.addSphere(0, 1.72, 0.60, 0.32, 0.20, 0.22, 6, 8, faceCol, glow * 0.35, furNeon);
     mbBody.addSphere(-0.10, 1.80, 0.74, 0.055, 0.045, 0.04, 4, 6, '#1E1B4B');
     mbBody.addSphere(0.10, 1.80, 0.74, 0.055, 0.045, 0.04, 4, 6, '#1E1B4B');
     mbBody.addBox(0, 1.66, 0.76, 0.28, 0.05, 0.06, '#1E1B4B');
@@ -491,65 +501,114 @@ window.GorillaWorld3D = (function () {
     mbBody.addSphere(0.19, 1.96, 0.54, 0.10, 0.10, 0.08, 6, 8, '#FFFFFF', 0.4);
     mbBody.addSphere(-0.19, 1.96, 0.60, 0.062, 0.062, 0.05, 5, 7, eyeCol, isLava ? 0.9 : 0);
     mbBody.addSphere(0.19, 1.96, 0.60, 0.062, 0.062, 0.05, 5, 7, eyeCol, isLava ? 0.9 : 0);
-    mbBody.addSphere(-0.17, 1.98, 0.63, 0.025, 0.025, 0.025, 4, 6, irisCol, 0.9);
-    mbBody.addSphere(0.21, 1.98, 0.63, 0.025, 0.025, 0.025, 4, 6, irisCol, 0.9);
-    mbBody.addSphere(-0.54, 1.94, 0.06, 0.14, 0.18, 0.12, 5, 7, faceCol);
-    mbBody.addSphere(0.54, 1.94, 0.06, 0.14, 0.18, 0.12, 5, 7, faceCol);
+    mbBody.addSphere(-0.17, 1.98, 0.63, 0.025, 0.025, 0.025, 4, 6, irisCol, 0.9, accentNeon);
+    mbBody.addSphere(0.21, 1.98, 0.63, 0.025, 0.025, 0.025, 4, 6, irisCol, 0.9, accentNeon);
+    mbBody.addSphere(-0.54, 1.94, 0.06, 0.14, 0.18, 0.12, 5, 7, faceCol, glow * 0.2);
+    mbBody.addSphere(0.54, 1.94, 0.06, 0.14, 0.18, 0.12, 5, 7, faceCol, glow * 0.2);
 
+    // 3D Hats & Decorations (boldly sculpted for 360-degree 3rd-person visibility)
     if (hatId === 'crown') {
-      mbBody.addCylinder(0, 2.52, 0.05, 0.36, 0.32, 0.24, 10, '#FACC15', 0.78);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        mbBody.addOctahedron(Math.cos(a) * 0.31, 2.74, 0.05 + Math.sin(a) * 0.31, 0.09, 0.17, 0.09, '#FEF08A', 0.92);
+      mbBody.addCylinder(0, 2.60, 0.03, 0.44, 0.37, 0.28, 12, '#FACC15', 0.82);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        mbBody.addOctahedron(Math.cos(a) * 0.36, 2.90, 0.03 + Math.sin(a) * 0.36, 0.11, 0.22, 0.11, '#FEF08A', 0.95);
       }
+      mbBody.addOctahedron(0, 2.60, 0.44, 0.09, 0.12, 0.09, '#EF4444', 0.92);
+      mbBody.addOctahedron(0, 2.60, -0.39, 0.09, 0.12, 0.09, '#EF4444', 0.92);
     } else if (hatId === 'tophat') {
-      mbBody.addCylinder(0, 2.44, 0.05, 0.56, 0.56, 0.09, 12, '#0F172A');
-      mbBody.addCylinder(0, 2.78, 0.05, 0.38, 0.36, 0.62, 12, '#1E293B');
-      mbBody.addCylinder(0, 2.56, 0.05, 0.39, 0.39, 0.12, 12, '#EF4444', 0.35);
+      mbBody.addCylinder(0, 2.52, 0.02, 0.66, 0.66, 0.10, 12, '#0F172A', 0.18);
+      mbBody.addCylinder(0, 2.92, 0.02, 0.42, 0.39, 0.72, 12, '#1E293B', 0.20);
+      mbBody.addCylinder(0, 2.65, 0.02, 0.43, 0.43, 0.15, 12, '#EF4444', 0.55);
     } else if (hatId === 'cowboy') {
-      mbBody.addCylinder(0, 2.42, 0.05, 0.68, 0.64, 0.08, 12, '#B45309');
-      mbBody.addSphere(0, 2.64, 0.05, 0.38, 0.28, 0.42, 6, 9, '#92400E');
-      mbBody.addCylinder(0, 2.49, 0.05, 0.40, 0.40, 0.08, 10, '#FDE047', 0.4);
+      mbBody.addCylinder(0, 2.50, 0.03, 0.80, 0.76, 0.09, 14, '#B45309', 0.20);
+      mbBody.addSphere(0, 2.74, 0.03, 0.42, 0.31, 0.46, 7, 10, '#92400E', 0.16);
+      mbBody.addCylinder(0, 2.58, 0.03, 0.45, 0.45, 0.10, 12, '#FDE047', 0.60);
     } else if (hatId === 'bandana') {
-      mbBody.addTorus(0, 2.12, 0.08, 0.52, 0.09, 14, 6, '#EF4444', 0.45);
-      mbBody.addBox(-0.14, 2.02, -0.56, 0.14, 0.46, 0.08, '#DC2626', 0.35);
-      mbBody.addBox(0.14, 1.98, -0.58, 0.14, 0.52, 0.08, '#EF4444', 0.35);
+      mbBody.addTorus(0, 2.18, 0.06, 0.58, 0.105, 16, 6, '#EF4444', 0.62);
+      mbBody.addBox(0, 2.18, 0.63, 0.30, 0.16, 0.07, '#E2E8F0', 0.50);
+      mbBody.addSphere(0, 2.15, -0.58, 0.16, 0.14, 0.14, 5, 7, '#DC2626', 0.55);
+      mbBody.addBox(-0.18, 1.98, -0.66, 0.17, 0.66, 0.10, '#DC2626', 0.55);
+      mbBody.addBox(0.18, 1.92, -0.68, 0.17, 0.72, 0.10, '#EF4444', 0.55);
     } else if (hatId === 'horns') {
-      mbBody.addCapsule(-0.34, 2.34, 0.08, -0.56, 2.86, 0.22, 0.12, 0.03, 7, '#DC2626', 0.72);
-      mbBody.addCapsule(0.34, 2.34, 0.08, 0.56, 2.86, 0.22, 0.12, 0.03, 7, '#DC2626', 0.72);
+      mbBody.addCapsule(-0.34, 2.34, 0.10, -0.68, 3.06, -0.05, 0.16, 0.035, 8, '#DC2626', 0.85);
+      mbBody.addCapsule(0.34, 2.34, 0.10, 0.68, 3.06, -0.05, 0.16, 0.035, 8, '#DC2626', 0.85);
     } else if (hatId === 'halo') {
-      mbBody.addTorus(0, 2.74, 0.05, 0.46, 0.075, 16, 6, '#FEF08A', 0.96);
+      mbBody.addTorus(0, 2.94, 0.02, 0.56, 0.10, 18, 7, '#FEF08A', 0.98);
     } else if (hatId === 'astro') {
-      mbBody.addTorus(0, 1.54, 0.08, 0.54, 0.09, 14, 6, '#E2E8F0', 0.3);
-      mbBody.addSphere(0, 1.98, 0.14, 0.64, 0.60, 0.58, 7, 10, '#38BDF8', 0.32);
+      // Open-face helmet shell + glowing visor rim + antenna + back jetpack tank (visible 360°)
+      mbBody.addTorus(0, 1.52, 0.06, 0.60, 0.11, 14, 6, '#E2E8F0', 0.40);
+      mbBody.addSphere(0, 2.04, -0.14, 0.64, 0.62, 0.56, 7, 10, '#F8FAFC', 0.30);
+      mbBody.addSphere(-0.58, 1.98, 0.08, 0.17, 0.24, 0.24, 6, 8, '#38BDF8', 0.82);
+      mbBody.addSphere(0.58, 1.98, 0.08, 0.17, 0.24, 0.24, 6, 8, '#38BDF8', 0.82);
+      mbBody.addTorus(0, 2.24, 0.12, 0.56, 0.08, 14, 6, '#38BDF8', 0.90);
+      mbBody.addCapsule(0.44, 2.48, -0.10, 0.50, 3.04, -0.12, 0.04, 0.03, 5, '#CBD5E1', 0.35);
+      mbBody.addSphere(0.50, 3.08, -0.12, 0.095, 0.095, 0.095, 5, 7, '#00F5FF', 0.98);
+      mbBody.addBox(0, 1.24, -0.68, 0.66, 0.72, 0.32, '#E2E8F0', 0.30);
+      mbBody.addCylinder(-0.18, 0.96, -0.74, 0.13, 0.15, 0.42, 8, '#38BDF8', 0.90);
+      mbBody.addCylinder(0.18, 0.96, -0.74, 0.13, 0.15, 0.42, 8, '#38BDF8', 0.90);
     }
 
     function buildArm(side) {
       const mbArm = new MeshBuilder();
-      mbArm.addCapsule(0, 0, 0, side * 0.18, -0.66, 0.14, 0.22, 0.20, 7, furCol, glow * 0.5);
-      mbArm.addCapsule(side * 0.18, -0.66, 0.14, side * 0.12, -1.32, 0.26, 0.21, 0.22, 7, furCol, glow * 0.55);
-      mbArm.addSphere(side * 0.12, -1.40, 0.30, 0.24, 0.21, 0.26, 6, 8, faceCol, glow * 0.4);
-      mbArm.addSphere(-side * 0.06, -1.36, 0.42, 0.11, 0.09, 0.13, 4, 6, faceCol, glow * 0.4);
-      mbArm.addTorus(side * 0.14, -1.16, 0.23, 0.22, 0.055, 10, 5, accentCol, 0.72);
+      mbArm.addCapsule(0, 0, 0, side * 0.18, -0.66, 0.14, 0.22, 0.20, 7, furCol, glow * 0.5, furNeon);
+      mbArm.addCapsule(side * 0.18, -0.66, 0.14, side * 0.12, -1.32, 0.26, 0.21, 0.22, 7, furCol, glow * 0.55, furNeon);
+      mbArm.addSphere(side * 0.12, -1.40, 0.30, 0.24, 0.21, 0.26, 6, 8, faceCol, glow * 0.4, furNeon);
+      mbArm.addSphere(-side * 0.06, -1.36, 0.42, 0.11, 0.09, 0.13, 4, 6, faceCol, glow * 0.4, furNeon);
+      mbArm.addTorus(side * 0.14, -1.16, 0.23, 0.23, 0.065, 10, 5, accentCol, 0.85, accentNeon);
       return mbArm.build(renderer);
     }
 
     function buildFpHand(side) {
       const mbFp = new MeshBuilder();
-      const fpGlow = Math.max(0.16, glow * 0.65);
-      const palmGlow = Math.max(0.22, glow * 0.55);
-      mbFp.addCapsule(-side * 0.24, -0.26, -0.52, 0, -0.02, 0.24, 0.17, 0.14, 7, furCol, fpGlow);
-      mbFp.addSphere(-side * 0.05, -0.04, 0.14, 0.145, 0.125, 0.16, 5, 7, furCol, fpGlow);
-      mbFp.addTorus(0, -0.01, 0.24, 0.15, 0.042, 10, 5, accentCol, 0.92, 1);
-      mbFp.addSphere(0, 0.02, 0.42, 0.165, 0.12, 0.19, 6, 8, faceCol, palmGlow);
-      mbFp.addSphere(0, 0.06, 0.39, 0.15, 0.075, 0.15, 5, 7, furCol, fpGlow);
-      const fingerXs = [-0.11, -0.038, 0.038, 0.11];
+      const fpGlow = Math.max(0.20, glow * 0.70);
+      const palmGlow = Math.max(0.24, glow * 0.60);
+      mbFp.addCapsule(-side * 0.24, -0.26, -0.52, 0, -0.01, 0.24, 0.18, 0.15, 7, furCol, fpGlow, furNeon);
+      mbFp.addSphere(-side * 0.05, -0.03, 0.14, 0.155, 0.135, 0.17, 5, 7, furCol, fpGlow, furNeon);
+      mbFp.addTorus(0, 0.0, 0.24, 0.16, 0.048, 12, 5, accentCol, 0.94, 1);
+      mbFp.addSphere(0, 0.02, 0.42, 0.17, 0.12, 0.19, 6, 8, faceCol, palmGlow, furNeon);
+      // Distinct fur + belly-stripe knuckle guard on back of hand so every skin stands out in 1st person
+      mbFp.addSphere(0, 0.075, 0.38, 0.165, 0.085, 0.16, 6, 8, furCol, fpGlow, furNeon);
+      mbFp.addBox(0, 0.11, 0.36, 0.16, 0.045, 0.18, bellyCol, Math.max(0.28, fpGlow), accentNeon);
+      const fingerXs = [-0.115, -0.038, 0.038, 0.115];
       for (let i = 0; i < fingerXs.length; i++) {
         const fx = fingerXs[i];
-        const flen = (i === 1 || i === 2) ? 0.19 : 0.16;
-        mbFp.addCapsule(fx, 0.02, 0.54, fx * 1.05, -0.04, 0.54 + flen, 0.042, 0.036, 5, faceCol, palmGlow);
+        const flen = (i === 1 || i === 2) ? 0.20 : 0.17;
+        mbFp.addCapsule(fx, 0.02, 0.54, fx * 1.06, -0.04, 0.54 + flen, 0.044, 0.038, 5, faceCol, palmGlow, accentNeon);
       }
-      mbFp.addCapsule(side * 0.12, 0.02, 0.40, side * 0.24, 0.06, 0.55, 0.058, 0.046, 5, faceCol, palmGlow);
+      mbFp.addCapsule(side * 0.12, 0.02, 0.40, side * 0.24, 0.06, 0.55, 0.060, 0.048, 5, faceCol, palmGlow, accentNeon);
+
+      // Bold 1st-Person Hand/Wrist Decorations matching equipped hatId (outward side is -side)
+      if (hatId === 'crown') {
+        mbFp.addTorus(0, 0.01, 0.22, 0.185, 0.056, 12, 5, '#FACC15', 0.90);
+        mbFp.addOctahedron(0, 0.18, 0.34, 0.070, 0.095, 0.070, '#EF4444', 0.95);
+        mbFp.addOctahedron(-0.085, 0.16, 0.26, 0.045, 0.085, 0.045, '#FEF08A', 0.94);
+        mbFp.addOctahedron(0.085, 0.16, 0.26, 0.045, 0.085, 0.045, '#FEF08A', 0.94);
+      } else if (hatId === 'bandana') {
+        mbFp.addTorus(0, 0.01, 0.21, 0.185, 0.058, 12, 5, '#EF4444', 0.72);
+        mbFp.addBox(-side * 0.15, 0.02, 0.12, 0.07, 0.10, 0.26, '#DC2626', 0.58);
+        mbFp.addBox(0, 0.15, 0.35, 0.15, 0.05, 0.09, '#E2E8F0', 0.58);
+      } else if (hatId === 'tophat') {
+        mbFp.addTorus(0, 0.01, 0.20, 0.182, 0.054, 12, 5, '#1E293B', 0.30);
+        mbFp.addTorus(0, 0.01, 0.27, 0.178, 0.036, 12, 5, '#EF4444', 0.65);
+        mbFp.addCylinder(0, 0.19, 0.28, 0.09, 0.085, 0.13, 10, '#1E293B', 0.25);
+        mbFp.addCylinder(0, 0.13, 0.28, 0.135, 0.135, 0.03, 10, '#0F172A', 0.25);
+        mbFp.addSphere(-side * 0.17, 0.05, 0.24, 0.048, 0.048, 0.048, 5, 6, '#FACC15', 0.90);
+      } else if (hatId === 'cowboy') {
+        mbFp.addTorus(0, 0.01, 0.21, 0.185, 0.056, 12, 5, '#B45309', 0.35);
+        mbFp.addCylinder(0, 0.14, 0.33, 0.11, 0.11, 0.04, 10, '#B45309', 0.30);
+        mbFp.addOctahedron(0, 0.17, 0.33, 0.075, 0.050, 0.075, '#FDE047', 0.90);
+      } else if (hatId === 'horns') {
+        mbFp.addTorus(0, 0.01, 0.22, 0.185, 0.056, 12, 5, '#991B1B', 0.68);
+        mbFp.addCapsule(-side * 0.12, 0.08, 0.26, -side * 0.21, 0.26, 0.34, 0.055, 0.014, 6, '#EF4444', 0.90);
+        mbFp.addCapsule(-side * 0.10, 0.09, 0.15, -side * 0.19, 0.24, 0.18, 0.048, 0.014, 6, '#DC2626', 0.88);
+      } else if (hatId === 'halo') {
+        mbFp.addTorus(0, 0.13, 0.30, 0.22, 0.038, 16, 6, '#FEF08A', 0.98);
+        mbFp.addSphere(0, 0.16, 0.36, 0.06, 0.042, 0.065, 5, 6, '#FFFFFF', 0.92);
+      } else if (hatId === 'astro') {
+        mbFp.addTorus(0, 0.01, 0.21, 0.19, 0.062, 12, 5, '#F8FAFC', 0.50);
+        mbFp.addBox(0, 0.15, 0.32, 0.17, 0.055, 0.15, '#38BDF8', 0.94);
+        mbFp.addSphere(-side * 0.17, 0.05, 0.24, 0.048, 0.048, 0.048, 5, 6, '#00F5FF', 0.98);
+      }
       return mbFp.build(renderer);
     }
 

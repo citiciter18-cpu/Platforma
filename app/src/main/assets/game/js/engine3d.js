@@ -624,6 +624,7 @@ window.Engine3D = (function () {
       if (this.useWebGL) {
         const gl = this.gl;
         const loc = this.mainLoc;
+        gl.useProgram(this.mainProg);
         gl.uniformMatrix4fv(loc.uModel, false, modelMat);
         gl.uniform1f(loc.uNeonMode, nMode);
         gl.uniform3f(loc.uNeonColor, nRgb[0], nRgb[1], nRgb[2]);
@@ -693,6 +694,10 @@ window.Engine3D = (function () {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
         gl.depthMask(false);
+        const usedByPart = new Set([this.partLoc.aPos, this.partLoc.aColor, this.partLoc.aSize]);
+        [this.mainLoc.aPos, this.mainLoc.aNorm, this.mainLoc.aColor, this.mainLoc.aEmissive, this.mainLoc.aNeon].forEach(attr => {
+          if (attr >= 0 && !usedByPart.has(attr)) gl.disableVertexAttribArray(attr);
+        });
         gl.useProgram(this.partProg);
         gl.uniformMatrix4fv(this.partLoc.uVP, false, this.vpMatrix);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf);
@@ -707,6 +712,7 @@ window.Engine3D = (function () {
         gl.drawArrays(gl.POINTS, 0, particles.length);
         gl.depthMask(true);
         gl.disable(gl.BLEND);
+        gl.useProgram(this.mainProg);
       }
     }
 

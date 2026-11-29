@@ -86,11 +86,15 @@
         state.gorilla = defGor;
       } else {
         state.gorilla = Object.assign({}, defGor, state.gorilla);
-        if (!Array.isArray(state.gorilla.ownedSkins) || !state.gorilla.ownedSkins.includes('classic')) {
+        if (!Array.isArray(state.gorilla.ownedSkins)) {
           state.gorilla.ownedSkins = ['classic'];
+        } else if (!state.gorilla.ownedSkins.includes('classic')) {
+          state.gorilla.ownedSkins.unshift('classic');
         }
-        if (!Array.isArray(state.gorilla.ownedHats) || !state.gorilla.ownedHats.includes('none')) {
+        if (!Array.isArray(state.gorilla.ownedHats)) {
           state.gorilla.ownedHats = ['none'];
+        } else if (!state.gorilla.ownedHats.includes('none')) {
+          state.gorilla.ownedHats.unshift('none');
         }
       }
     }
@@ -1475,6 +1479,8 @@
           addAisiki: gameApi.addAisiki,
           spendAisiki: gameApi.spendAisiki,
           scheduleSave,
+          saveNow,
+          refreshAll: UI.refreshAll,
           addBonusCoins: gameApi.addBonusCoins,
           showToast: UI.showToast,
           returnToHub: gameApi.returnToHub,
