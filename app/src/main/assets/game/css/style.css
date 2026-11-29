@@ -314,9 +314,10 @@ html, body, #app {
   pointer-events: none;
 }
 .gorilla-top-bar {
-  position: relative; z-index: 5; pointer-events: auto;
+  position: relative; z-index: 5; pointer-events: none;
   display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
 }
+.gorilla-top-bar > * { pointer-events: auto; }
 .gorilla-role-badge {
   padding: 6px 11px; border-radius: 11px;
   background: rgba(15, 68, 42, 0.9); border: 1.5px solid #4ADE80;
@@ -333,10 +334,11 @@ html, body, #app {
 .curr-banana { border-color: rgba(250, 204, 21, 0.85); }
 
 .gorilla-match-strip {
-  position: relative; z-index: 5; pointer-events: auto;
+  position: relative; z-index: 5; pointer-events: none;
   margin-bottom: auto;
   display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
 }
+.gorilla-match-strip button { pointer-events: auto; }
 .gorilla-match-pill {
   padding: 5px 12px; border-radius: 10px;
   background: rgba(10, 18, 44, 0.84); border: 1.5px solid rgba(125, 211, 252, 0.55);

@@ -380,19 +380,29 @@ window.GorillaWorld3D = (function () {
       return mbArm.build(renderer);
     }
 
-    // 3. Dedicated 1st-Person View-Model Gorilla Forearms & Hands (extend cleanly forward along +Z!)
+    // 3. Dedicated 1st-Person View-Model Gorilla Forearms & Hands (bold, sculpted, clearly visible!)
     function buildFpHand(side) {
       const mbFp = new MeshBuilder();
-      // Muscular furred forearm extending forward from shoulder toward hand
-      mbFp.addCapsule(side * 0.12, -0.14, -0.35, 0, 0, 0.42, 0.17, 0.15, 7, furCol, glow * 0.55);
-      // Glowing wristband right at the wrist
-      mbFp.addTorus(0, 0, 0.34, 0.165, 0.042, 10, 5, accentCol, 0.82);
-      // Sculpted Gorilla palm + knuckles
-      mbFp.addSphere(0, 0.02, 0.54, 0.17, 0.13, 0.20, 6, 8, faceCol, glow * 0.42);
-      // Curled gorilla fingers
-      mbFp.addSphere(0, -0.02, 0.68, 0.15, 0.09, 0.10, 5, 7, furCol, glow * 0.4);
-      // Inner thumb for unmistakable left/right hand silhouette
-      mbFp.addCapsule(-side * 0.11, 0.02, 0.48, -side * 0.21, 0.05, 0.60, 0.06, 0.05, 5, faceCol, glow * 0.45);
+      const fpGlow = Math.max(0.16, glow * 0.65);
+      const palmGlow = Math.max(0.22, glow * 0.55);
+      // Thick muscular furred forearm angling cleanly from outer lower corner into wrist
+      mbFp.addCapsule(-side * 0.24, -0.26, -0.52, 0, -0.02, 0.24, 0.17, 0.14, 7, furCol, fpGlow);
+      // Upper fur tuft near wrist for organic gorilla look
+      mbFp.addSphere(-side * 0.05, -0.04, 0.14, 0.145, 0.125, 0.16, 5, 7, furCol, fpGlow);
+      // Bright glowing wristband cuff right at the wrist (supports neon & rainbow skins!)
+      mbFp.addTorus(0, -0.01, 0.24, 0.15, 0.042, 10, 5, accentCol, 0.92, 1);
+      // Broad sculpted Gorilla palm & back-of-hand
+      mbFp.addSphere(0, 0.02, 0.42, 0.165, 0.12, 0.19, 6, 8, faceCol, palmGlow);
+      mbFp.addSphere(0, 0.06, 0.39, 0.15, 0.075, 0.15, 5, 7, furCol, fpGlow);
+      // Four sculpted gripping Gorilla fingers across the front
+      const fingerXs = [-0.11, -0.038, 0.038, 0.11];
+      for (let i = 0; i < fingerXs.length; i++) {
+        const fx = fingerXs[i];
+        const flen = (i === 1 || i === 2) ? 0.19 : 0.16;
+        mbFp.addCapsule(fx, 0.02, 0.54, fx * 1.05, -0.04, 0.54 + flen, 0.042, 0.036, 5, faceCol, palmGlow);
+      }
+      // Prominent inner thumb pointing inward toward center of view
+      mbFp.addCapsule(side * 0.12, 0.02, 0.40, side * 0.24, 0.06, 0.55, 0.058, 0.046, 5, faceCol, palmGlow);
       return mbFp.build(renderer);
     }
 

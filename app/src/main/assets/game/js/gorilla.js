@@ -20,7 +20,8 @@ window.GorillaGame = (function () {
       ownedHats: ['none'],
       bananas: 0,
       tags: 0,
-      wins: 0
+      wins: 0,
+      invertCam: false
     };
   }
 
@@ -539,9 +540,11 @@ window.GorillaGame = (function () {
     if (me.boostCd > 0) me.boostCd = Math.max(0, me.boostCd - dt);
     if (me.tagImmune > 0) me.tagImmune = Math.max(0, me.tagImmune - dt);
 
-    // Wall climbing triggers when holding Climb button, Shift, Space near wall, or pushing forward into wall while airborne!
+    // Wall climbing triggers when holding Climb button, Shift, Jump near wall, OR pushing forward into a wall while airborne!
+    const pushingForward = my < -0.45;
     const wantsClimb = holdClimbBtn || !!keys['ShiftLeft'] || !!keys['ShiftRight'] ||
-      ((holdJumpBtn || !!keys['Space']) && me.wallActive && !me.grounded);
+      ((holdJumpBtn || !!keys['Space']) && me.wallActive) ||
+      (pushingForward && me.wallActive && !me.grounded);
 
     resolveEntityPhysics(me, dt, 0.85, 2.2, wantsClimb);
 
@@ -664,10 +667,13 @@ window.GorillaGame = (function () {
       renderer.drawMesh(rig.armR, mAR, rig.neonMode, rig.neonColor);
     }
 
-    // Helper: Authentic 1st-Person Gorilla Tag Hands/Forearms visible in front of the camera!
+    // Helper: Authentic, Bold, Depth-Cleared 1st-Person Gorilla Hands/Forearms!
     function drawFirstPersonHands(skinId, hatId, isLava) {
       const rig = getRig(skinId, hatId, isLava);
       if (!rig || !rig.fpHandL || !rig.fpHandR) return;
+      // Clear depth buffer so 1st-person Gorilla hands NEVER clip into walls, trees, or cliffs!
+      if (typeof renderer.clearDepth === 'function') renderer.clearDepth();
+
       // Camera forward, right, and up orthonormal basis
       const fx = sy * cp, fy = -sp, fz = cy * cp;
       const rx = -cy, ry = 0, rz = sy;
@@ -675,55 +681,67 @@ window.GorillaGame = (function () {
       const uy = rz * fx - rx * fz;
       const uz = rx * fy - ry * fx;
 
+      // Adapt horizontal placement to viewport aspect so both hands stay clearly visible in landscape & portrait
+      const cssW = window.innerWidth || 800;
+      const cssH = Math.max(1, window.innerHeight || 450);
+      const aspect = Math.max(0.5, Math.min(2.25, cssW / cssH));
+      const baseSide = Math.min(0.62, 0.29 * aspect);
+      const handScale = aspect < 0.85 ? 0.64 : 1.05;
+
       const isMoving = horizSpeed > 1.2;
       const cyc = me.armCycle;
       const lWave = Math.sin(cyc);
       const rWave = -Math.sin(cyc);
 
       function drawSideHand(side, wave, mesh) {
-        let fwdOff = 0.88;
-        let sideOff = side * 0.54;
-        let upOff = -0.44;
-        let handPitch = camPitch - 0.18;
-        let handYaw = camYaw - side * 0.18;
+        let fwdOff = 1.08;
+        let sideOff = side * baseSide;
+        let upOff = -0.25;
+        let handPitch = camPitch - 0.14;
+        let handYaw = camYaw + side * 0.16;
+        let handRoll = side * 0.14;
 
         if (me.climbing) {
-          // Energetic alternating Gorilla wall-climb reach & pull!
-          fwdOff = 0.92 + Math.max(0, wave) * 0.24;
-          upOff = -0.16 + wave * 0.34;
-          handPitch = camPitch - 0.55 - wave * 0.35;
+          // Energetic alternating Gorilla hand-over-hand wall climb right in front of view!
+          fwdOff = 1.06 + Math.max(0, wave) * 0.22;
+          sideOff = side * (baseSide * 0.84);
+          upOff = -0.04 + wave * 0.24;
+          handPitch = camPitch - 0.48 - wave * 0.28;
+          handYaw = camYaw + side * 0.22;
         } else if (!me.grounded) {
-          // Airborne Gorilla leap pose — arms reaching forward & slightly up!
-          fwdOff = 1.02;
-          upOff = -0.26 + Math.min(0.2, Math.max(-0.2, me.vy * 0.015));
-          handPitch = camPitch - 0.36;
+          // Airborne Gorilla leap pose — both big hands reaching forward & upward!
+          fwdOff = 1.14;
+          sideOff = side * (baseSide * 0.94);
+          upOff = -0.14 + Math.min(0.16, Math.max(-0.14, me.vy * 0.012));
+          handPitch = camPitch - 0.30;
         } else if (isMoving) {
           // Authentic Gorilla knuckle-run alternating pump!
-          fwdOff = 0.88 + wave * 0.26;
-          upOff = -0.44 + Math.abs(wave) * 0.14;
-          handPitch = camPitch - 0.15 + wave * 0.25;
+          fwdOff = 1.06 + wave * 0.24;
+          upOff = -0.24 + Math.abs(wave) * 0.12;
+          handPitch = camPitch - 0.12 + wave * 0.22;
+          handRoll = side * (0.14 + wave * 0.08);
         } else {
-          // Calm idle Gorilla breathing sway
-          upOff = -0.46 + Math.sin(timeSec * 2.4 + side) * 0.03;
-          fwdOff = 0.84 + Math.cos(timeSec * 2.4 + side) * 0.025;
+          // Clear, unmistakable idle Gorilla stance with gentle breathing sway
+          upOff = -0.25 + Math.sin(timeSec * 2.4 + side) * 0.025;
+          fwdOff = 1.06 + Math.cos(timeSec * 2.4 + side) * 0.02;
         }
 
         const hx = eyeX + fx * fwdOff + rx * sideOff + ux * upOff;
         const hy = eyeY + fy * fwdOff + ry * sideOff + uy * upOff;
         const hz = eyeZ + fz * fwdOff + rz * sideOff + uz * upOff;
-        Mat4.fromTRS(matTemp, hx, hy, hz, handPitch, handYaw, -side * 0.12, 0.92, 0.92, 0.92);
-        renderer.drawMesh(mesh, matTemp, rig.neonMode, rig.neonColor);
+        Mat4.fromTRS(matTemp, hx, hy, hz, handPitch, handYaw, handRoll, handScale, handScale, handScale);
+        const neonMode = me.climbing ? Math.max(1, rig.neonMode) : rig.neonMode;
+        const neonCol = me.climbing && rig.neonMode === 0 ? '#4ADE80' : rig.neonColor;
+        renderer.drawMesh(mesh, matTemp, neonMode, neonCol);
       }
 
       drawSideHand(-1, lWave, rig.fpHandL);
       drawSideHand(1, rWave, rig.fpHandR);
     }
 
-    // Draw Player Gorilla (1st-person hands OR 3rd-person full sculpted body)
+    // Draw Player Gorilla in 3rd-person before bots/remotes
     const gs = getGState();
-    if (me.firstPerson) {
-      drawFirstPersonHands(gs.skinId, gs.hatId, me.isLava);
-    } else {
+    if (!me.firstPerson) {
       drawGorilla(me, gs.skinId, gs.hatId, me.isLava);
     }
 
@@ -761,6 +779,12 @@ window.GorillaGame = (function () {
     }
 
     renderer.drawParticles(particles);
+
+    // Draw 1st-Person Gorilla Hands LAST in depth-cleared viewmodel pass so they are always sharp & visible!
+    if (me.firstPerson) {
+      drawFirstPersonHands(gs.skinId, gs.hatId, me.isLava);
+    }
+
     renderer.endFrame();
 
     // 8. Draw 3D-projected Nameplates & Wall-Climb Indicator on transparent overlay canvas
@@ -1049,99 +1073,133 @@ window.GorillaGame = (function () {
       me.firstPerson = !me.firstPerson;
       $('btnGorillaCamToggle').textContent = me.firstPerson ? '1-е лицо' : '3-е лицо';
     });
+    const invBtn = $('btnGorillaInvertCam');
+    if (invBtn) {
+      invBtn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        const gs = getGState();
+        gs.invertCam = !gs.invertCam;
+        invBtn.textContent = gs.invertCam ? 'Камера: Инверт.' : 'Камера: Обычн.';
+        invBtn.classList.toggle('active-toggle', !!gs.invertCam);
+        hostApi.scheduleSave();
+      });
+    }
     $('btnGorillaSpawnBots').addEventListener('click', () => {
       if (waitTimer > 0 || botsEnabled) return;
       window.GameAudio.playClick();
       spawnBots();
     });
 
-    // Action buttons (Jump/Wall-Bounce, Hold Climb, Gorilla Leap)
+    // Action buttons (Jump/Wall-Bounce, Hold Climb, Gorilla Leap) — isolated multi-touch pointerIds
     const btnJump = $('btnGorillaJump');
+    let jumpPtrId = null;
     btnJump.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
+      jumpPtrId = e.pointerId;
       holdJumpBtn = true;
+      if (btnJump.setPointerCapture) try { btnJump.setPointerCapture(e.pointerId); } catch (_) {}
       triggerJumpOrWallBounce();
     });
-    const endJump = () => { holdJumpBtn = false; };
+    const endJump = e => {
+      if (jumpPtrId !== null && e && e.pointerId !== jumpPtrId) return;
+      jumpPtrId = null;
+      holdJumpBtn = false;
+    };
     btnJump.addEventListener('pointerup', endJump);
     btnJump.addEventListener('pointercancel', endJump);
-    btnJump.addEventListener('pointerleave', endJump);
 
     const btnClimb = $('btnGorillaClimb');
+    let climbPtrId = null;
     btnClimb.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
+      climbPtrId = e.pointerId;
       holdClimbBtn = true;
       btnClimb.classList.add('active-state');
+      if (btnClimb.setPointerCapture) try { btnClimb.setPointerCapture(e.pointerId); } catch (_) {}
     });
-    const endClimb = () => {
+    const endClimb = e => {
+      if (climbPtrId !== null && e && e.pointerId !== climbPtrId) return;
+      climbPtrId = null;
       holdClimbBtn = false;
       btnClimb.classList.remove('active-state');
     };
     btnClimb.addEventListener('pointerup', endClimb);
     btnClimb.addEventListener('pointercancel', endClimb);
-    btnClimb.addEventListener('pointerleave', endClimb);
 
     $('btnGorillaBoost').addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       triggerGorillaLeap();
     });
 
-    // Camera orbit touch layer
+    // Multi-touch safe Camera Look touch layer (window-tracked so drags never drop!)
     const touchLayer = $('gorillaTouchLayer');
     touchLayer.addEventListener('pointerdown', e => {
-      if (subModalOpen) return;
+      if (!active || subModalOpen) return;
+      if (joy.active && e.pointerId === joy.id) return;
       e.preventDefault();
       camDrag.active = true;
       camDrag.id = e.pointerId;
       camDrag.lx = e.clientX;
       camDrag.ly = e.clientY;
+      if (touchLayer.setPointerCapture) try { touchLayer.setPointerCapture(e.pointerId); } catch (_) {}
     });
-    touchLayer.addEventListener('pointermove', e => {
-      if (!camDrag.active || e.pointerId !== camDrag.id) return;
-      const dx = e.clientX - camDrag.lx;
-      const dy = e.clientY - camDrag.ly;
+    window.addEventListener('pointermove', e => {
+      if (!active || !camDrag.active || e.pointerId !== camDrag.id) return;
+      const rawDx = e.clientX - camDrag.lx;
+      const rawDy = e.clientY - camDrag.ly;
       camDrag.lx = e.clientX;
       camDrag.ly = e.clientY;
-      camYaw -= dx * 0.0072;
+      const dx = Math.max(-70, Math.min(70, rawDx));
+      const dy = Math.max(-70, Math.min(70, rawDy));
+      const gs = hostApi ? getGState() : null;
+      const dir = gs && gs.invertCam ? -1 : 1;
+      camYaw -= dx * 0.0056 * dir;
       const minPitch = me.firstPerson ? -1.12 : -0.45;
       const maxPitch = me.firstPerson ? 1.05 : 0.88;
-      camPitch = Math.max(minPitch, Math.min(maxPitch, camPitch + dy * 0.0058));
+      camPitch = Math.max(minPitch, Math.min(maxPitch, camPitch + dy * 0.0046 * dir));
     });
-    const endCam = e => { if (e.pointerId === camDrag.id) camDrag.active = false; };
-    touchLayer.addEventListener('pointerup', endCam);
-    touchLayer.addEventListener('pointercancel', endCam);
+    const endCam = e => {
+      if (camDrag.active && e.pointerId === camDrag.id) {
+        camDrag.active = false;
+        camDrag.id = null;
+      }
+    };
+    window.addEventListener('pointerup', endCam);
+    window.addEventListener('pointercancel', endCam);
 
-    // Joystick movement
+    // Multi-touch safe Joystick movement (window-tracked by pointerId so thumb can glide freely!)
     const jz = $('gorillaJoystickZone');
     const jk = $('gorillaJoystickKnob');
     const updateJoy = (cx, cy) => {
       const r = jz.getBoundingClientRect();
-      const maxR = Math.max(24, r.width * 0.36);
+      const maxR = Math.max(24, r.width * 0.38);
       let dx = cx - (r.left + r.width * 0.5);
       let dy = cy - (r.top + r.height * 0.5);
       const d = Math.hypot(dx, dy);
       if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      joy.dx = dx / maxR;
-      joy.dy = dy / maxR;
+      const dead = 4;
+      joy.dx = d < dead ? 0 : (dx / maxR);
+      joy.dy = d < dead ? 0 : (dy / maxR);
       jk.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
     };
     jz.addEventListener('pointerdown', e => {
+      if (!active || subModalOpen) return;
       e.preventDefault(); e.stopPropagation();
       joy.active = true; joy.id = e.pointerId;
       if (jz.setPointerCapture) try { jz.setPointerCapture(e.pointerId); } catch (_) {}
       updateJoy(e.clientX, e.clientY);
     });
-    jz.addEventListener('pointermove', e => {
-      if (!joy.active || e.pointerId !== joy.id) return;
+    window.addEventListener('pointermove', e => {
+      if (!active || !joy.active || e.pointerId !== joy.id) return;
       updateJoy(e.clientX, e.clientY);
     });
     const endJoy = e => {
       if (!joy.active || e.pointerId !== joy.id) return;
-      joy.active = false; joy.dx = 0; joy.dy = 0;
+      joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0;
       jk.style.transform = 'translate(0px, 0px)';
     };
-    jz.addEventListener('pointerup', endJoy);
-    jz.addEventListener('pointercancel', endJoy);
+    window.addEventListener('pointerup', endJoy);
+    window.addEventListener('pointercancel', endJoy);
 
     // Desktop keyboard support
     window.addEventListener('keydown', e => {
@@ -1167,6 +1225,9 @@ window.GorillaGame = (function () {
       botsEnabled = false;
       bots = [];
       survivalTick = 0;
+      camDrag.active = false; camDrag.id = null;
+      joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0;
+      holdClimbBtn = false; holdJumpBtn = false;
       me.x = 0; me.y = 1.5; me.z = 16;
       me.vx = 0; me.vy = 0; me.vz = 0;
       me.yaw = Math.PI;
@@ -1176,6 +1237,12 @@ window.GorillaGame = (function () {
       camPitch = 0.04;
       const camBtn = $('btnGorillaCamToggle');
       if (camBtn) camBtn.textContent = '1-е лицо';
+      const invBtn = $('btnGorillaInvertCam');
+      const gs = getGState();
+      if (invBtn) {
+        invBtn.textContent = gs.invertCam ? 'Камера: Инверт.' : 'Камера: Обычн.';
+        invBtn.classList.toggle('active-toggle', !!gs.invertCam);
+      }
       $('gorillaScreen').classList.remove('hidden');
       $('gorillaSubBackdrop').classList.add('hidden');
       ensureMeshes();
@@ -1192,7 +1259,8 @@ window.GorillaGame = (function () {
   function stop() {
     active = false;
     subModalOpen = false;
-    joy.active = false; joy.dx = 0; joy.dy = 0;
+    camDrag.active = false; camDrag.id = null;
+    joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0;
     holdClimbBtn = false; holdJumpBtn = false;
     $('gorillaScreen').classList.add('hidden');
     $('gorillaSubBackdrop').classList.add('hidden');

@@ -610,6 +610,12 @@ window.Engine3D = (function () {
       }
     }
 
+    clearDepth() {
+      if (this.useWebGL && this.gl) {
+        this.gl.clear(this.gl.DEPTH_BUFFER_BIT);
+      }
+    }
+
     drawMesh(mesh, modelMat, neonMode, neonColorHex) {
       if (!mesh) return;
       const nMode = neonMode || 0;
