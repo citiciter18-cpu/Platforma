@@ -58,9 +58,9 @@ window.GorillaWorld3D = (function () {
     }
 
     function addBouncePad(x, y, z, power) {
-      mb.addCylinder(x, y + 0.18, z, 2.3, 2.6, 0.36, 12, '#1E293B');
-      mb.addCylinder(x, y + 0.42, z, 1.9, 2.0, 0.24, 12, '#00F5FF', 0.85);
-      mb.addTorus(x, y + 0.54, z, 2.0, 0.18, 16, 6, '#FDE047', 0.9);
+      mb.addCylinder(x, y + 0.18, z, 2.3, 2.6, 0.36, 8, '#1E293B');
+      mb.addCylinder(x, y + 0.42, z, 1.9, 2.0, 0.24, 8, '#00F5FF', 0.85);
+      mb.addTorus(x, y + 0.54, z, 2.0, 0.18, 10, 5, '#FDE047', 0.9);
       bouncePads.push({ x, y: y + 0.4, z, r: 2.35, power: power || 22.5 });
     }
 
@@ -84,33 +84,33 @@ window.GorillaWorld3D = (function () {
     // Sparkling Turquoise River & Waterfall Pond (North-West to South-East decorative stream)
     mb.addBox(-8, 0.09, -46, 26, 0.1, 20, '#0EA5E9', 0.35);
     mb.addBox(-8, 0.12, -46, 20, 0.08, 14, '#38BDF8', 0.55);
-    mb.addTorus(-8, 0.25, -46, 7.5, 0.22, 18, 6, '#E0F2FE', 0.65);
+    mb.addTorus(-8, 0.25, -46, 7.5, 0.22, 12, 5, '#E0F2FE', 0.65);
     // Cascading Waterfall Cliff at North edge (z = -62)
     addSolidBox(-8, 11.0, -64, 24, 22, 10, '#475569', 0, true);
     mb.addBox(-8, 11.2, -58.7, 9.5, 21.5, 0.8, '#38BDF8', 0.72);
     mb.addBox(-8, 11.2, -58.4, 5.2, 21.5, 0.6, '#E0F2FE', 0.88);
     // Waterfall foam clouds
-    mb.addSphere(-11, 1.1, -57.5, 2.2, 1.4, 2.0, 6, 8, '#E0F2FE', 0.75);
-    mb.addSphere(-5, 1.2, -57.2, 2.4, 1.5, 2.1, 6, 8, '#BAE6FD', 0.75);
-    mb.addSphere(-8, 1.5, -56.4, 2.6, 1.6, 2.2, 6, 8, '#FFFFFF', 0.82);
+    mb.addSphere(-11, 1.1, -57.5, 2.2, 1.4, 2.0, 4, 6, '#E0F2FE', 0.75);
+    mb.addSphere(-5, 1.2, -57.2, 2.4, 1.5, 2.1, 4, 6, '#BAE6FD', 0.75);
+    mb.addSphere(-8, 1.5, -56.4, 2.6, 1.6, 2.2, 4, 6, '#FFFFFF', 0.82);
 
     // 2. CENTRAL GIANT STUMP & TREEHOUSE HUB (Iconic Gorilla Tag Spawn Landmark!)
-    addSolidCyl(0, 4.5, 0, 7.2, 8.6, 9.0, 14, '#78350F', 0, true);
-    mb.addTorus(0, 9.1, 0, 7.4, 0.48, 18, 6, '#92400E');
+    addSolidCyl(0, 4.5, 0, 7.2, 8.6, 9.0, 10, '#78350F', 0, true);
+    mb.addTorus(0, 9.1, 0, 7.4, 0.48, 12, 5, '#92400E');
     // Wooden roof deck on top of the Giant Stump (y = 9.0)
-    addSolidCyl(0, 9.25, 0, 8.2, 7.8, 0.55, 14, '#B45309', 0, true);
+    addSolidCyl(0, 9.25, 0, 8.2, 7.8, 0.55, 10, '#B45309', 0, true);
     // Treehouse Gazebo Pillars + Canopy Roof (climbable pillars up to y = 16.5!)
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       const px = Math.cos(a) * 6.4;
       const pz = Math.sin(a) * 6.4;
-      addSolidCyl(px, 12.6, pz, 0.52, 0.62, 6.6, 8, '#92400E', 0, true);
+      addSolidCyl(px, 12.6, pz, 0.52, 0.62, 6.6, 6, '#92400E', 0, true);
     }
     // Second Story Canopy Deck (y = 16.0)
-    addSolidCyl(0, 16.1, 0, 9.0, 8.4, 0.7, 14, '#16A34A', 0, true);
-    mb.addSphere(0, 18.8, 0, 8.8, 3.6, 8.8, 7, 12, '#22C55E');
-    mb.addSphere(3.8, 17.6, 3.0, 4.8, 2.6, 4.8, 6, 9, '#4ADE80');
-    mb.addSphere(-4.0, 17.8, -2.8, 4.8, 2.6, 4.8, 6, 9, '#15803D');
+    addSolidCyl(0, 16.1, 0, 9.0, 8.4, 0.7, 10, '#16A34A', 0, true);
+    mb.addSphere(0, 18.8, 0, 8.8, 3.6, 8.8, 5, 8, '#22C55E');
+    mb.addSphere(3.8, 17.6, 3.0, 4.8, 2.6, 4.8, 4, 6, '#4ADE80');
+    mb.addSphere(-4.0, 17.8, -2.8, 4.8, 2.6, 4.8, 4, 6, '#15803D');
     // Wide Wooden Spiral Ramp & Climbing Steps up the Stump
     addSolidBox(0, 1.4, 10.2, 5.2, 0.7, 4.2, '#A16207', 0, true);
     addSolidBox(4.8, 3.4, 8.4, 4.6, 0.7, 4.2, '#A16207', 0, true);
@@ -118,20 +118,20 @@ window.GorillaWorld3D = (function () {
     addSolidBox(8.8, 7.6, -1.6, 4.2, 0.7, 4.8, '#A16207', 0, true);
     // Glowing Welcome Arch & Lanterns
     mb.addOctahedron(0, 22.8, 0, 1.4, 2.1, 1.4, '#FDE047', 0.92);
-    mb.addTorus(0, 22.8, 0, 2.4, 0.2, 16, 6, '#38BDF8', 0.85);
+    mb.addTorus(0, 22.8, 0, 2.4, 0.2, 10, 5, '#38BDF8', 0.85);
     addBouncePad(-10.5, 0.1, 7.5, 22);
     bananaSpawns.push([0, 10.6, 0], [0, 17.4, 0]);
 
     // 3. GIANT CLIMBABLE REDWOOD FOREST + BRANCH PARKOUR + BRIDGES (14 Trees!)
     function addClimbableTree(x, z, h, trunkR, canopyCol1, canopyCol2, branchDirs) {
       // Thick climbable trunk!
-      addSolidCyl(x, h * 0.5, z, trunkR * 0.76, trunkR * 1.08, h, 10, '#6B3A1E', 0, true);
+      addSolidCyl(x, h * 0.5, z, trunkR * 0.76, trunkR * 1.08, h, 8, '#6B3A1E', 0, true);
       // Root buttresses
       for (let k = 0; k < 4; k++) {
         const ra = k * Math.PI * 0.5 + 0.4;
         mb.addCapsule(x + Math.cos(ra) * trunkR * 0.5, 1.4, z + Math.sin(ra) * trunkR * 0.5,
           x + Math.cos(ra) * trunkR * 1.85, 0.1, z + Math.sin(ra) * trunkR * 1.85,
-          trunkR * 0.42, trunkR * 0.58, 6, '#5A2E14');
+          trunkR * 0.42, trunkR * 0.58, 5, '#5A2E14');
       }
       // Walkable + climbable side branches at multiple heights
       (branchDirs || [0, 2.1, 4.2]).forEach((ang, idx) => {
@@ -145,10 +145,10 @@ window.GorillaWorld3D = (function () {
         if (idx === 1) bananaSpawns.push([bx, by + 1.6, bz]);
       });
       // Walkable Treetop Platform + Lush Multi-Sphere Foliage Crown
-      addSolidCyl(x, h + 0.3, z, trunkR * 2.5, trunkR * 2.0, 0.8, 10, canopyCol1, 0, true);
-      mb.addSphere(x, h + 2.4, z, trunkR * 3.1, 2.5, trunkR * 3.1, 6, 10, canopyCol1);
-      mb.addSphere(x + trunkR * 1.7, h + 1.6, z + trunkR * 1.1, trunkR * 2.1, 1.9, trunkR * 2.1, 5, 8, canopyCol2);
-      mb.addSphere(x - trunkR * 1.6, h + 1.8, z - trunkR * 1.2, trunkR * 2.0, 1.8, trunkR * 2.0, 5, 8, canopyCol2);
+      addSolidCyl(x, h + 0.3, z, trunkR * 2.5, trunkR * 2.0, 0.8, 8, canopyCol1, 0, true);
+      mb.addSphere(x, h + 2.4, z, trunkR * 3.1, 2.5, trunkR * 3.1, 4, 7, canopyCol1);
+      mb.addSphere(x + trunkR * 1.7, h + 1.6, z + trunkR * 1.1, trunkR * 2.1, 1.9, trunkR * 2.1, 4, 6, canopyCol2);
+      mb.addSphere(x - trunkR * 1.6, h + 1.8, z - trunkR * 1.2, trunkR * 2.0, 1.8, trunkR * 2.0, 4, 6, canopyCol2);
       bananaSpawns.push([x, h + 1.8, z]);
     }
 
@@ -214,13 +214,13 @@ window.GorillaWorld3D = (function () {
     crystalPillars.forEach(([cx, cz, ch, cr, cMain, cGlow]) => {
       addSolidCyl(cx, ch * 0.5, cz, cr * 0.88, cr * 1.12, ch, 6, cMain, 0.35, true);
       mb.addOctahedron(cx, ch + 1.9, cz, cr * 0.9, 2.4, cr * 0.9, cGlow, 0.88);
-      mb.addTorus(cx, ch * 0.55, cz, cr * 1.25, 0.18, 12, 6, cGlow, 0.78);
+      mb.addTorus(cx, ch * 0.55, cz, cr * 1.25, 0.18, 9, 5, cGlow, 0.78);
       bananaSpawns.push([cx, ch + 1.2, cz]);
     });
     // Crystal Bridges & Glowing Cavern Floor Pool
     addSolidBox(-52, 12.0, -12, 15, 0.8, 3.6, '#38BDF8', 0.45, true);
     addSolidBox(-56, 16.0, 4, 16, 0.8, 3.6, '#C084FC', 0.45, true);
-    mb.addCylinder(-54, 0.15, -4, 9.5, 10.2, 0.25, 14, '#0284C7', 0.65);
+    mb.addCylinder(-54, 0.15, -4, 9.5, 10.2, 0.25, 10, '#0284C7', 0.65);
     addBouncePad(-42, 0.1, -4, 24);
     addBouncePad(-58, 19.0, -6, 22);
 
@@ -233,9 +233,9 @@ window.GorillaWorld3D = (function () {
       [34, 27.5, -24, 8.0, '#FBBF24', '#FFFFFF']
     ];
     skyIslands.forEach(([sx, sy, sz, sr, topCol, ringCol]) => {
-      addSolidCyl(sx, sy, sz, sr, sr * 0.82, 1.6, 12, topCol, 0.18, true);
-      mb.addCylinder(sx, sy - 2.6, sz, sr * 0.76, 1.2, 3.8, 10, '#475569');
-      mb.addTorus(sx, sy + 0.85, sz, sr * 0.96, 0.24, 18, 6, ringCol, 0.85);
+      addSolidCyl(sx, sy, sz, sr, sr * 0.82, 1.6, 9, topCol, 0.18, true);
+      mb.addCylinder(sx, sy - 2.6, sz, sr * 0.76, 1.2, 3.8, 7, '#475569');
+      mb.addTorus(sx, sy + 0.85, sz, sr * 0.96, 0.24, 10, 5, ringCol, 0.85);
       // Mini decorative crystal or tree on island edge
       mb.addOctahedron(sx + sr * 0.55, sy + 2.4, sz, 0.8, 1.8, 0.8, ringCol, 0.85);
       bananaSpawns.push([sx, sy + 2.2, sz]);
@@ -263,21 +263,21 @@ window.GorillaWorld3D = (function () {
       [10, 44, 3.0], [-22, 48, 2.6], [36, 46, 2.8], [-38, -42, 3.1]
     ];
     boulders.forEach(([bx, bz, br]) => {
-      addSolidCyl(bx, br * 0.7, bz, br * 0.85, br * 1.1, br * 1.4, 8, '#64748B', 0, true);
-      mb.addSphere(bx, br * 1.35, bz, br * 0.9, br * 0.35, br * 0.9, 5, 8, '#22C55E');
+      addSolidCyl(bx, br * 0.7, bz, br * 0.85, br * 1.1, br * 1.4, 6, '#64748B', 0, true);
+      mb.addSphere(bx, br * 1.35, bz, br * 0.9, br * 0.35, br * 0.9, 4, 6, '#22C55E');
     });
 
     // 8. SKY BEAUTY: Radiant Golden Sun + Fluffy 3D Clouds
-    mb.addSphere(68, 72, -74, 11, 11, 11, 8, 12, '#FEF08A', 0.98);
-    mb.addTorus(68, 72, -74, 14.5, 0.9, 18, 6, '#FBBF24', 0.75);
+    mb.addSphere(68, 72, -74, 11, 11, 11, 6, 9, '#FEF08A', 0.98);
+    mb.addTorus(68, 72, -74, 14.5, 0.9, 12, 5, '#FBBF24', 0.75);
     const clouds = [
       [-45, 48, -42, 1.4], [24, 52, -48, 1.3], [-54, 46, 28, 1.2],
       [48, 50, 34, 1.5], [0, 56, 46, 1.35], [-18, 54, -12, 1.1]
     ];
     clouds.forEach(([cx, cy, cz, cs]) => {
-      mb.addSphere(cx, cy, cz, 7.2 * cs, 2.8 * cs, 4.5 * cs, 6, 9, '#FFFFFF', 0.45);
-      mb.addSphere(cx + 4.8 * cs, cy - 0.5 * cs, cz + 1.0 * cs, 5.2 * cs, 2.2 * cs, 3.8 * cs, 5, 8, '#F1F5F9', 0.4);
-      mb.addSphere(cx - 4.6 * cs, cy - 0.4 * cs, cz - 0.8 * cs, 4.8 * cs, 2.1 * cs, 3.5 * cs, 5, 8, '#E0F2FE', 0.4);
+      mb.addSphere(cx, cy, cz, 7.2 * cs, 2.8 * cs, 4.5 * cs, 4, 6, '#FFFFFF', 0.45);
+      mb.addSphere(cx + 4.8 * cs, cy - 0.5 * cs, cz + 1.0 * cs, 5.2 * cs, 2.2 * cs, 3.8 * cs, 4, 6, '#F1F5F9', 0.4);
+      mb.addSphere(cx - 4.6 * cs, cy - 0.4 * cs, cz - 0.8 * cs, 4.8 * cs, 2.1 * cs, 3.5 * cs, 4, 6, '#E0F2FE', 0.4);
     });
 
     return {
@@ -372,17 +372,36 @@ window.GorillaWorld3D = (function () {
       mbArm.addCapsule(0, 0, 0, side * 0.18, -0.66, 0.14, 0.22, 0.20, 7, furCol, glow * 0.5);
       // Muscular forearm extending down to ground knuckles
       mbArm.addCapsule(side * 0.18, -0.66, 0.14, side * 0.12, -1.32, 0.26, 0.21, 0.22, 7, furCol, glow * 0.55);
-      // Big Gripping Gorilla Hand / Knuckles
+      // Big Gripping Gorilla Hand / Knuckles + Thumb
       mbArm.addSphere(side * 0.12, -1.40, 0.30, 0.24, 0.21, 0.26, 6, 8, faceCol, glow * 0.4);
+      mbArm.addSphere(-side * 0.06, -1.36, 0.42, 0.11, 0.09, 0.13, 4, 6, faceCol, glow * 0.4);
       // Glowing wristband accent
       mbArm.addTorus(side * 0.14, -1.16, 0.23, 0.22, 0.055, 10, 5, accentCol, 0.72);
       return mbArm.build(renderer);
+    }
+
+    // 3. Dedicated 1st-Person View-Model Gorilla Forearms & Hands (extend cleanly forward along +Z!)
+    function buildFpHand(side) {
+      const mbFp = new MeshBuilder();
+      // Muscular furred forearm extending forward from shoulder toward hand
+      mbFp.addCapsule(side * 0.12, -0.14, -0.35, 0, 0, 0.42, 0.17, 0.15, 7, furCol, glow * 0.55);
+      // Glowing wristband right at the wrist
+      mbFp.addTorus(0, 0, 0.34, 0.165, 0.042, 10, 5, accentCol, 0.82);
+      // Sculpted Gorilla palm + knuckles
+      mbFp.addSphere(0, 0.02, 0.54, 0.17, 0.13, 0.20, 6, 8, faceCol, glow * 0.42);
+      // Curled gorilla fingers
+      mbFp.addSphere(0, -0.02, 0.68, 0.15, 0.09, 0.10, 5, 7, furCol, glow * 0.4);
+      // Inner thumb for unmistakable left/right hand silhouette
+      mbFp.addCapsule(-side * 0.11, 0.02, 0.48, -side * 0.21, 0.05, 0.60, 0.06, 0.05, 5, faceCol, glow * 0.45);
+      return mbFp.build(renderer);
     }
 
     return {
       body: mbBody.build(renderer),
       armL: buildArm(-1),
       armR: buildArm(1),
+      fpHandL: buildFpHand(-1),
+      fpHandR: buildFpHand(1),
       neonMode: isLava ? 1 : skin.neonMode,
       neonColor: isLava ? '#FF4500' : skin.neonCol
     };

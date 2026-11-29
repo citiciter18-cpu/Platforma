@@ -72,6 +72,20 @@
         }
       }
     }
+    const defGor = Gorilla ? Gorilla.createDefaultGorillaState() : null;
+    if (defGor) {
+      if (!state.gorilla || typeof state.gorilla !== 'object') {
+        state.gorilla = defGor;
+      } else {
+        state.gorilla = Object.assign({}, defGor, state.gorilla);
+        if (!Array.isArray(state.gorilla.ownedSkins) || !state.gorilla.ownedSkins.includes('classic')) {
+          state.gorilla.ownedSkins = ['classic'];
+        }
+        if (!Array.isArray(state.gorilla.ownedHats) || !state.gorilla.ownedHats.includes('none')) {
+          state.gorilla.ownedHats = ['none'];
+        }
+      }
+    }
   }
 
   function loadSave() {
@@ -328,10 +342,14 @@
     },
 
     enterGorilla() {
+      if (!Gorilla) {
+        UI.showToast('Модуль Горилла 3D не загрузился — обнови страницу!', 'violet');
+        return;
+      }
       mode = 'gorilla';
       if (PS99) PS99.stop();
       UI.setMode('gorilla');
-      if (Gorilla) Gorilla.start();
+      Gorilla.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -763,7 +781,7 @@
     joyZone.addEventListener('pointercancel', endJoy);
 
     canvas.addEventListener('pointerdown', e => {
-      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99') return;
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla') return;
       Audio.unlock();
       camDrag.active = true;
       camDrag.id = e.pointerId;
@@ -806,7 +824,7 @@
 
   /* ==================== SIMULATION UPDATE ==================== */
   function updateSimulation(dt, timeSec) {
-    if (mode === 'ps99') return;
+    if (mode === 'ps99' || mode === 'gorilla') return;
     if (mode === 'hub' || mode === 'menu') {
       if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
       if (mode === 'menu' && Math.random() < dt * 10) {
@@ -1062,7 +1080,7 @@
   }
 
   function renderScene(timeSec) {
-    if (mode === 'ps99') return;
+    if (mode === 'ps99' || mode === 'gorilla') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
       const pivot = [0, 3.4, 15];

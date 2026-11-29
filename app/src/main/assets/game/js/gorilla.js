@@ -44,11 +44,11 @@ window.GorillaGame = (function () {
     boostCd: 0,
     isLava: false,
     tagImmune: 0,
-    firstPerson: false
+    firstPerson: true
   };
 
   let camYaw = Math.PI;
-  let camPitch = 0.24;
+  let camPitch = 0.04;
   let inputsBound = false;
   const joy = { active: false, id: null, dx: 0, dy: 0 };
   const keys = {};
@@ -517,8 +517,8 @@ window.GorillaGame = (function () {
 
     const fwdX = Math.sin(camYaw);
     const fwdZ = Math.cos(camYaw);
-    const rightX = Math.cos(camYaw);
-    const rightZ = -Math.sin(camYaw);
+    const rightX = -Math.cos(camYaw);
+    const rightZ = Math.sin(camYaw);
     const moveX = rightX * mx - fwdX * my;
     const moveZ = rightZ * mx - fwdZ * my;
 
@@ -527,10 +527,13 @@ window.GorillaGame = (function () {
     if (mag > 0.05) {
       me.vx += (moveX * topSpeed - me.vx) * Math.min(1, dt * accel);
       me.vz += (moveZ * topSpeed - me.vz) * Math.min(1, dt * accel);
-      me.yaw = Math.atan2(moveX, moveZ);
+      me.yaw = me.firstPerson ? camYaw : Math.atan2(moveX, moveZ);
     } else if (me.grounded) {
       me.vx *= Math.max(0, 1 - dt * 9.0);
       me.vz *= Math.max(0, 1 - dt * 9.0);
+      if (me.firstPerson) me.yaw = camYaw;
+    } else if (me.firstPerson) {
+      me.yaw = camYaw;
     }
 
     if (me.boostCd > 0) me.boostCd = Math.max(0, me.boostCd - dt);
@@ -596,23 +599,28 @@ window.GorillaGame = (function () {
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // 7. 3D CAMERA (Smooth Over-Shoulder 3rd-Person OR Immersive Gorilla Tag 1st-Person!)
+    // 7. 3D CAMERA (Immersive Gorilla Tag 1st-Person by default, optional 3rd-Person toggle!)
     let eyeX, eyeY, eyeZ, lookX, lookY, lookZ;
+    const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+    const sy = Math.sin(camYaw), cy = Math.cos(camYaw);
     if (me.firstPerson) {
-      eyeX = me.x + Math.sin(camYaw) * 0.45;
-      eyeY = me.y + 1.95;
-      eyeZ = me.z + Math.cos(camYaw) * 0.45;
-      lookX = eyeX + Math.sin(camYaw) * Math.cos(camPitch) * 12;
-      lookY = eyeY - Math.sin(camPitch) * 12;
-      lookZ = eyeZ + Math.cos(camYaw) * Math.cos(camPitch) * 12;
+      const bobY = me.climbing
+        ? Math.sin(me.armCycle * 1.1) * 0.08
+        : (horizSpeed > 1.2 && me.grounded ? Math.abs(Math.sin(me.armCycle)) * 0.11 : Math.sin(timeSec * 2.2) * 0.025);
+      eyeX = me.x + sy * 0.22;
+      eyeY = me.y + 1.92 + bobY;
+      eyeZ = me.z + cy * 0.22;
+      lookX = eyeX + sy * cp * 12;
+      lookY = eyeY - sp * 12;
+      lookZ = eyeZ + cy * cp * 12;
     } else {
       const dist = 10.5;
-      eyeX = me.x - Math.sin(camYaw) * Math.cos(camPitch) * dist;
-      eyeY = Math.max(1.2, me.y + 3.2 + Math.sin(camPitch) * dist);
-      eyeZ = me.z - Math.cos(camYaw) * Math.cos(camPitch) * dist;
-      lookX = me.x + Math.sin(camYaw) * 2.5;
+      eyeX = me.x - sy * cp * dist;
+      eyeY = Math.max(1.2, me.y + 3.2 + sp * dist);
+      eyeZ = me.z - cy * cp * dist;
+      lookX = me.x + sy * 2.5;
       lookY = me.y + 1.8;
-      lookZ = me.z + Math.cos(camYaw) * 2.5;
+      lookZ = me.z + cy * 2.5;
     }
 
     renderer.beginFrame([eyeX, eyeY, eyeZ], [lookX, lookY, lookZ], timeSec);
@@ -631,7 +639,7 @@ window.GorillaGame = (function () {
 
     // Helper: Render articulated 3D Gorilla (Body + Animated Swinging/Climbing Arms!)
     const shadowMesh = hostApi.getShadowMesh();
-    function drawGorilla(ent, skinId, hatId, isLava, hideHeadBody) {
+    function drawGorilla(ent, skinId, hatId, isLava) {
       const rig = getRig(skinId, hatId, isLava);
       const climbPitch = ent.climbing ? -0.25 : 0;
       const armSwingL = ent.climbing ? (-2.1 + Math.sin(ent.armCycle) * 0.75) : (Math.sin(ent.armCycle) * 0.85 - 0.15);
@@ -643,9 +651,7 @@ window.GorillaGame = (function () {
       }
 
       Mat4.fromTRS(matTemp, ent.x, ent.y, ent.z, climbPitch, ent.yaw, 0, 1.0, 1.0, 1.0);
-      if (!hideHeadBody) {
-        renderer.drawMesh(rig.body, matTemp, rig.neonMode, rig.neonColor);
-      }
+      renderer.drawMesh(rig.body, matTemp, rig.neonMode, rig.neonColor);
 
       const mAL = Mat4.create();
       Mat4.fromTRS(matChild, -0.76, 1.32, 0.04, armSwingL, 0, 0.12, 1, 1, 1);
@@ -658,13 +664,72 @@ window.GorillaGame = (function () {
       renderer.drawMesh(rig.armR, mAR, rig.neonMode, rig.neonColor);
     }
 
-    // Draw Player Gorilla
+    // Helper: Authentic 1st-Person Gorilla Tag Hands/Forearms visible in front of the camera!
+    function drawFirstPersonHands(skinId, hatId, isLava) {
+      const rig = getRig(skinId, hatId, isLava);
+      if (!rig || !rig.fpHandL || !rig.fpHandR) return;
+      // Camera forward, right, and up orthonormal basis
+      const fx = sy * cp, fy = -sp, fz = cy * cp;
+      const rx = -cy, ry = 0, rz = sy;
+      const ux = ry * fz - rz * fy;
+      const uy = rz * fx - rx * fz;
+      const uz = rx * fy - ry * fx;
+
+      const isMoving = horizSpeed > 1.2;
+      const cyc = me.armCycle;
+      const lWave = Math.sin(cyc);
+      const rWave = -Math.sin(cyc);
+
+      function drawSideHand(side, wave, mesh) {
+        let fwdOff = 0.88;
+        let sideOff = side * 0.54;
+        let upOff = -0.44;
+        let handPitch = camPitch - 0.18;
+        let handYaw = camYaw - side * 0.18;
+
+        if (me.climbing) {
+          // Energetic alternating Gorilla wall-climb reach & pull!
+          fwdOff = 0.92 + Math.max(0, wave) * 0.24;
+          upOff = -0.16 + wave * 0.34;
+          handPitch = camPitch - 0.55 - wave * 0.35;
+        } else if (!me.grounded) {
+          // Airborne Gorilla leap pose — arms reaching forward & slightly up!
+          fwdOff = 1.02;
+          upOff = -0.26 + Math.min(0.2, Math.max(-0.2, me.vy * 0.015));
+          handPitch = camPitch - 0.36;
+        } else if (isMoving) {
+          // Authentic Gorilla knuckle-run alternating pump!
+          fwdOff = 0.88 + wave * 0.26;
+          upOff = -0.44 + Math.abs(wave) * 0.14;
+          handPitch = camPitch - 0.15 + wave * 0.25;
+        } else {
+          // Calm idle Gorilla breathing sway
+          upOff = -0.46 + Math.sin(timeSec * 2.4 + side) * 0.03;
+          fwdOff = 0.84 + Math.cos(timeSec * 2.4 + side) * 0.025;
+        }
+
+        const hx = eyeX + fx * fwdOff + rx * sideOff + ux * upOff;
+        const hy = eyeY + fy * fwdOff + ry * sideOff + uy * upOff;
+        const hz = eyeZ + fz * fwdOff + rz * sideOff + uz * upOff;
+        Mat4.fromTRS(matTemp, hx, hy, hz, handPitch, handYaw, -side * 0.12, 0.92, 0.92, 0.92);
+        renderer.drawMesh(mesh, matTemp, rig.neonMode, rig.neonColor);
+      }
+
+      drawSideHand(-1, lWave, rig.fpHandL);
+      drawSideHand(1, rWave, rig.fpHandR);
+    }
+
+    // Draw Player Gorilla (1st-person hands OR 3rd-person full sculpted body)
     const gs = getGState();
-    drawGorilla(me, gs.skinId, gs.hatId, me.isLava, me.firstPerson);
+    if (me.firstPerson) {
+      drawFirstPersonHands(gs.skinId, gs.hatId, me.isLava);
+    } else {
+      drawGorilla(me, gs.skinId, gs.hatId, me.isLava);
+    }
 
     // Draw Smart Climbing Bots
     for (const b of bots) {
-      drawGorilla(b, b.skinId, b.hatId, b.isLava, false);
+      drawGorilla(b, b.skinId, b.hatId, b.isLava);
     }
 
     // Draw Live Remote Online Players in Gorilla 3D!
@@ -740,6 +805,29 @@ window.GorillaGame = (function () {
 
     for (const b of bots) drawTag(b.x, b.y, b.z, b.name, b.isLava, true);
     for (const r of renderedRemotes) drawTag(r.x, r.y, r.z, r.name, r.isLava, false);
+
+    // Sleek 1st-Person Crosshair & Wall-Grip Reticle
+    if (me.firstPerson) {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      ctx.save();
+      ctx.strokeStyle = me.climbing ? '#4ADE80' : (me.wallActive ? '#FACC15' : 'rgba(255,255,255,0.72)');
+      ctx.fillStyle = me.climbing ? '#4ADE80' : (me.wallActive ? '#FACC15' : 'rgba(255,255,255,0.9)');
+      ctx.lineWidth = me.wallActive ? 2.4 : 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, me.climbing ? 4.5 : 3.0, 0, Math.PI * 2);
+      ctx.fill();
+      if (me.wallActive) {
+        const rr = me.climbing ? 15 : 12;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, -0.7, 0.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, Math.PI - 0.7, Math.PI + 0.7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   /* ==================== HUD & 30-SECOND BOT MATCHMAKING UI ==================== */
@@ -1015,7 +1103,9 @@ window.GorillaGame = (function () {
       camDrag.lx = e.clientX;
       camDrag.ly = e.clientY;
       camYaw -= dx * 0.0072;
-      camPitch = Math.max(-0.55, Math.min(0.88, camPitch + dy * 0.0058));
+      const minPitch = me.firstPerson ? -1.12 : -0.45;
+      const maxPitch = me.firstPerson ? 1.05 : 0.88;
+      camPitch = Math.max(minPitch, Math.min(maxPitch, camPitch + dy * 0.0058));
     });
     const endCam = e => { if (e.pointerId === camDrag.id) camDrag.active = false; };
     touchLayer.addEventListener('pointerup', endCam);
@@ -1070,23 +1160,33 @@ window.GorillaGame = (function () {
   }
 
   function start() {
-    active = true;
-    subModalOpen = false;
-    waitTimer = 30.0;
-    botsEnabled = false;
-    bots = [];
-    survivalTick = 0;
-    me.x = 0; me.y = 1.5; me.z = 16;
-    me.vx = 0; me.vy = 0; me.vz = 0;
-    me.yaw = Math.PI;
-    me.isLava = false;
-    camYaw = Math.PI;
-    camPitch = 0.24;
-    $('gorillaScreen').classList.remove('hidden');
-    $('gorillaSubBackdrop').classList.add('hidden');
-    ensureMeshes();
-    updateHud();
-    if (window.SupabaseOnline) window.SupabaseOnline.syncNow();
+    try {
+      active = true;
+      subModalOpen = false;
+      waitTimer = 30.0;
+      botsEnabled = false;
+      bots = [];
+      survivalTick = 0;
+      me.x = 0; me.y = 1.5; me.z = 16;
+      me.vx = 0; me.vy = 0; me.vz = 0;
+      me.yaw = Math.PI;
+      me.isLava = false;
+      me.firstPerson = true;
+      camYaw = Math.PI;
+      camPitch = 0.04;
+      const camBtn = $('btnGorillaCamToggle');
+      if (camBtn) camBtn.textContent = '1-е лицо';
+      $('gorillaScreen').classList.remove('hidden');
+      $('gorillaSubBackdrop').classList.add('hidden');
+      ensureMeshes();
+      updateHud();
+      if (window.SupabaseOnline) window.SupabaseOnline.syncNow();
+    } catch (e) {
+      console.error('Gorilla start error:', e);
+      if (hostApi && hostApi.showToast) {
+        hostApi.showToast('Ошибка запуска Горилла 3D: ' + (e && e.message ? e.message : e), 'violet');
+      }
+    }
   }
 
   function stop() {
