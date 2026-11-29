@@ -32,6 +32,15 @@ window.SupabaseOnline = (function () {
     return !!(window.AndroidBridge && typeof window.AndroidBridge.isSupabaseConfigured === 'function');
   }
 
+  function useBridge() {
+    if (!hasBridge()) return false;
+    try {
+      return !!window.AndroidBridge.isSupabaseConfigured();
+    } catch (e) {
+      return false;
+    }
+  }
+
   function isNativeBridge() {
     return hasBridge();
   }
@@ -118,13 +127,7 @@ window.SupabaseOnline = (function () {
   }
 
   function isConfigured() {
-    if (hasBridge()) {
-      try {
-        return !!window.AndroidBridge.isSupabaseConfigured();
-      } catch (e) {
-        return false;
-      }
-    }
+    if (useBridge()) return true;
     const cfg = readBrowserConfig();
     return !!(cfg.url && cfg.key);
   }
@@ -435,7 +438,7 @@ window.SupabaseOnline = (function () {
     try {
       const payload = payloadProvider();
       if (!payload || !payload.playerId) return;
-      if (hasBridge()) {
+      if (useBridge()) {
         window.AndroidBridge.supabaseSyncPresence(JSON.stringify(payload));
       } else {
         browserSyncPresence(payload);
@@ -449,7 +452,7 @@ window.SupabaseOnline = (function () {
       return;
     }
     try {
-      if (hasBridge()) {
+      if (useBridge()) {
         window.AndroidBridge.supabaseFetchLeaderboard();
       } else {
         browserFetchLeaderboard();
@@ -463,7 +466,7 @@ window.SupabaseOnline = (function () {
       return;
     }
     try {
-      if (hasBridge()) {
+      if (useBridge()) {
         window.AndroidBridge.supabaseFetchChat();
       } else {
         browserFetchChat();
@@ -476,7 +479,7 @@ window.SupabaseOnline = (function () {
     if (!clean) return { ok: false, msg: 'Введите сообщение' };
     if (!isConfigured()) return { ok: false, msg: 'Сначала подключите Supabase' };
     try {
-      if (hasBridge()) {
+      if (useBridge()) {
         window.AndroidBridge.supabaseSendChat(playerId, nickname, gameMode, clean);
       } else {
         browserSendChat(playerId, nickname, gameMode, clean);
@@ -490,7 +493,7 @@ window.SupabaseOnline = (function () {
   function pushCloudSave(playerId, stateObj) {
     if (!isConfigured() || !playerId || !stateObj) return;
     try {
-      if (hasBridge()) {
+      if (useBridge()) {
         window.AndroidBridge.supabasePushCloudSave(playerId, JSON.stringify(stateObj));
       } else {
         browserPushCloudSave(playerId, stateObj);
@@ -504,7 +507,7 @@ window.SupabaseOnline = (function () {
       return;
     }
     try {
-      if (hasBridge() && typeof window.AndroidBridge.supabaseFetchAllPlayers === 'function') {
+      if (useBridge() && typeof window.AndroidBridge.supabaseFetchAllPlayers === 'function') {
         window.AndroidBridge.supabaseFetchAllPlayers();
       } else {
         browserFetchAllPlayers();
@@ -521,7 +524,7 @@ window.SupabaseOnline = (function () {
       return { ok: false, msg: 'Supabase не подключён — удалённая выдача недоступна' };
     }
     try {
-      if (hasBridge() && typeof window.AndroidBridge.supabaseSendAdminGrant === 'function') {
+      if (useBridge() && typeof window.AndroidBridge.supabaseSendAdminGrant === 'function') {
         window.AndroidBridge.supabaseSendAdminGrant(
           cleanTarget,
           String(grantType || ''),
@@ -540,7 +543,7 @@ window.SupabaseOnline = (function () {
   function fetchPendingGrants(playerId) {
     if (!isConfigured() || !playerId) return;
     try {
-      if (hasBridge() && typeof window.AndroidBridge.supabaseFetchPendingGrants === 'function') {
+      if (useBridge() && typeof window.AndroidBridge.supabaseFetchPendingGrants === 'function') {
         window.AndroidBridge.supabaseFetchPendingGrants(playerId);
       } else {
         browserFetchPendingGrants(playerId);
@@ -551,7 +554,7 @@ window.SupabaseOnline = (function () {
   function markGrantClaimed(grantId) {
     if (!isConfigured() || !grantId) return;
     try {
-      if (hasBridge() && typeof window.AndroidBridge.supabaseMarkGrantClaimed === 'function') {
+      if (useBridge() && typeof window.AndroidBridge.supabaseMarkGrantClaimed === 'function') {
         window.AndroidBridge.supabaseMarkGrantClaimed(Number(grantId));
       } else {
         browserMarkGrantClaimed(grantId);
@@ -594,6 +597,7 @@ window.SupabaseOnline = (function () {
   function getStatus() {
     return {
       nativeBridge: hasBridge(),
+      usingBridge: useBridge(),
       configured: isConfigured(),
       connected: lastConnected,
       onlineCount: remotePlayers.length,

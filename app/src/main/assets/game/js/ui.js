@@ -133,9 +133,13 @@ window.GameUI = (function () {
   }
 
   /* ==================== SUPABASE ONLINE MODAL (STRICT ZERO-XSS textContent) ==================== */
-  function formatModeLabel(gameMode) {
+  function formatModeLabel(gameMode, petId) {
+    if (petId && String(petId).startsWith('gorilla_tag:')) return 'Горилла 3D';
+    if (petId && String(petId).startsWith('drive_car:')) return 'Мега Драйв 3D';
     if (gameMode === 'adopt') return 'Драконий Край 3D';
     if (gameMode === 'ps99') return 'Pet Simulator 99';
+    if (gameMode === 'gorilla') return 'Горилла 3D';
+    if (gameMode === 'drive') return 'Мега Драйв 3D';
     return 'Игровой Портал';
   }
 
@@ -149,10 +153,12 @@ window.GameUI = (function () {
     const hudEl = $('hudOnlineCount');
     const psEl = $('ps99OnlineCount');
     const gorEl = $('gorillaOnlineCount');
+    const drvEl = $('driveOnlineCount');
     if (hubEl) hubEl.textContent = label;
     if (hudEl) hudEl.textContent = label;
     if (psEl) psEl.textContent = label;
     if (gorEl) gorEl.textContent = label;
+    if (drvEl) drvEl.textContent = label;
   }
 
   function renderOnlineModal() {
@@ -169,12 +175,16 @@ window.GameUI = (function () {
       banner.classList.add('is-offline');
       if (status.error === 'http_401' || status.error === 'http_403') {
         banner.textContent = 'Supabase подключён, но нет прав GRANT для anon — выполни обновлённый supabase_schema.sql в SQL Editor.';
+      } else if (status.error === 'http_404') {
+        banner.textContent = 'Таблицы Supabase ещё не созданы (404) — выполни supabase_schema.sql в Supabase SQL Editor.';
+      } else if (status.error && status.error !== 'offline') {
+        banner.textContent = `Подключение к Supabase (${status.error})... Проверь интернет или выполни supabase_schema.sql.`;
       } else {
         banner.textContent = 'Подключение к Supabase... Проверь интернет или ключи ниже.';
       }
-    } else if (!status.nativeBridge) {
+    } else if (!status.usingBridge) {
       banner.classList.add('is-offline');
-      banner.textContent = 'Открыто в браузере (не APK): вставь свой Supabase URL и Publishable Key ниже и нажми «Подключить».';
+      banner.textContent = 'Ключи не заданы в сборке — вставь Supabase URL и Publishable Key ниже и нажми «Подключить».';
     } else {
       banner.classList.add('is-offline');
       banner.textContent = 'Офлайн режим — добавь SUPABASE_URL и SUPABASE_ANON_KEY в панель Secrets AI Studio.';
@@ -182,7 +192,7 @@ window.GameUI = (function () {
 
     const setupBox = $('onlineBrowserSetup');
     if (setupBox) {
-      const showSetup = !status.nativeBridge && !status.connected;
+      const showSetup = !status.usingBridge && !status.connected;
       setupBox.classList.toggle('hidden', !showSetup);
       if (showSetup && Online.getBrowserConfig) {
         const cfg = Online.getBrowserConfig();
@@ -242,7 +252,7 @@ window.GameUI = (function () {
           nm.textContent = (p.nickname || 'Игрок') + (isSelf ? ' (Ты)' : '');
           const sub = document.createElement('div');
           sub.className = 'online-row-sub';
-          sub.textContent = `${formatModeLabel(p.game_mode)} • Зона PS99: ${p.ps99_zone || 1}`;
+          sub.textContent = `${formatModeLabel(p.game_mode, p.pet_id)} • ID: ${p.player_id || ''}`;
           main.appendChild(nm);
           main.appendChild(sub);
 

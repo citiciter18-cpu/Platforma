@@ -18,7 +18,7 @@ class GameWebViewBridge(
     private val onScreenUpdate: (String) -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val netExecutor = Executors.newFixedThreadPool(2)
+    private val netExecutor = Executors.newFixedThreadPool(4)
 
     @JavascriptInterface
     fun getPermanentPlayerId(): String {

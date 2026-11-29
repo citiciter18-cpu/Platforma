@@ -11,6 +11,7 @@ window.DriveGame = (function () {
   let worldData = null;
   let activeMapId = 'neon_city';
   const carRigCache = {};
+  const remoteCarInterp = {};
   const particles = [];
 
   let active = false;
@@ -291,6 +292,17 @@ window.DriveGame = (function () {
       ctx.fill();
     }
 
+    // Remote online players on this track
+    const remotes = getRemoteDrivePlayers();
+    ctx.fillStyle = '#FB923C';
+    for (const rp of remotes) {
+      const rx = Number(rp.x) || 0;
+      const rz = Number(rp.z) || 0;
+      ctx.beginPath();
+      ctx.arc(cx + rx * sc, cy + rz * sc, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Player arrow
     ctx.save();
     ctx.translate(cx + car.x * sc, cy + car.z * sc);
@@ -306,12 +318,77 @@ window.DriveGame = (function () {
   }
 
   /* ==================== GARAGE & TRACKS MODAL ==================== */
+  function getCarPreviewSvg(carDef, paintHex) {
+    const col = paintHex || carDef.defaultColor || '#38BDF8';
+    const acc = carDef.accentColor || '#E0F2FE';
+    const shape = carDef.shape || 'hatch';
+    let bodySvg = '';
+
+    if (shape === 'f1') {
+      bodySvg = `
+        <path d="M12 40 L20 35 L46 31 L62 22 L92 22 L114 31 L142 36 L146 42 L18 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.6"/>
+        <path d="M58 23 Q74 14 90 22" fill="none" stroke="#CBD5E1" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="76" cy="21" r="4.5" fill="${acc}"/>
+        <path d="M8 38 L22 38 L20 43 L6 43 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>
+        <path d="M124 22 L144 20 L146 27 L126 30 Z" fill="#0F172A" stroke="${col}" stroke-width="1.2"/>
+        <rect x="130" y="29" width="6" height="10" fill="#1E293B"/>`;
+    } else if (shape === 'hyper') {
+      bodySvg = `
+        <path d="M14 40 L26 31 L56 20 L92 19 L126 27 L142 35 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M54 22 L88 21 L106 29 L46 29 Z" fill="#091124" stroke="${acc}" stroke-width="1.2"/>
+        <path d="M92 19 L106 11 L114 21 Z" fill="#FDE047"/>
+        <path d="M128 24 L146 18 L144 26 L126 28 Z" fill="#0F172A" stroke="#00F5FF" stroke-width="1.2"/>
+        <path d="M22 36 L44 35 L40 39 L18 39 Z" fill="#7DD3FC" opacity="0.9"/>`;
+    } else if (shape === 'super') {
+      bodySvg = `
+        <path d="M14 40 L28 30 L56 21 L92 21 L126 28 L142 36 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M54 23 L88 23 L105 30 L47 30 Z" fill="#0B132B" stroke="#7DD3FC" stroke-width="1.1"/>
+        <path d="M126 26 L143 22 L141 29 L124 30 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>
+        <path d="M68 33 L98 31 L95 37 L66 37 Z" fill="#091124" opacity="0.85"/>`;
+    } else if (shape === 'muscle') {
+      bodySvg = `
+        <path d="M14 40 L20 29 L56 28 L66 19 L102 19 L122 27 L140 30 L142 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M64 21 L98 21 L112 28 L56 28 Z" fill="#0B132B"/>
+        <rect x="34" y="21" width="16" height="7" rx="2" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
+        <circle cx="38" cy="21" r="2.2" fill="#EF4444"/><circle cx="46" cy="21" r="2.2" fill="#EF4444"/>
+        <rect x="14" y="34" width="128" height="3" fill="${acc}" opacity="0.85"/>`;
+    } else if (shape === 'coupe') {
+      bodySvg = `
+        <path d="M14 40 L24 30 L52 21 L92 20 L124 28 L140 34 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M52 23 L88 22 L106 29 L46 29 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
+        <path d="M124 26 L142 22 L140 28 L122 29 Z" fill="#0F172A" stroke="${col}" stroke-width="1.1"/>
+        <path d="M18 35 L42 35 L38 38 L16 38 Z" fill="#FEF08A"/>`;
+    } else {
+      bodySvg = `
+        <path d="M16 40 L24 29 L50 28 L60 18 L106 18 L126 28 L138 33 L138 42 L16 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M60 20 L102 20 L114 28 L52 28 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
+        <rect x="122" y="18" width="11" height="4" rx="1.5" fill="#0F172A"/>
+        <path d="M20 34 L34 34 L31 37 L18 37 Z" fill="#FEF08A"/>`;
+    }
+
+    const wheelSvg = cx => `
+      <circle cx="${cx}" cy="43" r="10.5" fill="#090D16" stroke="#334155" stroke-width="1.5"/>
+      <circle cx="${cx}" cy="43" r="6.8" fill="#CBD5E1"/>
+      <circle cx="${cx}" cy="43" r="3.8" fill="#0F172A"/>
+      <path d="M${cx - 5.5} 43 L${cx + 5.5} 43 M${cx} 37.5 L${cx} 48.5" stroke="#475569" stroke-width="1.6"/>
+      <circle cx="${cx}" cy="43" r="2.2" fill="${col}"/>`;
+
+    return `
+      <svg viewBox="0 0 156 58" aria-hidden="true">
+        <ellipse cx="78" cy="52" rx="60" ry="3.5" fill="${col}" opacity="0.28"/>
+        ${bodySvg}
+        <rect x="134" y="34" width="6" height="4" rx="1.5" fill="#EF4444"/>
+        ${wheelSvg(39)}
+        ${wheelSvg(114)}
+      </svg>`;
+  }
+
   function openSubModal(tab) {
     subModalOpen = tab || 'garage';
     const bd = $('driveSubBackdrop');
     if (bd) bd.classList.remove('hidden');
     ctrl.gas = ctrl.brake = ctrl.left = ctrl.right = ctrl.drift = ctrl.nitro = false;
-    renderSubModal();
+    renderSubModal(true);
   }
 
   function closeSubModal() {
@@ -320,9 +397,10 @@ window.DriveGame = (function () {
     if (bd) bd.classList.add('hidden');
   }
 
-  function renderSubModal() {
+  function renderSubModal(resetScroll) {
     const body = $('driveSubBody');
     if (!body || !hostApi) return;
+    const prevScroll = resetScroll ? 0 : body.scrollTop;
     const st = hostApi.getState();
     const ds = ensureDriveState();
     const activeTab = subModalOpen || 'garage';
@@ -340,7 +418,10 @@ window.DriveGame = (function () {
     if (activeTab === 'garage') {
       const paintBar = `
         <div class="drive-paint-box">
-          <div class="drive-paint-title">Покраска кузова</div>
+          <div class="drive-paint-head">
+            <div class="drive-paint-title">Покраска кузова</div>
+            <span class="drive-paint-hint">Меняет цвет выбранного авто в 3D</span>
+          </div>
           <div class="drive-paint-row">
             ${World.PAINTS.map(p => {
               const owned = ds.ownedPaints.includes(p.id);
@@ -355,24 +436,25 @@ window.DriveGame = (function () {
       const carsHtml = World.CARS.map(c => {
         const owned = ds.ownedCars.includes(c.id);
         const equipped = ds.carId === c.id;
+        const previewCol = equipped ? (ds.paintHex || c.defaultColor) : c.defaultColor;
         const spdPct = Math.min(100, Math.round((c.maxSpeed / 345) * 100));
         const accPct = Math.min(100, Math.round((c.accel / 76) * 100));
         const earnPct = Math.min(100, Math.round((c.earnMul / 5.0) * 100));
         return `
-          <div class="drive-car-card ${equipped ? 'equipped' : ''}" style="--car-col:${c.defaultColor}">
+          <div class="drive-car-card ${equipped ? 'equipped' : ''}" style="--car-col:${previewCol}">
             <div class="drive-car-head">
               <span class="drive-car-tag">${c.tag}</span>
               <span class="drive-car-earn">Доход x${c.earnMul.toFixed(1)}</span>
             </div>
-            <div class="drive-car-icon" style="background:linear-gradient(135deg, ${c.defaultColor}, #0F172A)">
-              <span class="svg-ic ic-lg">${Icons.get('car')}</span>
+            <div class="drive-car-stage">
+              ${getCarPreviewSvg(c, previewCol)}
             </div>
             <div class="drive-car-name">${c.name}</div>
             <div class="drive-car-desc">${c.desc}</div>
             <div class="drive-stat-bars">
-              <div class="drive-stat-row"><span>Скорость</span><div class="drive-stat-track"><div style="width:${spdPct}%;background:#38BDF8"></div></div><b>${c.maxSpeed}</b></div>
-              <div class="drive-stat-row"><span>Разгон</span><div class="drive-stat-track"><div style="width:${accPct}%;background:#4ADE80"></div></div><b>${c.accel}</b></div>
-              <div class="drive-stat-row"><span>Доход</span><div class="drive-stat-track"><div style="width:${earnPct}%;background:#FACC15"></div></div><b>x${c.earnMul}</b></div>
+              <div class="drive-stat-row"><span>Скорость</span><div class="drive-stat-track"><div style="width:${spdPct}%;background:#38BDF8;color:#38BDF8"></div></div><b>${c.maxSpeed}</b></div>
+              <div class="drive-stat-row"><span>Разгон</span><div class="drive-stat-track"><div style="width:${accPct}%;background:#4ADE80;color:#4ADE80"></div></div><b>${c.accel}</b></div>
+              <div class="drive-stat-row"><span>Доход</span><div class="drive-stat-track"><div style="width:${earnPct}%;background:#FACC15;color:#FACC15"></div></div><b>x${c.earnMul}</b></div>
             </div>
             <div class="drive-car-actions">
               ${equipped
@@ -392,11 +474,15 @@ window.DriveGame = (function () {
     } else {
       const mapsHtml = World.MAPS.map(m => {
         const current = ds.mapId === m.id;
+        const bannerCls = m.id === 'sunny_coast' ? 'is-coast' : 'is-neon';
         return `
           <div class="drive-map-card ${current ? 'equipped' : ''}">
+            <div class="drive-map-banner ${bannerCls}">
+              <span>${m.short}</span>
+              <span class="drive-car-earn">Бонус x${m.earnBonus.toFixed(2)}</span>
+            </div>
             <div class="drive-map-top">
               <strong>${m.name}</strong>
-              <span class="drive-car-earn">Бонус x${m.earnBonus.toFixed(2)}</span>
             </div>
             <p>${m.desc}</p>
             <button class="btn-game ${current ? 'btn-green' : 'btn-blue'}" style="width:100%" data-pick-map="${m.id}" ${current ? 'disabled' : ''}>
@@ -416,11 +502,13 @@ window.DriveGame = (function () {
       `;
     }
 
+    body.scrollTop = prevScroll;
+
     body.querySelectorAll('[data-drv-tab]').forEach(b => {
       b.addEventListener('click', () => {
         Audio.playClick();
         subModalOpen = b.dataset.drvTab;
-        renderSubModal();
+        renderSubModal(true);
       });
     });
     body.querySelectorAll('[data-drv-paint]').forEach(b => {
@@ -517,21 +605,32 @@ window.DriveGame = (function () {
   /* ==================== INPUT BINDINGS ==================== */
   function bindHoldControl(el, keyName, activeClass) {
     if (!el) return;
+    const heldPointers = new Set();
     const down = e => {
       e.preventDefault();
+      e.stopPropagation();
       Audio.unlock();
+      heldPointers.add(e.pointerId);
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
       ctrl[keyName] = true;
       el.classList.add(activeClass || 'pressed');
     };
     const up = e => {
-      if (e) e.preventDefault();
-      ctrl[keyName] = false;
-      el.classList.remove(activeClass || 'pressed');
+      if (e) {
+        heldPointers.delete(e.pointerId);
+        try { if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); } catch (_) {}
+      } else {
+        heldPointers.clear();
+      }
+      if (heldPointers.size === 0) {
+        ctrl[keyName] = false;
+        el.classList.remove(activeClass || 'pressed');
+      }
     };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointerleave', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
   }
 
   function setupInputs() {
@@ -785,15 +884,15 @@ window.DriveGame = (function () {
     car.pitch += (targetPitch - car.pitch) * Math.min(1, dt * 10);
 
     // Exhaust nitro flame & drift smoke particles
-    if (car.nitroActive && Math.random() < dt * 36) {
-      const exX = car.x - fwdX * 2.35;
-      const exZ = car.z - fwdZ * 2.35;
-      spawnSpark(exX, car.y + 0.4, exZ, '#06B6D4', 1, 0.8);
+    if ((car.nitroActive || car.padBoostTimer > 0) && Math.random() < dt * 44) {
+      const exX = car.x - fwdX * 2.4;
+      const exZ = car.z - fwdZ * 2.4;
+      spawnSpark(exX, car.y + 0.42, exZ, car.nitroActive ? '#06B6D4' : '#FACC15', 2, 0.95);
     }
-    if (car.drifting && Math.random() < dt * 30) {
-      const rx = car.x - fwdX * 1.4;
-      const rz = car.z - fwdZ * 1.4;
-      spawnSpark(rx, car.y + 0.25, rz, '#E2E8F0', 1, 0.6);
+    if (car.drifting && Math.random() < dt * 36) {
+      const rx = car.x - fwdX * 1.45;
+      const rz = car.z - fwdZ * 1.45;
+      spawnSpark(rx, car.y + 0.25, rz, '#F1F5F9', 2, 0.72);
     }
 
     // Continuous Money Earning from Driving!
@@ -923,6 +1022,43 @@ window.DriveGame = (function () {
       }
     }
 
+    // 5. Remote Online Players' 3D Cars on the Same Track
+    const remotes = getRemoteDrivePlayers();
+    for (const rp of remotes) {
+      const id = rp.player_id;
+      const tx = Math.max(-210, Math.min(210, Number(rp.x) || 0));
+      const ty = Math.max(0.12, Math.min(30, Number(rp.y) || 0.15));
+      const tz = Math.max(-210, Math.min(210, Number(rp.z) || 0));
+      const tyaw = Number(rp.yaw) || 0;
+      if (!remoteCarInterp[id]) {
+        remoteCarInterp[id] = { x: tx, y: ty, z: tz, yaw: tyaw };
+      } else {
+        const ri = remoteCarInterp[id];
+        ri.x += (tx - ri.x) * 0.16;
+        ri.y += (ty - ri.y) * 0.16;
+        ri.z += (tz - ri.z) * 0.16;
+        ri.yaw += (tyaw - ri.yaw) * 0.18;
+      }
+      const ri = remoteCarInterp[id];
+      const remoteCarId = String(rp.pet_id || '').replace('drive_car:', '') || 'street_hatch';
+      const remoteCarDef = World.getCarById(remoteCarId);
+      const rRig = getCarRig(remoteCarDef.id, rp.hero_outfit || remoteCarDef.defaultColor);
+      Mat4.fromTRS(matTemp, ri.x, ri.y, ri.z, 0, ri.yaw, 0, 1, 1, 1);
+      renderer.drawMesh(rRig.body, matTemp, remoteCarDef.neonTier || 0, remoteCarDef.defaultColor);
+      const rwList = [
+        { mesh: rRig.wheelFL, wx: -rRig.wheelOffsetX, wz: rRig.wheelFrontZ },
+        { mesh: rRig.wheelFR, wx: rRig.wheelOffsetX, wz: rRig.wheelFrontZ },
+        { mesh: rRig.wheelRL, wx: -rRig.wheelOffsetX, wz: rRig.wheelRearZ },
+        { mesh: rRig.wheelRR, wx: rRig.wheelOffsetX, wz: rRig.wheelRearZ }
+      ];
+      for (const rw of rwList) {
+        const mChild = Mat4.create();
+        Mat4.fromTRS(mChild, rw.wx, rRig.wheelY, rw.wz, timeSec * 4, 0, 0, 1, 1, 1);
+        Mat4.multiply(matWheel, matTemp, mChild);
+        renderer.drawMesh(rw.mesh, matWheel);
+      }
+    }
+
     renderer.drawParticles(particles);
     renderer.endFrame();
   }
@@ -979,6 +1115,22 @@ window.DriveGame = (function () {
     updateHud();
   }
 
+  function getMapRoomNum(mapId) {
+    return mapId === 'sunny_coast' ? 2 : 1;
+  }
+
+  function getRemoteDrivePlayers() {
+    const Online = window.SupabaseOnline;
+    if (!Online || !hostApi) return [];
+    const myId = hostApi.getState().playerId;
+    const myMapNum = getMapRoomNum(ensureDriveState().mapId);
+    return Online.getRemotePlayers(myId).filter(p =>
+      p.pet_id &&
+      String(p.pet_id).startsWith('drive_car:') &&
+      (Number(p.ps99_zone) || 1) === myMapNum
+    );
+  }
+
   function getOnlineSyncPayload() {
     const ds = ensureDriveState();
     return {
@@ -990,7 +1142,7 @@ window.DriveGame = (function () {
       petNeon: 0,
       heroOutfit: ds.paintHex || '#38BDF8',
       heroHat: 'none',
-      ps99Zone: 1
+      ps99Zone: getMapRoomNum(ds.mapId)
     };
   }
 
