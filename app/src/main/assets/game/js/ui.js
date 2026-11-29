@@ -173,8 +173,10 @@ window.GameUI = (function () {
       banner.textContent = `Подключено к Supabase • Игроков онлайн: ${Math.max(1, status.onlineCount)}`;
     } else if (status.configured) {
       banner.classList.add('is-offline');
-      if (status.error === 'http_401' || status.error === 'http_403') {
-        banner.textContent = 'Supabase подключён, но нет прав GRANT для anon — выполни обновлённый supabase_schema.sql в SQL Editor.';
+      if (status.error === 'http_403_secret_key' || status.error === 'http_401_secret_key' || (status.usingBridge && status.keyKind === 'secret')) {
+        banner.textContent = 'В Secrets вставлен sb_secret_ ключ! Замени SUPABASE_ANON_KEY на Publishable (sb_publishable_...) или выполни обновлённый supabase_schema.sql.';
+      } else if (status.error === 'http_401' || status.error === 'http_403') {
+        banner.textContent = 'Supabase подключён, но нет прав доступа (401/403) — выполни обновлённый supabase_schema.sql в SQL Editor.';
       } else if (status.error === 'http_404') {
         banner.textContent = 'Таблицы Supabase ещё не созданы (404) — выполни supabase_schema.sql в Supabase SQL Editor.';
       } else if (status.error && status.error !== 'offline') {
@@ -184,15 +186,15 @@ window.GameUI = (function () {
       }
     } else if (!status.usingBridge) {
       banner.classList.add('is-offline');
-      banner.textContent = 'Ключи не заданы в сборке — вставь Supabase URL и Publishable Key ниже и нажми «Подключить».';
+      banner.textContent = 'В этой сборке не заданы ключи Secrets — собери APK со своими Secrets или вставь URL и Publishable Key ниже.';
     } else {
       banner.classList.add('is-offline');
-      banner.textContent = 'Офлайн режим — добавь SUPABASE_URL и SUPABASE_ANON_KEY в панель Secrets AI Studio.';
+      banner.textContent = 'Офлайн режим — добавь SUPABASE_URL и SUPABASE_ANON_KEY (Publishable Key) в Secrets.';
     }
 
     const setupBox = $('onlineBrowserSetup');
     if (setupBox) {
-      const showSetup = !status.usingBridge && !status.connected;
+      const showSetup = !status.connected;
       setupBox.classList.toggle('hidden', !showSetup);
       if (showSetup && Online.getBrowserConfig) {
         const cfg = Online.getBrowserConfig();

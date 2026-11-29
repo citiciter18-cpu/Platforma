@@ -27,22 +27,43 @@ class SupabaseOnlineClient {
     private val hexColorRegex = Regex("^#[0-9A-Fa-f]{6}$")
     private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive")
 
+    private fun stripQuotesAndSpaces(raw: String): String {
+        return raw.trim().trim('"', '\'', ' ').trim()
+    }
+
     private fun normalizedBaseUrl(): String {
-        val raw = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+        val raw = stripQuotesAndSpaces(BuildConfig.SUPABASE_URL).trimEnd('/')
         if (raw.isEmpty() || raw.contains("YOUR_SUPABASE_URL")) return ""
         val parsed = raw.toHttpUrlOrNull() ?: return ""
         if (parsed.scheme != "https") return ""
-        return raw
+        return "https://${parsed.host}" + if (parsed.port != 443) ":${parsed.port}" else ""
     }
 
     private fun normalizedAnonKey(): String {
-        val key = BuildConfig.SUPABASE_ANON_KEY.trim()
+        val key = stripQuotesAndSpaces(BuildConfig.SUPABASE_ANON_KEY)
         if (key.isEmpty() || key.contains("YOUR_SUPABASE_ANON_KEY")) return ""
         return key
     }
 
     fun isConfigured(): Boolean {
         return normalizedBaseUrl().isNotEmpty() && normalizedAnonKey().isNotEmpty()
+    }
+
+    fun getDiagnosticJson(): String {
+        val url = normalizedBaseUrl()
+        val key = normalizedAnonKey()
+        val keyKind = when {
+            key.isEmpty() -> "empty"
+            key.startsWith("sb_secret_") -> "secret"
+            key.startsWith("sb_publishable_") -> "publishable"
+            key.count { it == '.' } == 2 -> "jwt"
+            else -> "opaque"
+        }
+        return JSONObject()
+            .put("configured", url.isNotEmpty() && key.isNotEmpty())
+            .put("hasUrl", url.isNotEmpty())
+            .put("keyKind", keyKind)
+            .toString()
     }
 
     private fun isoNow(offsetMs: Long = 0L): String {
@@ -138,7 +159,8 @@ class SupabaseOnlineClient {
 
             client.newCall(upsertReq).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    return errorResult("http_${resp.code}")
+                    val errBody = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
+                    return errorResult(classifyHttpError(resp.code, errBody))
                 }
             }
 
@@ -155,7 +177,7 @@ class SupabaseOnlineClient {
             val selectReq = buildBaseRequest(selectUrl).get().build()
             client.newCall(selectReq).execute().use { resp ->
                 val bodyStr = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                if (!resp.isSuccessful) return errorResult(classifyHttpError(resp.code, bodyStr))
                 val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
                 JSONObject()
                     .put("configured", true)
@@ -431,6 +453,15 @@ class SupabaseOnlineClient {
         } catch (_: Exception) {
             errorResult("network_error")
         }
+    }
+
+    private fun classifyHttpError(code: Int, body: String): String {
+        if ((code == 401 || code == 403) &&
+            (body.contains("service_role", ignoreCase = true) || normalizedAnonKey().startsWith("sb_secret_"))
+        ) {
+            return "http_${code}_secret_key"
+        }
+        return "http_$code"
     }
 
     private fun errorResult(code: String): String {

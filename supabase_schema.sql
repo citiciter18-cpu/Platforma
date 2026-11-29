@@ -97,12 +97,13 @@ create policy "player_grants_insert" on public.player_grants for insert with che
 drop policy if exists "player_grants_update" on public.player_grants;
 create policy "player_grants_update" on public.player_grants for update using (true) with check (true);
 
--- Grant table & sequence privileges to anon/authenticated roles (required on newer Supabase projects)
-grant usage on schema public to anon, authenticated;
-grant select, insert, update on table public.online_players to anon, authenticated;
-grant select, insert on table public.online_chat to anon, authenticated;
-grant select, insert, update on table public.player_saves to anon, authenticated;
-grant select, insert, update on table public.player_grants to anon, authenticated;
-grant usage, select on all sequences in schema public to anon, authenticated;
+-- Grant table & sequence privileges to anon, authenticated, and service_role (required on newer Supabase projects)
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update on table public.online_players to anon, authenticated, service_role;
+grant select, insert on table public.online_chat to anon, authenticated, service_role;
+grant select, insert, update on table public.player_saves to anon, authenticated, service_role;
+grant select, insert, update on table public.player_grants to anon, authenticated, service_role;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+
 
 

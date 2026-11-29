@@ -1741,7 +1741,7 @@
               heroHat: dp.heroHat,
               coins: Math.floor(state.coins || 0),
               ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
-              ps99Zone: (state.ps99 && state.ps99.zone) || 1
+              ps99Zone: dp.ps99Zone || 1
             };
           }
           const activeEntry = getActivePetEntry();

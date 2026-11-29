@@ -71,6 +71,11 @@ class GameWebViewBridge(
     }
 
     @JavascriptInterface
+    fun getSupabaseDiagnostic(): String {
+        return supabaseClient.getDiagnosticJson()
+    }
+
+    @JavascriptInterface
     fun supabaseSyncPresence(payloadJson: String) {
         netExecutor.execute {
             val res = supabaseClient.syncPresence(payloadJson)

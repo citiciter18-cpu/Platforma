@@ -28,12 +28,30 @@ window.SupabaseOnline = (function () {
   let chatTimer = null;
   let payloadProvider = null;
 
+  let preferBrowserOverride = false;
+
   function hasBridge() {
     return !!(window.AndroidBridge && typeof window.AndroidBridge.isSupabaseConfigured === 'function');
   }
 
+  function getBridgeDiagnostic() {
+    if (!hasBridge() || typeof window.AndroidBridge.getSupabaseDiagnostic !== 'function') {
+      return { configured: false, hasUrl: false, keyKind: 'empty' };
+    }
+    try {
+      const parsed = JSON.parse(window.AndroidBridge.getSupabaseDiagnostic() || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : { configured: false, hasUrl: false, keyKind: 'empty' };
+    } catch (e) {
+      return { configured: false, hasUrl: false, keyKind: 'empty' };
+    }
+  }
+
   function useBridge() {
     if (!hasBridge()) return false;
+    if (preferBrowserOverride) {
+      const cfg = readBrowserConfig();
+      if (cfg.url && cfg.key) return false;
+    }
     try {
       return !!window.AndroidBridge.isSupabaseConfigured();
     } catch (e) {
@@ -99,10 +117,14 @@ window.SupabaseOnline = (function () {
     const key = normalizeKey(rawKey);
     if (!url) return { ok: false, msg: 'Укажите корректный https://...supabase.co URL' };
     if (!key) return { ok: false, msg: 'Укажите корректный Publishable / Anon ключ Supabase' };
+    if (key.startsWith('sb_secret_')) {
+      return { ok: false, msg: 'Нужен Publishable (sb_publishable_...) или anon ключ, а не sb_secret_!' };
+    }
     try {
       localStorage.setItem(LS_URL, url);
       localStorage.setItem(LS_KEY, key);
     } catch (e) {}
+    preferBrowserOverride = true;
     lastError = null;
     if (payloadProvider) {
       startLoop(payloadProvider);
@@ -118,6 +140,7 @@ window.SupabaseOnline = (function () {
       localStorage.removeItem(LS_URL);
       localStorage.removeItem(LS_KEY);
     } catch (e) {}
+    preferBrowserOverride = false;
     lastConnected = false;
     lastError = null;
     remotePlayers = [];
@@ -154,6 +177,14 @@ window.SupabaseOnline = (function () {
     if (eventType === 'presence') {
       lastConnected = !!data.ok;
       lastError = data.ok ? null : (data.error || 'offline');
+      if (!data.ok && lastError === 'http_403_secret_key' && !preferBrowserOverride) {
+        const cfg = readBrowserConfig();
+        if (cfg.url && cfg.key && !cfg.key.startsWith('sb_secret_')) {
+          preferBrowserOverride = true;
+          setTimeout(syncNow, 50);
+          return;
+        }
+      }
       if (data.ok && Array.isArray(data.players)) {
         remotePlayers = data.players;
       }
@@ -595,13 +626,15 @@ window.SupabaseOnline = (function () {
   }
 
   function getStatus() {
+    const diag = getBridgeDiagnostic();
     return {
       nativeBridge: hasBridge(),
       usingBridge: useBridge(),
       configured: isConfigured(),
       connected: lastConnected,
       onlineCount: remotePlayers.length,
-      error: lastError
+      error: lastError,
+      keyKind: diag.keyKind || 'empty'
     };
   }
 
