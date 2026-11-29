@@ -1,0 +1,1562 @@
+/* Dragon Realm Adopt 3D & Pet Simulator 99 — Full UI Controller (Pre-Menu Hub, Style Boutique, 3D Neon Cave, Big Map, Supabase Online, Zero Emojis) */
+window.GameUI = (function () {
+  const Data = window.GameData;
+  const Icons = window.GameIcons;
+  const World = window.World3D;
+  const Online = window.SupabaseOnline;
+  const $ = id => document.getElementById(id);
+
+  let gameApi = null;
+  let activeModal = null;
+  let selectedPetUid = null;
+  let selectedRarity = 'all';
+  let selectedEggId = 'nursery';
+  let boutiqueTab = 'hero';
+  let onlineTab = 'players';
+  let hatchingLock = false;
+  let lastRevealedUid = null;
+  let lastOverheadUid = null;
+  let lastOverheadKey = '';
+
+  function fmt(n) {
+    return Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function showToast(text, tone) {
+    const stack = $('toastStack');
+    if (!stack) return;
+    const el = document.createElement('div');
+    el.className = 'game-toast' + (tone ? ' toast-' + tone : '');
+    el.textContent = text;
+    stack.appendChild(el);
+    while (stack.children.length > 4) stack.removeChild(stack.firstChild);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.25s ease';
+      setTimeout(() => el.remove(), 260);
+    }, 2900);
+  }
+
+  /* ==================== 3D-PROJECTED OVERHEAD PET NAMEPLATE ==================== */
+  function updateOverheadTag(screenPos, entry, shouldShow) {
+    const tag = $('petOverheadTag');
+    if (!tag) return;
+    if (!shouldShow || !entry || !screenPos || !screenPos.visible || activeModal) {
+      if (!tag.classList.contains('hidden')) tag.classList.add('hidden');
+      return;
+    }
+    const pet = Data.getPetById(entry.petId);
+    const stageInfo = Data.getStageInfo(entry);
+    const tier = entry.neonTier || 0;
+    const xpPct = stageInfo.isFullGrown ? 100 : Math.min(100, Math.round(((entry.xp || 0) / Math.max(1, stageInfo.xpReq)) * 100));
+    const key = `${entry.uid}|${entry.stage}|${xpPct}|${tier}|${entry.canRide ? 1 : 0}|${entry.canFly ? 1 : 0}`;
+
+    if (key !== lastOverheadKey || entry.uid !== lastOverheadUid) {
+      lastOverheadKey = key;
+      lastOverheadUid = entry.uid;
+      $('overheadPetName').textContent = (tier === 2 ? 'Мега ' : tier === 1 ? 'Неон ' : '') + pet.name;
+
+      let badges = '';
+      if (tier === 2) badges += `<span class="rf-dot">${Icons.get('badgeM')}</span>`;
+      else if (tier === 1) badges += `<span class="rf-dot">${Icons.get('badgeN')}</span>`;
+      if (entry.canRide) badges += `<span class="rf-dot">${Icons.get('badgeR')}</span>`;
+      if (entry.canFly) badges += `<span class="rf-dot">${Icons.get('badgeF')}</span>`;
+      $('overheadBadges').innerHTML = badges;
+
+      const stageEl = $('overheadStage');
+      stageEl.textContent = stageInfo.name;
+      stageEl.classList.toggle('full-grown', stageInfo.isFullGrown);
+
+      const fillEl = $('overheadXpFill');
+      fillEl.style.width = xpPct + '%';
+      if (tier === 2) {
+        fillEl.style.background = 'linear-gradient(90deg, #FF3B8D, #FFE600, #00F5FF, #B93BFF)';
+      } else if (tier === 1) {
+        fillEl.style.background = pet.neonColor;
+      } else if (stageInfo.isFullGrown) {
+        fillEl.style.background = 'linear-gradient(90deg, #FBBF24, #FEF08A)';
+      } else {
+        fillEl.style.background = 'linear-gradient(90deg, #38BDF8, #4ADE80)';
+      }
+
+      tag.classList.toggle('is-neon', tier === 1);
+      tag.classList.toggle('is-mega', tier === 2);
+      if (tier === 1) {
+        tag.style.setProperty('--neon-glow', pet.neonColor);
+        tag.style.borderColor = pet.neonColor;
+      } else if (tier === 0) {
+        tag.style.borderColor = stageInfo.isFullGrown ? '#FDE047' : 'rgba(148, 197, 255, 0.55)';
+      }
+    }
+
+    if (tag.classList.contains('hidden')) tag.classList.remove('hidden');
+    tag.style.transform = `translate(${Math.round(screenPos.x)}px, ${Math.round(screenPos.y)}px) translate(-50%, -100%)`;
+  }
+
+  /* ==================== SUPABASE ONLINE MODAL (STRICT ZERO-XSS textContent) ==================== */
+  function formatModeLabel(gameMode) {
+    if (gameMode === 'adopt') return 'Драконий Край 3D';
+    if (gameMode === 'ps99') return 'Pet Simulator 99';
+    return 'Игровой Портал';
+  }
+
+  function updateOnlineBadges() {
+    if (!Online) return;
+    const status = Online.getStatus();
+    const label = status.connected
+      ? `Онлайн: ${Math.max(1, status.onlineCount)}`
+      : (status.configured ? 'Подключение...' : 'Офлайн');
+    const hubEl = $('hubOnlineLabel');
+    const hudEl = $('hudOnlineCount');
+    const psEl = $('ps99OnlineCount');
+    if (hubEl) hubEl.textContent = label;
+    if (hudEl) hudEl.textContent = label;
+    if (psEl) psEl.textContent = label;
+  }
+
+  function renderOnlineModal() {
+    if (!gameApi || !Online) return;
+    const st = gameApi.getState();
+    const status = Online.getStatus();
+
+    const banner = $('onlineStatusBanner');
+    banner.classList.remove('is-online', 'is-offline');
+    if (status.connected) {
+      banner.classList.add('is-online');
+      banner.textContent = `Подключено к Supabase • Игроков онлайн: ${Math.max(1, status.onlineCount)}`;
+    } else if (status.configured) {
+      banner.classList.add('is-offline');
+      if (status.error === 'http_401' || status.error === 'http_403') {
+        banner.textContent = 'Supabase подключён, но нет прав GRANT для anon — выполни обновлённый supabase_schema.sql в SQL Editor.';
+      } else {
+        banner.textContent = 'Подключение к Supabase... Проверь интернет или ключи ниже.';
+      }
+    } else if (!status.nativeBridge) {
+      banner.classList.add('is-offline');
+      banner.textContent = 'Открыто в браузере (не APK): вставь свой Supabase URL и Publishable Key ниже и нажми «Подключить».';
+    } else {
+      banner.classList.add('is-offline');
+      banner.textContent = 'Офлайн режим — добавь SUPABASE_URL и SUPABASE_ANON_KEY в панель Secrets AI Studio.';
+    }
+
+    const setupBox = $('onlineBrowserSetup');
+    if (setupBox) {
+      const showSetup = !status.nativeBridge && !status.connected;
+      setupBox.classList.toggle('hidden', !showSetup);
+      if (showSetup && Online.getBrowserConfig) {
+        const cfg = Online.getBrowserConfig();
+        const urlInp = $('onlineSbUrlInput');
+        const keyInp = $('onlineSbKeyInput');
+        if (urlInp && !urlInp.value && cfg.url) urlInp.value = cfg.url;
+        if (keyInp && !keyInp.value && cfg.key) keyInp.value = cfg.key;
+      }
+    }
+
+    const nickInput = $('onlineNickInput');
+    if (nickInput && document.activeElement !== nickInput) {
+      nickInput.value = st.nickname || '';
+    }
+
+    $('tabOnlinePlayers').classList.toggle('active', onlineTab === 'players');
+    $('tabOnlineLeaders').classList.toggle('active', onlineTab === 'leaders');
+    $('tabOnlineChat').classList.toggle('active', onlineTab === 'chat');
+    $('onlinePlayersList').classList.toggle('hidden', onlineTab !== 'players');
+    $('onlineLeadersList').classList.toggle('hidden', onlineTab !== 'leaders');
+    $('onlineChatPane').classList.toggle('hidden', onlineTab !== 'chat');
+
+    if (onlineTab === 'players') {
+      const container = $('onlinePlayersList');
+      container.replaceChildren();
+      const players = Online.getRemotePlayers(null);
+      if (!players || players.length === 0) {
+        const emptyRow = document.createElement('div');
+        emptyRow.className = 'online-row';
+        const main = document.createElement('div');
+        main.className = 'online-row-main';
+        const nm = document.createElement('div');
+        nm.className = 'online-row-name';
+        nm.textContent = status.configured ? 'Пока нет других игроков на сервере' : 'Сервер Supabase ещё не подключён';
+        const sub = document.createElement('div');
+        sub.className = 'online-row-sub';
+        sub.textContent = status.configured
+          ? 'Как только игроки зайдут в Драконий Край 3D или Pet Simulator 99, они появятся здесь и на острове!'
+          : 'После настройки Secrets ты увидишь всех живых игроков прямо в 3D мире!';
+        main.appendChild(nm);
+        main.appendChild(sub);
+        emptyRow.appendChild(main);
+        container.appendChild(emptyRow);
+      } else {
+        players.forEach(p => {
+          const row = document.createElement('div');
+          row.className = 'online-row';
+          const main = document.createElement('div');
+          main.className = 'online-row-main';
+          const nm = document.createElement('div');
+          nm.className = 'online-row-name';
+          const isSelf = p.player_id === st.playerId;
+          nm.textContent = (p.nickname || 'Игрок') + (isSelf ? ' (Ты)' : '');
+          const sub = document.createElement('div');
+          sub.className = 'online-row-sub';
+          sub.textContent = `${formatModeLabel(p.game_mode)} • Зона PS99: ${p.ps99_zone || 1}`;
+          main.appendChild(nm);
+          main.appendChild(sub);
+
+          const stat = document.createElement('div');
+          stat.className = 'online-row-stat';
+          stat.textContent = `Сила PS99: ${fmt(p.ps99_power || 0)} • Монеты: ${fmt(p.coins || 0)}`;
+          row.appendChild(main);
+          row.appendChild(stat);
+          container.appendChild(row);
+        });
+      }
+    } else if (onlineTab === 'leaders') {
+      const container = $('onlineLeadersList');
+      container.replaceChildren();
+      const leaders = Online.getLeaderboard();
+      if (!leaders || leaders.length === 0) {
+        const emptyRow = document.createElement('div');
+        emptyRow.className = 'online-row';
+        const nm = document.createElement('div');
+        nm.className = 'online-row-name';
+        nm.textContent = status.configured ? 'Таблица лидеров пуста — стань первым!' : 'Подключи Supabase для таблицы Топ-20';
+        emptyRow.appendChild(nm);
+        container.appendChild(emptyRow);
+      } else {
+        leaders.forEach((p, idx) => {
+          const row = document.createElement('div');
+          row.className = 'online-row';
+          const main = document.createElement('div');
+          main.className = 'online-row-main';
+          const nm = document.createElement('div');
+          nm.className = 'online-row-name';
+          const isSelf = p.player_id === st.playerId;
+          nm.textContent = `#${idx + 1} ${p.nickname || 'Игрок'}${isSelf ? ' (Ты)' : ''}`;
+          const sub = document.createElement('div');
+          sub.className = 'online-row-sub';
+          sub.textContent = `Режим: ${formatModeLabel(p.game_mode)} • Зона PS99: ${p.ps99_zone || 1}`;
+          main.appendChild(nm);
+          main.appendChild(sub);
+
+          const stat = document.createElement('div');
+          stat.className = 'online-row-stat';
+          stat.textContent = `Сила: ${fmt(p.ps99_power || 0)} • ${fmt(p.coins || 0)} мон.`;
+          row.appendChild(main);
+          row.appendChild(stat);
+          container.appendChild(row);
+        });
+      }
+    } else if (onlineTab === 'chat') {
+      const box = $('onlineChatMessages');
+      box.replaceChildren();
+      const msgs = Online.getChatMessages();
+      if (!msgs || msgs.length === 0) {
+        const emptyMsg = document.createElement('div');
+        emptyMsg.className = 'chat-msg';
+        emptyMsg.textContent = status.configured
+          ? 'Чат пуст. Напиши первое сообщение игрокам!'
+          : 'Чат станет доступен после подключения Supabase в Secrets.';
+        box.appendChild(emptyMsg);
+      } else {
+        msgs.forEach(m => {
+          const line = document.createElement('div');
+          line.className = 'chat-msg';
+          const author = document.createElement('span');
+          author.className = 'chat-msg-author';
+          author.textContent = `[${m.nickname || 'Игрок'}]:`;
+          line.appendChild(author);
+          line.appendChild(document.createTextNode(String(m.message || '')));
+          box.appendChild(line);
+        });
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+  }
+
+  /* ==================== INIT & EVENT BINDING ==================== */
+  function init(api) {
+    gameApi = api;
+    Icons.hydrateDom(document);
+
+    // Pre-Menu Game Hub Buttons (Dragon Realm 3D + Pet Simulator 99 + Supabase Online)
+    $('btnLaunchDragonRealm').addEventListener('click', () => {
+      window.GameAudio.unlock();
+      window.GameAudio.playClick();
+      gameApi.openDragonMenu();
+    });
+    $('btnLaunchPs99').addEventListener('click', () => {
+      window.GameAudio.unlock();
+      window.GameAudio.playClick();
+      gameApi.enterPs99();
+    });
+    $('btnHubOnline').addEventListener('click', () => {
+      window.GameAudio.unlock();
+      window.GameAudio.playClick();
+      openModal('online');
+    });
+
+    // Supabase Online Modal Controls
+    $('tabOnlinePlayers').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      onlineTab = 'players';
+      if (Online) Online.syncNow();
+      renderOnlineModal();
+    });
+    $('tabOnlineLeaders').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      onlineTab = 'leaders';
+      if (Online) Online.fetchLeaderboard();
+      renderOnlineModal();
+    });
+    $('tabOnlineChat').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      onlineTab = 'chat';
+      if (Online) Online.fetchChat();
+      renderOnlineModal();
+    });
+    $('btnSaveNick').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      const val = $('onlineNickInput').value;
+      const res = gameApi.setNickname(val);
+      showToast(res.msg, res.ok ? 'gold' : 'violet');
+      renderOnlineModal();
+      refreshAll();
+    });
+    $('btnCloudBackup').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      gameApi.pushCloudSave();
+    });
+    const btnConnSb = $('btnConnectBrowserSb');
+    if (btnConnSb) {
+      btnConnSb.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        if (!Online || !Online.setBrowserConfig) return;
+        const u = $('onlineSbUrlInput') ? $('onlineSbUrlInput').value : '';
+        const k = $('onlineSbKeyInput') ? $('onlineSbKeyInput').value : '';
+        const res = Online.setBrowserConfig(u, k);
+        showToast(res.msg, res.ok ? 'gold' : 'violet');
+        renderOnlineModal();
+      });
+    }
+    const submitChat = () => {
+      const inp = $('onlineChatInput');
+      const val = inp.value;
+      const res = gameApi.sendOnlineChat(val);
+      if (res.ok) {
+        window.GameAudio.playClick();
+        inp.value = '';
+      } else {
+        showToast(res.msg, 'violet');
+      }
+    };
+    $('btnSendChat').addEventListener('click', submitChat);
+    $('onlineChatInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitChat();
+      }
+    });
+
+    if (Online) {
+      Online.on('presence', () => {
+        updateOnlineBadges();
+        if (activeModal === 'online') renderOnlineModal();
+      });
+      Online.on('leaderboard', () => {
+        if (activeModal === 'online' && onlineTab === 'leaders') renderOnlineModal();
+      });
+      Online.on('chat', () => {
+        if (activeModal === 'online' && onlineTab === 'chat') renderOnlineModal();
+      });
+      Online.on('chatSent', data => {
+        if (data && data.ok) {
+          Online.fetchChat();
+        } else {
+          showToast('Не удалось отправить сообщение в Supabase', 'violet');
+        }
+      });
+      Online.on('cloudSave', data => {
+        if (data && data.ok) {
+          window.GameAudio.playCoin();
+          showToast('Прогресс сохранён в облако Supabase!', 'gold');
+        } else {
+          showToast('Облако недоступно — проверь Secrets и supabase_schema.sql', 'violet');
+        }
+      });
+    }
+
+    // Dragon Realm Main Menu Buttons (No Neon Button!)
+    $('btnBackToHub').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      gameApi.returnToHub();
+    });
+    $('btnMenuPlay').addEventListener('click', () => {
+      window.GameAudio.unlock();
+      window.GameAudio.playClick();
+      gameApi.enterWorld();
+    });
+    $('btnMenuPets').addEventListener('click', () => { window.GameAudio.unlock(); window.GameAudio.playClick(); openModal('pets'); });
+    $('btnMenuEggs').addEventListener('click', () => { window.GameAudio.unlock(); window.GameAudio.playClick(); openModal('eggs'); });
+    $('btnMenuMap').addEventListener('click', () => { window.GameAudio.unlock(); window.GameAudio.playClick(); openModal('bigmap'); });
+    $('btnMenuSettings').addEventListener('click', () => { window.GameAudio.unlock(); window.GameAudio.playClick(); openModal('settings'); });
+    $('btnCycleShowcase').addEventListener('click', () => {
+      window.GameAudio.unlock();
+      window.GameAudio.playClick();
+      gameApi.cycleShowcasePet();
+    });
+
+    // Style Boutique Tabs
+    $('tabBoutiqueHero').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      boutiqueTab = 'hero';
+      renderBoutiqueModal();
+    });
+    $('tabBoutiquePet').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      boutiqueTab = 'pet';
+      renderBoutiqueModal();
+    });
+
+    // Starter Selection Modal
+    $('starterCatArt').innerHTML = Data.getPetSvg('starter_cat', 0);
+    $('starterDogArt').innerHTML = Data.getPetSvg('starter_dog', 0);
+    $('btnPickCat').addEventListener('click', () => {
+      window.GameAudio.unlock();
+      window.GameAudio.playHatch(false);
+      gameApi.chooseStarter('starter_cat');
+      closeModal();
+    });
+    $('btnPickDog').addEventListener('click', () => {
+      window.GameAudio.unlock();
+      window.GameAudio.playHatch(false);
+      gameApi.chooseStarter('starter_dog');
+      closeModal();
+    });
+
+    // HUD Back to Menu
+    $('btnBackToMenu').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      gameApi.returnToMenu();
+    });
+
+    // Generic modal openers
+    document.querySelectorAll('[data-open-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        openModal(btn.dataset.openModal);
+      });
+    });
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        closeModal();
+      });
+    });
+    $('modalBackdrop').addEventListener('click', e => {
+      if (e.target === $('modalBackdrop') && !hatchingLock && activeModal !== 'starter') {
+        window.GameAudio.playClick();
+        closeModal();
+      }
+    });
+
+    // Pets Filter Tabs
+    $('petsFilterTabs').querySelectorAll('.filter-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        selectedRarity = tab.dataset.rarity;
+        $('petsFilterTabs').querySelectorAll('.filter-tab').forEach(t => t.classList.toggle('active', t === tab));
+        renderPetsModal();
+      });
+    });
+
+    // Eggs actions
+    $('btnOpenEgg').addEventListener('click', handleHatchClick);
+    $('btnBuyLuck').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      const res = gameApi.buyLuck();
+      if (res.ok) {
+        window.GameAudio.playCoin();
+        showToast('x2 Удача активирована!', 'gold');
+        renderEggsModal();
+        refreshAll();
+      } else {
+        showToast(res.msg, 'violet');
+      }
+    });
+
+    // Hatch / Fusion Reveal actions
+    $('btnRevealEquip').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      if (lastRevealedUid) gameApi.equipPet(lastRevealedUid);
+      closeModal();
+    });
+    $('btnRevealCollect').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      closeModal();
+    });
+
+    // Big Map Canvas Click -> select nearest station
+    $('bigMapCanvas').addEventListener('click', (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const nz = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      const wx = nx * 175;
+      const wz = nz * 175;
+      let best = null, bestD = 36;
+      World.STATIONS.forEach(st => {
+        const d = Math.hypot(wx - st.x, wz - st.z);
+        if (d < bestD) { bestD = d; best = st; }
+      });
+      if (best) {
+        window.GameAudio.playClick();
+        gameApi.trackStation(best.id);
+        showToast('Маршрут проложен: ' + best.short, 'gold');
+        renderBigMap();
+      }
+    });
+
+    // Action Orbs
+    $('btnFly').addEventListener('click', () => { window.GameAudio.playClick(); gameApi.toggleFly(); });
+    $('btnRide').addEventListener('click', () => { window.GameAudio.playClick(); gameApi.toggleRide(); });
+    $('btnBoost').addEventListener('click', () => { gameApi.triggerBoost(); });
+
+    const bindHold = (el, onStart, onEnd) => {
+      const start = e => { e.preventDefault(); onStart(); };
+      const end = e => { e.preventDefault(); onEnd(); };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointerleave', end);
+      el.addEventListener('pointercancel', end);
+    };
+    bindHold($('btnUp'), () => gameApi.setVerticalInput(1), () => gameApi.setVerticalInput(0));
+    bindHold($('btnDown'), () => gameApi.setVerticalInput(-1), () => gameApi.setVerticalInput(0));
+
+    $('btnPortalEnter').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      gameApi.enterNearbyStation();
+    });
+
+    // Settings Controls
+    $('optSfx').addEventListener('change', e => gameApi.updateSetting('sfx', e.target.checked));
+    $('optMusic').addEventListener('change', e => gameApi.updateSetting('music', e.target.checked));
+    $('optHighQuality').addEventListener('change', e => gameApi.updateSetting('highQuality', e.target.checked));
+    $('optCamSens').addEventListener('input', e => gameApi.updateSetting('camSens', parseFloat(e.target.value)));
+    $('btnTeleportTown').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      gameApi.teleportToPlaza();
+      closeModal();
+      showToast('Возврат в центр острова!', 'violet');
+    });
+    $('btnGoMainMenu').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      closeModal();
+      gameApi.returnToMenu();
+    });
+    $('btnGoGameHub').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      closeModal();
+      gameApi.returnToHub();
+    });
+    $('btnResetProgress').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      gameApi.resetProgress();
+      closeModal();
+    });
+  }
+
+  function setMode(mode) {
+    const hub = $('gameHubScreen');
+    const menu = $('mainMenu');
+    const vig = $('menuBackdropVignette');
+    const hud = $('gameHud');
+
+    if (mode === 'hub') {
+      hub.classList.remove('hidden');
+      menu.classList.add('hidden');
+      vig.classList.remove('hidden-fade');
+      hud.classList.add('hidden');
+      $('petOverheadTag').classList.add('hidden');
+    } else if (mode === 'ps99') {
+      hub.classList.add('hidden');
+      menu.classList.add('hidden');
+      vig.classList.add('hidden-fade');
+      hud.classList.add('hidden');
+      $('petOverheadTag').classList.add('hidden');
+    } else if (mode === 'menu') {
+      hub.classList.add('hidden');
+      menu.classList.remove('hidden', 'menu-exit');
+      vig.classList.remove('hidden-fade');
+      hud.classList.add('hidden');
+      $('petOverheadTag').classList.add('hidden');
+    } else {
+      hub.classList.add('hidden');
+      menu.classList.add('menu-exit');
+      vig.classList.add('hidden-fade');
+      setTimeout(() => { if (gameApi.getMode() === 'play') menu.classList.add('hidden'); }, 380);
+      hud.classList.remove('hidden');
+    }
+    refreshAll();
+  }
+
+  function openModal(name) {
+    activeModal = name;
+    $('petOverheadTag').classList.add('hidden');
+    $('modalBackdrop').classList.remove('hidden');
+    ['modalStarter', 'modalOnline', 'modalBigMap', 'modalNeon', 'modalBoutique', 'modalPets', 'modalEggs', 'modalHatchReveal', 'modalPotions', 'modalShop', 'modalQuests', 'modalSettings'].forEach(id => {
+      $(id).classList.add('hidden');
+    });
+
+    if (name === 'starter') {
+      $('modalStarter').classList.remove('hidden');
+    } else if (name === 'online') {
+      $('modalOnline').classList.remove('hidden');
+      if (Online) {
+        Online.syncNow();
+        Online.fetchLeaderboard();
+        Online.fetchChat();
+      }
+      renderOnlineModal();
+    } else if (name === 'bigmap') {
+      $('modalBigMap').classList.remove('hidden');
+      renderBigMap();
+    } else if (name === 'neon') {
+      $('modalNeon').classList.remove('hidden');
+      renderNeonModal();
+    } else if (name === 'boutique') {
+      $('modalBoutique').classList.remove('hidden');
+      renderBoutiqueModal();
+    } else if (name === 'pets') {
+      $('modalPets').classList.remove('hidden');
+      const st = gameApi.getState();
+      if (!selectedPetUid || !st.ownedPets.some(p => p.uid === selectedPetUid)) {
+        selectedPetUid = st.equippedPetUid || (st.ownedPets[0] && st.ownedPets[0].uid) || null;
+      }
+      renderPetsModal();
+    } else if (name === 'eggs') {
+      $('modalEggs').classList.remove('hidden');
+      renderEggsModal();
+    } else if (name === 'reveal') {
+      $('modalHatchReveal').classList.remove('hidden');
+    } else if (name === 'potions') {
+      $('modalPotions').classList.remove('hidden');
+      renderPotionsModal();
+    } else if (name === 'shop') {
+      $('modalShop').classList.remove('hidden');
+      renderShopModal();
+    } else if (name === 'quests') {
+      $('modalQuests').classList.remove('hidden');
+      renderQuestsModal();
+    } else if (name === 'settings') {
+      $('modalSettings').classList.remove('hidden');
+      renderSettingsModal();
+    }
+  }
+
+  function closeModal() {
+    if (hatchingLock) return;
+    activeModal = null;
+    $('modalBackdrop').classList.add('hidden');
+  }
+
+  function getActiveModal() { return activeModal; }
+
+  /* ==================== HUD REFRESH ==================== */
+  function refreshAll() {
+    if (!gameApi) return;
+    const st = gameApi.getState();
+    const xpReq = st.level * 100;
+    const xpPct = Math.min(100, Math.round((st.xp / xpReq) * 100));
+    const activeEntry = gameApi.getActivePetEntry();
+
+    $('hubNickLabel').textContent = st.nickname || 'Игрок';
+    $('hubCoins').textContent = fmt(st.coins);
+    $('hubGems').textContent = fmt(st.gems);
+    updateOnlineBadges();
+
+    $('menuLevelText').textContent = 'Ур. ' + st.level;
+    $('menuPetCountText').textContent = 'Питомцев: ' + st.ownedPets.length;
+    $('menuCoins').textContent = fmt(st.coins);
+    $('menuGems').textContent = fmt(st.gems);
+
+    const showcase = gameApi.getShowcasePet();
+    if (showcase) {
+      $('menuShowcasePetName').textContent = showcase.name + ' (' + Data.getRarity(showcase.rarity).name + ')';
+    }
+
+    $('hudLevel').textContent = 'Ур. ' + st.level;
+    $('hudPetStage').textContent = activeEntry ? Data.getStageInfo(activeEntry).name : 'Без питомца';
+    $('hudXpFill').style.width = xpPct + '%';
+    $('hudXpText').textContent = `${Math.floor(st.xp)} / ${xpReq}`;
+    $('hudCoins').textContent = fmt(st.coins);
+    $('hudGems').textContent = fmt(st.gems);
+
+    // Ride & Fly Lock Badges
+    const canRide = !!(activeEntry && activeEntry.canRide);
+    const canFly = !!(activeEntry && activeEntry.canFly);
+    $('btnRide').classList.toggle('locked-orb', !canRide);
+    $('btnFly').classList.toggle('locked-orb', !canFly);
+    $('rideLockBadge').classList.toggle('hidden', canRide);
+    $('flyLockBadge').classList.toggle('hidden', canFly);
+
+    // Quest Notification Dot
+    const hasClaimable = Data.QUEST_TEMPLATES.some(q => !st.claimedQuests.includes(q.id) && (st.stats[q.stat] || 0) >= q.target);
+    $('questNotifDot').classList.toggle('hidden', !hasClaimable);
+
+    renderNeedsBar();
+    renderHotbar();
+    if (activeModal === 'bigmap') renderBigMap();
+  }
+
+  function renderNeedsBar() {
+    const bar = $('needsBar');
+    if (!bar || !gameApi) return;
+    const st = gameApi.getState();
+    const trackedId = gameApi.getTrackedStationId();
+    const pos = gameApi.getPlayerPos();
+    if (!st.starterChosen || !st.activeNeeds || st.activeNeeds.length === 0) {
+      bar.innerHTML = '';
+      return;
+    }
+    bar.innerHTML = st.activeNeeds.map(nId => {
+      const need = Data.NEED_TYPES.find(n => n.id === nId);
+      if (!need) return '';
+      const station = World.getStationById(need.stationId);
+      const dist = Math.round(Math.hypot(pos.x - station.x, pos.z - station.z));
+      const isTracked = trackedId === need.stationId;
+      return `<button class="need-chip ${isTracked ? 'tracked' : ''}" data-track-station="${need.stationId}" style="border-color:${need.color}">
+        <span class="svg-ic ic-sm">${Icons.get(need.icon)}</span>
+        <span class="need-chip-txt">
+          <strong>${need.title} (+${need.coins})</strong>
+          <small>${station.short} • ${dist} м</small>
+        </span>
+      </button>`;
+    }).join('');
+    bar.querySelectorAll('[data-track-station]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        gameApi.trackStation(btn.dataset.trackStation);
+        const stObj = World.getStationById(btn.dataset.trackStation);
+        showToast('Маяк включён: ' + stObj.short + ' (' + stObj.district + ')', 'gold');
+        renderNeedsBar();
+      });
+    });
+  }
+
+  function updateCareProgress(activeCare) {
+    const banner = $('careProgressBanner');
+    if (!banner) return;
+    if (!activeCare) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+    $('careProgressIcon').innerHTML = Icons.get(activeCare.need.icon);
+    $('careProgressTitle').textContent = `${activeCare.need.title}... (${Math.round(activeCare.pct)}%)`;
+    $('careProgressFill').style.width = activeCare.pct + '%';
+  }
+
+  function renderHotbar() {
+    const st = gameApi.getState();
+    const bar = $('petHotbar');
+    const items = st.ownedPets.slice(0, 6);
+    bar.innerHTML = items.map(entry => {
+      const pet = Data.getPetById(entry.petId);
+      const rar = Data.getRarity(pet.rarity);
+      const active = entry.uid === st.equippedPetUid;
+      const tier = entry.neonTier || 0;
+      const borderCol = tier === 2 ? '#FF3B8D' : tier === 1 ? pet.neonColor : rar.color;
+      return `<button class="hotbar-slot ${active ? 'active' : ''}" data-equip-uid="${entry.uid}" style="border-color:${borderCol}" title="${pet.name}">
+        ${Data.getPetSvg(pet, tier)}
+        <span class="rf-badges-mini">
+          ${tier === 2 ? `<span class="rf-dot">${Icons.get('badgeM')}</span>` : tier === 1 ? `<span class="rf-dot">${Icons.get('badgeN')}</span>` : ''}
+          ${entry.canRide ? `<span class="rf-dot">${Icons.get('badgeR')}</span>` : ''}
+          ${entry.canFly ? `<span class="rf-dot">${Icons.get('badgeF')}</span>` : ''}
+        </span>
+      </button>`;
+    }).join('');
+    bar.querySelectorAll('[data-equip-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        gameApi.equipPet(btn.dataset.equipUid);
+      });
+    });
+  }
+
+  function updateMovementHud(isRiding, isFlying) {
+    $('btnRide').classList.toggle('active-state', isRiding);
+    $('btnFly').classList.toggle('active-state', isFlying);
+    $('btnDown').classList.toggle('hidden', !isFlying);
+  }
+
+  function updatePortalPrompt(station) {
+    const prompt = $('portalPrompt');
+    if (station && !activeModal) {
+      prompt.classList.remove('hidden');
+      $('portalPromptText').textContent = station.name;
+    } else {
+      prompt.classList.add('hidden');
+    }
+  }
+
+  /* ==================== STYLE BOUTIQUE MODAL (HERO + PET 3D ACCESSORIES) ==================== */
+  function renderBoutiqueModal() {
+    const st = gameApi.getState();
+    const hs = st.heroStyle;
+    const activeEntry = gameApi.getActivePetEntry();
+
+    $('tabBoutiqueHero').classList.toggle('active', boutiqueTab === 'hero');
+    $('tabBoutiquePet').classList.toggle('active', boutiqueTab === 'pet');
+    $('boutiqueHeroView').classList.toggle('hidden', boutiqueTab !== 'hero');
+    $('boutiquePetView').classList.toggle('hidden', boutiqueTab !== 'pet');
+
+    if (boutiqueTab === 'hero') {
+      const renderSwatches = (rowId, items, part, curHex) => {
+        const row = $(rowId);
+        row.innerHTML = items.map(it => `
+          <button class="swatch-btn ${curHex === it.color ? 'active' : ''}"
+                  data-hero-part="${part}" data-hero-color="${it.color}"
+                  style="background:${it.color}" title="${it.name}" aria-label="${it.name}"></button>
+        `).join('');
+        row.querySelectorAll('[data-hero-color]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            window.GameAudio.playClick();
+            gameApi.setHeroColor(btn.dataset.heroPart, btn.dataset.heroColor);
+            renderBoutiqueModal();
+          });
+        });
+      };
+
+      renderSwatches('swatchSkinRow', Data.HERO_SKIN_TONES, 'skin', hs.skin);
+      renderSwatches('swatchHairRow', Data.HERO_HAIR_COLORS, 'hair', hs.hair);
+      renderSwatches('swatchOutfitRow', Data.HERO_OUTFIT_COLORS, 'outfit', hs.outfit);
+
+      const hatsEl = $('boutiqueHeroHats');
+      hatsEl.innerHTML = Data.HERO_HATS.map(h => {
+        const owned = (hs.ownedHats || ['none']).includes(h.id);
+        const equipped = hs.hat === h.id;
+        return `<div class="acc-card ${equipped ? 'equipped' : ''}">
+          <div class="acc-swatch-badge" style="background:${h.color}">
+            <span class="svg-ic ic-sm">${Icons.get(h.id === 'wings' ? 'wing' : h.id === 'crown' ? 'crown' : 'style')}</span>
+          </div>
+          <div class="acc-name">${h.name}</div>
+          <div class="acc-desc">${h.desc}</div>
+          <button class="btn-game ${equipped ? 'btn-green' : owned ? 'btn-blue' : 'btn-gold'}" style="width:100%" data-hero-hat="${h.id}">
+            ${equipped ? 'Надето' : owned ? 'Надеть' : `Купить (${fmt(h.cost)})`}
+          </button>
+        </div>`;
+      }).join('');
+
+      hatsEl.querySelectorAll('[data-hero-hat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const res = gameApi.selectOrBuyHeroHat(btn.dataset.heroHat);
+          if (res.ok) {
+            window.GameAudio.playCoin();
+            showToast(res.msg, 'gold');
+            renderBoutiqueModal();
+            refreshAll();
+          } else {
+            showToast(res.msg, 'violet');
+          }
+        });
+      });
+    } else {
+      const banner = $('boutiquePetBanner');
+      if (activeEntry) {
+        const pet = Data.getPetById(activeEntry.petId);
+        const curAcc = Data.PET_ACCESSORIES.find(a => a.id === (activeEntry.accessory || 'none')) || Data.PET_ACCESSORIES[0];
+        banner.innerHTML = `
+          <div class="boutique-pet-banner-art">${Data.getPetSvg(pet, activeEntry.neonTier || 0)}</div>
+          <div class="boutique-pet-banner-info">
+            <strong>Питомец: ${pet.name}</strong>
+            <span>Текущее украшение: ${curAcc.name}</span>
+          </div>`;
+      } else {
+        banner.innerHTML = `<div class="boutique-pet-banner-info"><strong>Нет активного питомца</strong><span>Сначала выбери питомца, чтобы примерить украшения!</span></div>`;
+      }
+
+      const accEl = $('boutiquePetAccs');
+      const ownedAccs = st.ownedPetAccessories || ['none'];
+      const curAccId = activeEntry ? (activeEntry.accessory || 'none') : 'none';
+      accEl.innerHTML = Data.PET_ACCESSORIES.map(a => {
+        const owned = ownedAccs.includes(a.id);
+        const equipped = activeEntry && curAccId === a.id;
+        return `<div class="acc-card ${equipped ? 'equipped' : ''}">
+          <div class="acc-swatch-badge" style="background:${a.color}">
+            <span class="svg-ic ic-sm">${Icons.get(a.id === 'crown' ? 'crown' : a.id === 'wings_cape' ? 'wing' : 'star')}</span>
+          </div>
+          <div class="acc-name">${a.name}</div>
+          <div class="acc-desc">${a.desc}</div>
+          <button class="btn-game ${equipped ? 'btn-green' : owned ? 'btn-blue' : 'btn-gold'}" style="width:100%" data-pet-acc="${a.id}" ${activeEntry ? '' : 'disabled'}>
+            ${equipped ? 'Надето' : owned ? 'Надеть' : `Купить (${fmt(a.cost)})`}
+          </button>
+        </div>`;
+      }).join('');
+
+      accEl.querySelectorAll('[data-pet-acc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const res = gameApi.selectOrBuyPetAccessory(btn.dataset.petAcc);
+          if (res.ok) {
+            window.GameAudio.playCoin();
+            showToast(res.msg, 'gold');
+            renderBoutiqueModal();
+            refreshAll();
+          } else {
+            showToast(res.msg, 'violet');
+          }
+        });
+      });
+    }
+  }
+
+  /* ==================== BIG INTERACTIVE WORLD MAP MODAL ==================== */
+  function renderBigMap() {
+    const canvas = $('bigMapCanvas');
+    const legend = $('bigMapLegend');
+    if (!canvas || !legend || !gameApi) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const cx = w * 0.5, cy = h * 0.5;
+    const scale = (w * 0.45) / World.WORLD_RADIUS;
+    const toX = wx => cx + wx * scale;
+    const toY = wz => cy + wz * scale;
+
+    const st = gameApi.getState();
+    const pos = gameApi.getPlayerPos();
+    const trackedId = gameApi.getTrackedStationId();
+    const needStations = new Set((st.activeNeeds || []).map(id => {
+      const n = Data.NEED_TYPES.find(t => t.id === id);
+      return n ? n.stationId : '';
+    }));
+
+    ctx.fillStyle = '#0369A1';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, World.WORLD_RADIUS * scale + 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#22D3EE';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, World.WORLD_RADIUS * scale, 0, Math.PI * 2);
+    ctx.fillStyle = '#3BA84D';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(toX(-78), toY(78), 38 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = '#FDE68A';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(toX(0), toY(-116), 46 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = '#312E81';
+    ctx.fill();
+
+    ctx.strokeStyle = '#06B6D4';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const riverPts = [[-150, 30], [-105, 22], [-56, 32], [-18, 44], [24, 36], [62, 18], [108, 12], [156, 20]];
+    riverPts.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(toX(p[0]), toY(p[1]));
+      else ctx.lineTo(toX(p[0]), toY(p[1]));
+    });
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
+    ctx.lineWidth = 4;
+    World.STATIONS.forEach(station => {
+      if (station.id === 'nursery') return;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(toX(station.x), toY(station.z));
+      ctx.stroke();
+    });
+
+    if (trackedId) {
+      const target = World.getStationById(trackedId);
+      ctx.save();
+      ctx.setLineDash([7, 5]);
+      ctx.strokeStyle = '#FDE047';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(toX(pos.x), toY(pos.z));
+      ctx.lineTo(toX(target.x), toY(target.z));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    World.STATIONS.forEach(station => {
+      const sx = toX(station.x), sy = toY(station.z);
+      const hasNeed = needStations.has(station.id);
+      const isTracked = trackedId === station.id;
+
+      if (hasNeed || isTracked) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 16, 0, Math.PI * 2);
+        ctx.strokeStyle = hasNeed ? '#FDE047' : '#22D3EE';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(sx, sy, 9.5, 0, Math.PI * 2);
+      ctx.fillStyle = station.mapColor;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+
+      ctx.font = '700 11px Rubik, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#0F172A';
+      ctx.fillText(station.short, sx + 1, sy + 22);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(station.short, sx, sy + 21);
+    });
+
+    const px = toX(pos.x), py = toY(pos.z);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-pos.yaw + Math.PI);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(7, 8);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(-7, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    const sorted = [...World.STATIONS].sort((a, b) => (needStations.has(b.id) ? 1 : 0) - (needStations.has(a.id) ? 1 : 0));
+    legend.innerHTML = sorted.map(station => {
+      const dist = Math.round(Math.hypot(pos.x - station.x, pos.z - station.z));
+      const hasNeed = needStations.has(station.id);
+      const isTracked = trackedId === station.id;
+      return `<button class="map-loc-card ${hasNeed ? 'has-need' : ''}" data-map-track="${station.id}">
+        <div class="map-loc-info">
+          <span class="map-loc-name" style="color:${hasNeed ? '#FDE047' : '#FFFFFF'}">${station.short}${hasNeed ? ' — ЗАДАНИЕ!' : ''}</span>
+          <span class="map-loc-dist">${station.district} • ${dist} м</span>
+        </div>
+        <span class="map-loc-go">${isTracked ? 'Маяк' : 'Путь'}</span>
+      </button>`;
+    }).join('');
+
+    legend.querySelectorAll('[data-map-track]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        gameApi.trackStation(btn.dataset.mapTrack);
+        const stObj = World.getStationById(btn.dataset.mapTrack);
+        showToast('Маршрут к: ' + stObj.short, 'gold');
+        renderBigMap();
+      });
+    });
+  }
+
+  /* ==================== NEON & MEGA NEON FUSION CAVE MODAL ==================== */
+  function renderNeonModal() {
+    const list = $('neonFusionList');
+    if (!list || !gameApi) return;
+    const st = gameApi.getState();
+
+    const groups = {};
+    st.ownedPets.forEach(entry => {
+      if (!groups[entry.petId]) {
+        groups[entry.petId] = { normalTotal: 0, normalFG: 0, neonTotal: 0, neonFG: 0 };
+      }
+      const tier = entry.neonTier || 0;
+      const info = Data.getStageInfo(entry);
+      if (tier === 0) {
+        groups[entry.petId].normalTotal++;
+        if (info.isFullGrown) groups[entry.petId].normalFG++;
+      } else if (tier === 1) {
+        groups[entry.petId].neonTotal++;
+        if (info.isFullGrown) groups[entry.petId].neonFG++;
+      }
+    });
+
+    const cards = [];
+    Object.keys(groups).forEach(petId => {
+      const g = groups[petId];
+      const pet = Data.getPetById(petId);
+      if (g.neonTotal > 0) {
+        const ready = g.neonFG >= 4;
+        cards.push({
+          priority: ready ? 0 : 2,
+          html: `<div class="neon-card" style="border-color:#FF3B8D">
+            <div class="neon-card-art">${Data.getPetSvg(pet, 2)}</div>
+            <div class="neon-card-title">Мега Неон ${pet.name}</div>
+            <div class="neon-card-sub">Фулл Гровн Неон: ${g.neonFG} / 4 (всего Неон: ${g.neonTotal})</div>
+            <div class="neon-slots-row">
+              ${[0, 1, 2, 3].map(i => `<span class="neon-slot-dot ${i < g.neonFG ? 'filled-mega' : ''}"></span>`).join('')}
+            </div>
+            <button class="btn-game ${ready ? 'btn-purple' : 'btn-locked'}" style="width:100%" data-fuse-pet="${pet.id}" data-fuse-tier="2" ${ready ? '' : 'disabled'}>
+              ${ready ? 'Создать Мега Неон!' : 'Вырасти 4 Неона'}
+            </button>
+          </div>`
+        });
+      }
+      if (g.normalTotal > 0) {
+        const ready = g.normalFG >= 4;
+        cards.push({
+          priority: ready ? 1 : 3,
+          html: `<div class="neon-card" style="border-color:${pet.neonColor}">
+            <div class="neon-card-art">${Data.getPetSvg(pet, 1)}</div>
+            <div class="neon-card-title">Неон ${pet.name}</div>
+            <div class="neon-card-sub">Фулл Гровн: ${g.normalFG} / 4 (всего: ${g.normalTotal})</div>
+            <div class="neon-slots-row">
+              ${[0, 1, 2, 3].map(i => `<span class="neon-slot-dot ${i < g.normalFG ? 'filled' : ''}" style="${i < g.normalFG ? `background:${pet.neonColor};box-shadow:0 0 8px ${pet.neonColor}` : ''}"></span>`).join('')}
+            </div>
+            <button class="btn-game ${ready ? 'btn-green' : 'btn-locked'}" style="width:100%" data-fuse-pet="${pet.id}" data-fuse-tier="1" ${ready ? '' : 'disabled'}>
+              ${ready ? 'Создать Неон!' : 'Вырасти 4 Фулл Гровн'}
+            </button>
+          </div>`
+        });
+      }
+    });
+
+    cards.sort((a, b) => a.priority - b.priority);
+
+    if (cards.length === 0) {
+      list.innerHTML = `<div class="neon-card" style="grid-column:1/-1">
+        <div class="neon-card-title">Нет питомцев для слияния</div>
+        <div class="neon-card-sub">Выращивай 4 одинаковых питомца до Фулл Гровн, чтобы создать светящийся Неон!</div>
+      </div>`;
+      return;
+    }
+
+    list.innerHTML = cards.map(c => c.html).join('');
+    list.querySelectorAll('[data-fuse-pet]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const petId = btn.dataset.fusePet;
+        const targetTier = parseInt(btn.dataset.fuseTier, 10);
+        const res = gameApi.fuseNeon(petId, targetTier);
+        if (res.ok) {
+          window.GameAudio.playHatch(true);
+          showRevealModal(res.entry, targetTier === 2 ? 'МЕГА НЕОН СОЗДАН!' : 'НЕОН СОЗДАН!');
+          refreshAll();
+        } else {
+          showToast(res.msg, 'violet');
+        }
+      });
+    });
+  }
+
+  /* ==================== PETS MODAL ==================== */
+  function renderPetsModal() {
+    const st = gameApi.getState();
+    $('petsCounterBadge').textContent = `${st.ownedPets.length} / 150`;
+    const grid = $('petsGrid');
+    const filtered = st.ownedPets.filter(entry => {
+      if (selectedRarity === 'all') return true;
+      if (selectedRarity === 'neon') return (entry.neonTier || 0) > 0;
+      const p = Data.getPetById(entry.petId);
+      if (selectedRarity === 'common') return p.rarity === 'common' || p.rarity === 'uncommon';
+      if (selectedRarity === 'mythic') return p.rarity === 'mythic' || p.rarity === 'secret';
+      return p.rarity === selectedRarity;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#94A3B8;padding:24px;font-size:13px;">Нет питомцев в этой категории. Открывай 5 видов яиц в Питомнике!</div>`;
+    } else {
+      grid.innerHTML = filtered.map(entry => {
+        const pet = Data.getPetById(entry.petId);
+        const rar = Data.getRarity(pet.rarity);
+        const stage = Data.getStageInfo(entry);
+        const tier = entry.neonTier || 0;
+        const sel = entry.uid === selectedPetUid;
+        const eq = entry.uid === st.equippedPetUid;
+        const borderCol = tier === 2 ? '#FF3B8D' : tier === 1 ? pet.neonColor : rar.color;
+        return `<button class="pet-tile ${sel ? 'selected' : ''}" data-uid="${entry.uid}" style="border-color:${borderCol}">
+          ${eq ? '<span class="pet-tile-equipped">Актив</span>' : ''}
+          ${Data.getPetSvg(pet, tier)}
+          <span class="rf-badges-mini">
+            ${tier === 2 ? `<span class="rf-dot">${Icons.get('badgeM')}</span>` : tier === 1 ? `<span class="rf-dot">${Icons.get('badgeN')}</span>` : ''}
+            ${entry.canRide ? `<span class="rf-dot">${Icons.get('badgeR')}</span>` : ''}
+            ${entry.canFly ? `<span class="rf-dot">${Icons.get('badgeF')}</span>` : ''}
+          </span>
+          <span class="pet-tile-lvl">${stage.isFullGrown ? 'Фулл Гровн' : stage.name}</span>
+        </button>`;
+      }).join('');
+      grid.querySelectorAll('[data-uid]').forEach(tile => {
+        tile.addEventListener('click', () => {
+          window.GameAudio.playClick();
+          selectedPetUid = tile.dataset.uid;
+          renderPetsModal();
+        });
+      });
+    }
+
+    const panel = $('petDetailPanel');
+    const current = st.ownedPets.find(p => p.uid === selectedPetUid) || filtered[0];
+    if (!current) {
+      panel.innerHTML = `<div style="color:#94A3B8;font-size:12px;margin:auto">Выбери первого питомца в Питомнике!</div>`;
+      return;
+    }
+    selectedPetUid = current.uid;
+    const pet = Data.getPetById(current.petId);
+    const rar = Data.getRarity(pet.rarity);
+    const stageInfo = Data.getStageInfo(current);
+    const tier = current.neonTier || 0;
+    const isEquipped = current.uid === st.equippedPetUid;
+
+    panel.innerHTML = `
+      <div class="pet-detail-art">${Data.getPetSvg(pet, tier)}</div>
+      <div class="pet-detail-name">${tier === 2 ? 'Мега Неон ' : tier === 1 ? 'Неон ' : ''}${pet.name}</div>
+      <span class="rarity-badge" style="background:${rar.bg};border:1px solid ${rar.color}">${rar.name}</span>
+      <div class="pet-rf-badges-row">
+        <span class="rf-pill ${current.canRide ? 'unlocked-r' : ''}">
+          <span class="svg-ic ic-xs">${current.canRide ? Icons.get('badgeR') : Icons.get('lock')}</span>
+          ${current.canRide ? 'Райд открыт' : 'Нужно Зелье R'}
+        </span>
+        <span class="rf-pill ${current.canFly ? 'unlocked-f' : ''}">
+          <span class="svg-ic ic-xs">${current.canFly ? Icons.get('badgeF') : Icons.get('lock')}</span>
+          ${current.canFly ? 'Флай открыт' : 'Нужно Зелье F'}
+        </span>
+      </div>
+      <div class="pet-stat-pills">
+        <div class="pet-stat-pill">Стадия: <b style="color:${stageInfo.isFullGrown ? '#FDE047' : '#7DD3FC'}">${stageInfo.name}</b></div>
+        <div class="pet-stat-pill">Неон оттенок: <span style="display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;background:${pet.neonColor};box-shadow:0 0 6px ${pet.neonColor}"></span></div>
+      </div>
+      <div class="pet-detail-actions">
+        <button id="btnDetailEquip" class="btn-game ${isEquipped ? 'btn-green' : 'btn-blue'}">
+          ${isEquipped ? 'Идёт рядом' : 'Взять с собой'}
+        </button>
+        <div class="pet-rf-row">
+          <button id="btnDetailRide" class="btn-game ${current.canRide ? 'btn-blue' : 'btn-locked'}">
+            ${current.canRide ? 'Сесть (R)' : 'Зелье R'}
+          </button>
+          <button id="btnDetailFly" class="btn-game ${current.canFly ? 'btn-purple' : 'btn-locked'}">
+            ${current.canFly ? 'Полёт (F)' : 'Зелье F'}
+          </button>
+        </div>
+        ${stageInfo.isFullGrown && tier < 2 ? `<button id="btnDetailNeonWay" class="btn-game btn-gold">Путь в Неон Пещеру</button>` : ''}
+      </div>
+    `;
+
+    $('btnDetailEquip').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      gameApi.equipPet(current.uid);
+      renderPetsModal();
+    });
+    $('btnDetailRide').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      if (current.canRide) {
+        gameApi.equipPet(current.uid);
+        if (gameApi.getMode() === 'menu') gameApi.enterWorld();
+        gameApi.setRide(true);
+        closeModal();
+      } else {
+        gameApi.equipPet(current.uid);
+        openModal('potions');
+      }
+    });
+    $('btnDetailFly').addEventListener('click', () => {
+      window.GameAudio.playClick();
+      if (current.canFly) {
+        gameApi.equipPet(current.uid);
+        if (gameApi.getMode() === 'menu') gameApi.enterWorld();
+        gameApi.setFly(true);
+        closeModal();
+      } else {
+        gameApi.equipPet(current.uid);
+        openModal('potions');
+      }
+    });
+    const neonWayBtn = $('btnDetailNeonWay');
+    if (neonWayBtn) {
+      neonWayBtn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        gameApi.trackStation('neoncave');
+        closeModal();
+        showToast('Маяк включён: иди в 3D Неоновую Пещеру!', 'gold');
+      });
+    }
+  }
+
+  /* ==================== 5-EGG NURSERY MODAL ==================== */
+  function renderEggsModal() {
+    const st = gameApi.getState();
+    const eggsList = Object.values(Data.EGGS);
+    const selectorRow = $('eggSelectorRow');
+    selectorRow.innerHTML = eggsList.map(eg => `
+      <button class="egg-tier-btn ${eg.id === selectedEggId ? 'active' : ''}" data-egg-id="${eg.id}">
+        <span>${eg.name}</span>
+        <small>${fmt(eg.cost)} монет</small>
+      </button>
+    `).join('');
+    selectorRow.querySelectorAll('[data-egg-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        selectedEggId = btn.dataset.eggId;
+        renderEggsModal();
+      });
+    });
+
+    const egg = Data.EGGS[selectedEggId] || Data.EGGS.nursery;
+    $('eggSvgContainer').innerHTML = Data.getEggSvg(egg);
+    $('eggPoolTitle').textContent = `${egg.fullName} — уникальные питомцы (${egg.pool.length}):`;
+    $('eggCostDisplay').innerHTML = `<span class="svg-ic ic-sm">${Icons.get('coin')}</span> <span>${fmt(egg.cost)} монет</span>`;
+
+    const weights = gameApi.getEggWeights(egg);
+    $('eggPreviewStrip').innerHTML = egg.pool.map((petId, idx) => {
+      const p = Data.getPetById(petId);
+      const r = Data.getRarity(p.rarity);
+      return `<div class="egg-preview-item" style="border-color:${r.color}" title="${p.name}">
+        ${Data.getPetSvg(p, 0)}
+        <span>${weights[idx].toFixed(0)}%</span>
+      </div>`;
+    }).join('');
+
+    $('dropChancesList').innerHTML = Object.values(Data.RARITIES).map(r => {
+      const ch = st.luckActive ? (r.id === 'common' ? 20 : r.id === 'uncommon' ? 20 : Math.round(r.baseChance * 1.5)) : r.baseChance;
+      return `<li><span><i class="chance-dot" style="background:${r.color}"></i>${r.name}</span><strong>${ch}%</strong></li>`;
+    }).join('');
+
+    $('btnBuyLuck').textContent = st.luckActive ? 'x2 Удача активна!' : 'Активировать (1 800)';
+    $('btnBuyLuck').disabled = st.luckActive;
+  }
+
+  function handleHatchClick() {
+    if (hatchingLock) return;
+    const egg = Data.EGGS[selectedEggId] || Data.EGGS.nursery;
+    const check = gameApi.canHatchEgg(egg);
+    if (!check.ok) {
+      showToast(check.msg, 'violet');
+      return;
+    }
+    hatchingLock = true;
+    window.GameAudio.playClick();
+    $('eggVisualWrap').classList.add('shaking');
+    $('btnOpenEgg').disabled = true;
+    $('btnOpenEgg').textContent = 'Вылупляется...';
+
+    setTimeout(() => {
+      $('eggVisualWrap').classList.remove('shaking');
+      $('btnOpenEgg').disabled = false;
+      $('btnOpenEgg').textContent = 'Открыть яйцо';
+      const entry = gameApi.hatchEgg(egg);
+      hatchingLock = false;
+      const pet = Data.getPetById(entry.petId);
+      const isRare = ['legendary', 'mythic', 'secret'].includes(pet.rarity);
+      window.GameAudio.playHatch(isRare);
+      showRevealModal(entry, 'Вы получили!');
+      refreshAll();
+    }, 850);
+  }
+
+  function showRevealModal(entry, headingText) {
+    lastRevealedUid = entry.uid;
+    const pet = Data.getPetById(entry.petId);
+    const rar = Data.getRarity(pet.rarity);
+    const tier = entry.neonTier || 0;
+    $('revealHeading').textContent = headingText || 'Вы получили!';
+    $('revealPetArt').innerHTML = Data.getPetSvg(pet, tier);
+    $('revealPetName').textContent = (tier === 2 ? 'Мега Неон ' : tier === 1 ? 'Неон ' : '') + pet.name;
+    const pill = $('revealRarityPill');
+    pill.textContent = tier === 2 ? 'МЕГА НЕОН • ' + rar.name : tier === 1 ? 'НЕОН • ' + rar.name : rar.name;
+    pill.style.background = rar.bg;
+    pill.style.border = `2px solid ${tier === 1 ? pet.neonColor : rar.color}`;
+    $('revealPetBonus').textContent = tier === 2
+      ? 'Переливается всеми цветами радуги в 3D мире!'
+      : tier === 1
+        ? 'Светится уникальным неоновым оттенком! Вырасти 4 таких для Мега Неона.'
+        : 'Стадия: Новорождённый • Выполняй задания на большой карте, чтобы вырастить до Фулл Гровн!';
+    openModal('reveal');
+  }
+
+  /* ==================== EXPENSIVE POTIONS MODAL ==================== */
+  function renderPotionsModal() {
+    const st = gameApi.getState();
+    const activeEntry = gameApi.getActivePetEntry();
+    const activePet = activeEntry ? Data.getPetById(activeEntry.petId) : null;
+    $('potionsActiveTargetHint').textContent = activePet
+      ? `Текущий питомец: ${activePet.name} • Райд: ${activeEntry.canRide ? 'Открыт' : 'Закрыт'} • Полёт: ${activeEntry.canFly ? 'Открыт' : 'Закрыт'}`
+      : 'Сначала выбери питомца, чтобы напоить его зельем!';
+
+    $('potionsGrid').innerHTML = Data.POTIONS.map(p => {
+      const owned = st.potions[p.id] || 0;
+      const alreadyHas = activeEntry && ((p.id === 'ride' && activeEntry.canRide) || (p.id === 'fly' && activeEntry.canFly));
+      return `<div class="potion-card">
+        <div class="potion-svg">${Data.getPotionSvg(p)}</div>
+        <div class="potion-title">${p.name}</div>
+        <div class="potion-desc">${p.desc}</div>
+        <div class="potion-count">В рюкзаке: ${owned} шт.</div>
+        ${owned > 0 && !alreadyHas
+          ? `<button class="btn-game btn-green" style="width:100%" data-use-potion="${p.id}">Напоить питомца</button>`
+          : alreadyHas
+            ? `<button class="btn-game btn-blue" style="width:100%" disabled>Уже открыто</button>`
+            : `<button class="btn-game btn-gold" style="width:100%" data-buy-potion="${p.id}">Купить (${fmt(p.costCoins)} монет)</button>`
+        }
+      </div>`;
+    }).join('');
+
+    $('potionsGrid').querySelectorAll('[data-use-potion]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const res = gameApi.usePotion(btn.dataset.usePotion);
+        if (res.ok) {
+          window.GameAudio.playPotion();
+          showToast(res.msg, 'gold');
+          renderPotionsModal();
+          refreshAll();
+        } else {
+          showToast(res.msg, 'violet');
+        }
+      });
+    });
+    $('potionsGrid').querySelectorAll('[data-buy-potion]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const res = gameApi.buyPotion(btn.dataset.buyPotion);
+        if (res.ok) {
+          window.GameAudio.playCoin();
+          showToast('Зелье куплено! Теперь напои питомца.', 'gold');
+          renderPotionsModal();
+          refreshAll();
+        } else {
+          showToast(res.msg, 'violet');
+        }
+      });
+    });
+  }
+
+  /* ==================== SHOP / QUESTS / SETTINGS ==================== */
+  function renderShopModal() {
+    $('shopGrid').innerHTML = Data.SHOP_ITEMS.map(item => `
+      <div class="shop-card">
+        <div class="shop-art">${Icons.get(item.icon)}</div>
+        <div class="shop-title">${item.title}</div>
+        <div class="shop-desc">${item.desc}</div>
+        <button class="btn-game btn-gold" style="width:100%" data-shop-id="${item.id}">${item.priceText}</button>
+      </div>
+    `).join('');
+    $('shopGrid').querySelectorAll('[data-shop-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const res = gameApi.buyShopItem(btn.dataset.shopId);
+        if (res.ok) {
+          window.GameAudio.playCoin();
+          showToast(res.msg, 'gold');
+          refreshAll();
+        } else {
+          showToast(res.msg, 'violet');
+        }
+      });
+    });
+  }
+
+  function renderQuestsModal() {
+    const st = gameApi.getState();
+    $('questsList').innerHTML = Data.QUEST_TEMPLATES.map(q => {
+      const cur = Math.min(q.target, st.stats[q.stat] || 0);
+      const pct = Math.round((cur / q.target) * 100);
+      const claimed = st.claimedQuests.includes(q.id);
+      const ready = cur >= q.target && !claimed;
+      return `<div class="quest-row">
+        <div class="quest-info">
+          <div class="quest-title">${q.title}</div>
+          <div class="quest-bar"><div class="quest-bar-fill" style="width:${pct}%"></div></div>
+          <div class="quest-meta">${cur} / ${q.target} • Награда: +${fmt(q.rewardCoins)} монет, +${q.rewardGems} кристаллов</div>
+        </div>
+        <button class="btn-game ${claimed ? 'btn-blue' : ready ? 'btn-green' : 'btn-locked'}"
+                data-claim-q="${q.id}" ${ready ? '' : 'disabled'}>
+          ${claimed ? 'Получено' : ready ? 'Забрать' : 'В пути'}
+        </button>
+      </div>`;
+    }).join('');
+    $('questsList').querySelectorAll('[data-claim-q]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const res = gameApi.claimQuest(btn.dataset.claimQ);
+        if (res.ok) {
+          window.GameAudio.playCoin();
+          showToast(res.msg, 'gold');
+          renderQuestsModal();
+          refreshAll();
+        }
+      });
+    });
+  }
+
+  function renderSettingsModal() {
+    const s = gameApi.getState().settings;
+    $('optSfx').checked = s.sfx;
+    $('optMusic').checked = s.music;
+    $('optHighQuality').checked = s.highQuality;
+    $('optCamSens').value = s.camSens;
+  }
+
+  /* ==================== COMPACT TOP-RIGHT MINIMAP ==================== */
+  function drawMinimap(px, pz, yaw, stations, activeNeeds, trackedStationId, remotePlayers) {
+    const c = $('minimapCanvas');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    const w = c.width, h = c.height;
+    const cx = w / 2, cy = h / 2;
+    const scale = (w * 0.44) / World.WORLD_RADIUS;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#0369A1';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, World.WORLD_RADIUS * scale, 0, Math.PI * 2);
+    ctx.fillStyle = '#3BA84D';
+    ctx.fill();
+
+    ctx.strokeStyle = '#22D3EE';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 150 * scale, cy + 30 * scale);
+    ctx.lineTo(cx - 18 * scale, cy + 44 * scale);
+    ctx.lineTo(cx + 156 * scale, cy + 20 * scale);
+    ctx.stroke();
+
+    const needStations = new Set((activeNeeds || []).map(id => {
+      const n = Data.NEED_TYPES.find(t => t.id === id);
+      return n ? n.stationId : '';
+    }));
+
+    stations.forEach(st => {
+      const sx = cx + st.x * scale, sy = cy + st.z * scale;
+      const isNeed = needStations.has(st.id);
+      const isTracked = trackedStationId === st.id;
+      ctx.fillStyle = isNeed ? '#FDE047' : st.mapColor;
+      ctx.beginPath();
+      ctx.arc(sx, sy, isNeed || isTracked ? 4.4 : 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    if (Array.isArray(remotePlayers)) {
+      ctx.fillStyle = '#38BDF8';
+      remotePlayers.forEach(rp => {
+        if (rp.game_mode !== 'adopt') return;
+        const rx = cx + (Number(rp.x) || 0) * scale;
+        const ry = cy + (Number(rp.z) || 0) * scale;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    const mx = cx + px * scale;
+    const my = cy + pz * scale;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(-yaw + Math.PI);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(0, -5);
+    ctx.lineTo(4, 4);
+    ctx.lineTo(-4, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  return {
+    init, setMode, openModal, closeModal, getActiveModal,
+    refreshAll, showToast, updateMovementHud, updatePortalPrompt,
+    updateCareProgress, updateOverheadTag, drawMinimap
+  };
+})();

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Драконий Край</string>
+    <string name="loading_world">Загрузка 3D мира…</string>
+    <string name="loading_subtitle">Подготовка драконов, замка и парящих островов</string>
+    <string name="reload_game">Перезапустить</string>
+    <string name="game_webview_description">Игровой экран 3D мира Драконий Край</string>
+</resources>

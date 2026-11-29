@@ -1,0 +1,6 @@
+{
+  "name": "Драконий Край",
+  "description": "3D приключенческая игра с живым 3D главным меню, полётами на драконах, коллекцией питомцев, легендарными яйцами и зельями.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

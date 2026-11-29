@@ -1,0 +1,1330 @@
+/* Dragon Realm Adopt 3D & Pet Simulator 99 — Main Game Loop + Supabase Live Multiplayer */
+(function () {
+  const Data = window.GameData;
+  const Audio = window.GameAudio;
+  const { Mat4, Renderer, hexToRgb } = window.Engine3D;
+  const World = window.World3D;
+  const UI = window.GameUI;
+  const Online = window.SupabaseOnline;
+  const PS99 = window.PetSim99;
+
+  const SAVE_KEY = 'dragon_realm_adopt_save_v5';
+  const SHOWCASE_IDS = ['starter_cat', 'starter_dog', 'moss_spirit', 'jelly_wisp', 'moss_stag', 'cosmic_dragon', 'astral_crown_dragon'];
+
+  let state = Data.createDefaultState();
+  let mode = 'hub'; // 'hub' | 'ps99' | 'menu' | 'play'
+  let showcaseIndex = 0;
+
+  let renderer = null;
+  let worldData = null;
+  let props = null;
+  const petRigCache = {};
+  const remoteHeroRigCache = {};
+  const remoteInterp = {};
+  const particles = [];
+
+  // Player & Companion 3D Transforms
+  const player = {
+    x: 0, y: 0.25, z: 22,
+    vy: 0, yaw: Math.PI, speed: 0,
+    isRiding: false, isFlying: false,
+    boostTimer: 0, boostCooldown: 0,
+    verticalInput: 0,
+    walkCycle: 0
+  };
+  const companion = { x: 2.5, y: 0.25, z: 23.5, yaw: Math.PI, walkCycle: 0 };
+
+  let camYaw = 0;
+  let camPitch = 0.34;
+  let menuOrbitYaw = 0.45;
+  let menuOrbitPitch = 0.28;
+  let menuAutoSpin = true;
+
+  let trackedStationId = null;
+  let activeCare = null;
+  let needSpawnTimer = 2.5;
+  let nearbyStation = null;
+  let distanceRefreshTimer = 0;
+
+  const joy = { active: false, id: null, dx: 0, dy: 0 };
+  const keys = {};
+  const camDrag = { active: false, id: null, lastX: 0, lastY: 0 };
+
+  /* ==================== PERSISTENCE (v2/v3/v4 -> v5 Migration + PS99 + Online Identity) ==================== */
+  function ensureOnlineAndPs99Defaults() {
+    if (!state.playerId || typeof state.playerId !== 'string') {
+      state.playerId = 'pl_' + Date.now().toString(36) + '_' + Math.floor(1000 + Math.random() * 9000);
+    }
+    if (!state.nickname || typeof state.nickname !== 'string') {
+      state.nickname = 'Игрок_' + String(Math.floor(1000 + Math.random() * 9000));
+    }
+    const defPs = PS99 ? PS99.createDefaultPs99State() : null;
+    if (defPs) {
+      if (!state.ps99 || typeof state.ps99 !== 'object') {
+        state.ps99 = defPs;
+      } else {
+        state.ps99 = Object.assign({}, defPs, state.ps99);
+        state.ps99.upgrades = Object.assign({}, defPs.upgrades, state.ps99.upgrades || {});
+        if (!Array.isArray(state.ps99.pets) || state.ps99.pets.length === 0) state.ps99.pets = defPs.pets;
+        if (!Array.isArray(state.ps99.equippedUids) || state.ps99.equippedUids.length === 0) {
+          state.ps99.equippedUids = [state.ps99.pets[0].uid];
+        }
+      }
+    }
+  }
+
+  function loadSave() {
+    try {
+      let raw = null;
+      if (window.AndroidBridge && typeof window.AndroidBridge.loadState === 'function') {
+        raw = window.AndroidBridge.loadState();
+      } else {
+        raw = localStorage.getItem(SAVE_KEY) ||
+          localStorage.getItem('dragon_realm_adopt_save_v4') ||
+          localStorage.getItem('dragon_realm_adopt_save_v3');
+      }
+      if (raw && raw.length > 2) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.saveVersion >= 2 && parsed.saveVersion <= 5)) {
+          const def = Data.createDefaultState();
+          state = Object.assign({}, def, parsed);
+          state.saveVersion = 5;
+          state.potions = Object.assign({}, def.potions, parsed.potions || {});
+          state.stats = Object.assign({}, def.stats, parsed.stats || {});
+          state.settings = Object.assign({}, def.settings, parsed.settings || {});
+          state.heroStyle = Object.assign({}, def.heroStyle, parsed.heroStyle || {});
+          if (!Array.isArray(state.heroStyle.ownedHats)) state.heroStyle.ownedHats = ['none'];
+          if (!state.heroStyle.ownedHats.includes('none')) state.heroStyle.ownedHats.unshift('none');
+          state.ownedPetAccessories = Array.isArray(parsed.ownedPetAccessories) ? parsed.ownedPetAccessories : ['none'];
+          if (!state.ownedPetAccessories.includes('none')) state.ownedPetAccessories.unshift('none');
+          state.ownedPets = Array.isArray(parsed.ownedPets) ? parsed.ownedPets.map(p => ({
+            uid: p.uid,
+            petId: p.petId,
+            stage: p.stage || 0,
+            xp: p.xp || 0,
+            neonTier: p.neonTier || 0,
+            canRide: !!p.canRide,
+            canFly: !!p.canFly,
+            accessory: p.accessory || 'none'
+          })) : [];
+          state.activeNeeds = Array.isArray(parsed.activeNeeds) ? parsed.activeNeeds : [];
+          state.claimedQuests = Array.isArray(parsed.claimedQuests) ? parsed.claimedQuests : [];
+        }
+      }
+    } catch (e) {
+      console.warn('Load save fallback:', e);
+    }
+    ensureOnlineAndPs99Defaults();
+    Audio.setSettings(state.settings.sfx, state.settings.music);
+  }
+
+  let saveTimer = null;
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 300);
+  }
+
+  function saveNow() {
+    try {
+      const json = JSON.stringify(state);
+      if (window.AndroidBridge && typeof window.AndroidBridge.saveState === 'function') {
+        window.AndroidBridge.saveState(json);
+      } else {
+        localStorage.setItem(SAVE_KEY, json);
+      }
+    } catch (e) {}
+  }
+
+  function rebuildHeroRig() {
+    if (!renderer || !props) return;
+    const hr = World.buildHeroRig(renderer, state.heroStyle);
+    props.heroMesh = hr.heroMesh;
+    props.heroLimbsA = hr.heroLimbsA;
+    props.heroLimbsB = hr.heroLimbsB;
+  }
+
+  /* ==================== PET HELPERS ==================== */
+  function getActivePetEntry() {
+    if (!state.equippedPetUid) return state.ownedPets[0] || null;
+    return state.ownedPets.find(p => p.uid === state.equippedPetUid) || state.ownedPets[0] || null;
+  }
+
+  function getPetRig(petId) {
+    if (!petRigCache[petId]) {
+      petRigCache[petId] = World.buildPetRig(renderer, Data.getPetById(petId));
+    }
+    return petRigCache[petId];
+  }
+
+  function makePetEntry(petId, neonTier, canRide, canFly, accessory) {
+    const tier = neonTier || 0;
+    return {
+      uid: 'pet_' + Date.now() + '_' + Math.floor(Math.random() * 99999),
+      petId,
+      stage: tier === 2 ? 4 : 0,
+      xp: 0,
+      neonTier: tier,
+      canRide: !!canRide,
+      canFly: !!canFly,
+      accessory: accessory || 'none'
+    };
+  }
+
+  function grantPlayerXp(amount) {
+    state.xp += amount;
+    let req = state.level * 100;
+    while (state.xp >= req) {
+      state.xp -= req;
+      state.level += 1;
+      req = state.level * 100;
+      UI.showToast('Новый уровень: Ур. ' + state.level + '!', 'gold');
+    }
+  }
+
+  function grantPetXp(entry, amount) {
+    if (!entry) return;
+    const info = Data.getStageInfo(entry);
+    if (info.isFullGrown) return;
+    entry.xp = (entry.xp || 0) + amount;
+    let curInfo = Data.getStageInfo(entry);
+    while (!curInfo.isFullGrown && entry.xp >= curInfo.xpReq) {
+      entry.xp -= curInfo.xpReq;
+      entry.stage = (entry.stage || 0) + 1;
+      curInfo = Data.getStageInfo(entry);
+      const pet = Data.getPetById(entry.petId);
+      if (curInfo.isFullGrown) {
+        entry.xp = 0;
+        if ((entry.neonTier || 0) === 0) {
+          state.stats.fullGrownCount = (state.stats.fullGrownCount || 0) + 1;
+          UI.showToast(`${pet.name} стал Фулл Гровн! Иди в Неон Пещеру!`, 'gold');
+        } else {
+          UI.showToast(`Неон ${pet.name} стал Фулл Гровн! 4 таких = Мега Неон!`, 'gold');
+        }
+        Audio.playHatch(true);
+        spawnParticles(companion.x, companion.y + 1.8, companion.z, pet.neonColor, 26);
+      } else {
+        UI.showToast(`${pet.name} вырос: ${curInfo.name}!`, 'violet');
+      }
+    }
+  }
+
+  /* ==================== ADOPT ME SCATTERED NEEDS ==================== */
+  function spawnRandomNeed() {
+    if (!state.starterChosen || state.activeNeeds.length >= 3) return;
+    const available = Data.NEED_TYPES.filter(n => !state.activeNeeds.includes(n.id));
+    if (available.length === 0) return;
+    const pick = available[Math.floor(Math.random() * available.length)];
+    state.activeNeeds.push(pick.id);
+    if (!trackedStationId) trackedStationId = pick.stationId;
+    const stObj = World.getStationById(pick.stationId);
+    UI.showToast(`Задание: ${pick.title} — ${stObj.short}!`, 'violet');
+    UI.refreshAll();
+    scheduleSave();
+  }
+
+  function completeNeed(needId) {
+    const need = Data.NEED_TYPES.find(n => n.id === needId);
+    if (!need) return;
+    state.activeNeeds = state.activeNeeds.filter(id => id !== needId);
+    state.coins += need.coins;
+    state.stats.needsDone = (state.stats.needsDone || 0) + 1;
+    grantPlayerXp(need.playerXp);
+    const activeEntry = getActivePetEntry();
+    grantPetXp(activeEntry, need.petXp);
+    Audio.playCoin();
+    spawnParticles(player.x, player.y + 2.2, player.z, need.color, 26);
+    UI.showToast(`${need.title} выполнено! +${need.coins} монет`, 'gold');
+
+    if (state.activeNeeds.length > 0) {
+      const next = Data.NEED_TYPES.find(n => n.id === state.activeNeeds[0]);
+      trackedStationId = next ? next.stationId : null;
+    } else {
+      trackedStationId = null;
+      needSpawnTimer = 3.0;
+    }
+    UI.refreshAll();
+    scheduleSave();
+  }
+
+  function spawnParticles(x, y, z, colorHex, count) {
+    const rgb = hexToRgb(colorHex);
+    for (let i = 0; i < count; i++) {
+      if (particles.length > 260) particles.shift();
+      particles.push({
+        x: x + (Math.random() - 0.5) * 1.4,
+        y: y + Math.random() * 0.9,
+        z: z + (Math.random() - 0.5) * 1.4,
+        vx: (Math.random() - 0.5) * 4.2,
+        vy: 1.8 + Math.random() * 4.2,
+        vz: (Math.random() - 0.5) * 4.2,
+        r: rgb[0], g: rgb[1], b: rgb[2],
+        size: 16 + Math.random() * 20,
+        life: 0.75 + Math.random() * 0.6
+      });
+    }
+  }
+
+  function getRainbowHex(t) {
+    const cols = ['#FF3B8D', '#FF7A1A', '#FFE600', '#00FF88', '#00F5FF', '#B93BFF'];
+    return cols[Math.floor(t * 4) % cols.length];
+  }
+
+  /* ==================== GAME API FOR UI ==================== */
+  const gameApi = {
+    getState: () => state,
+    getMode: () => mode,
+    getActivePetEntry,
+    getTrackedStationId: () => trackedStationId,
+    getPlayerPos: () => ({ x: player.x, y: player.y, z: player.z, yaw: player.yaw }),
+
+    getShowcasePet() {
+      const active = getActivePetEntry();
+      if (active) return Data.getPetById(active.petId);
+      return Data.getPetById(SHOWCASE_IDS[showcaseIndex % SHOWCASE_IDS.length]);
+    },
+
+    cycleShowcasePet() {
+      showcaseIndex = (showcaseIndex + 1) % SHOWCASE_IDS.length;
+      if (state.ownedPets.length > 1) {
+        const idx = state.ownedPets.findIndex(p => p.uid === state.equippedPetUid);
+        state.equippedPetUid = state.ownedPets[(idx + 1) % state.ownedPets.length].uid;
+      }
+      UI.refreshAll();
+    },
+
+    openDragonMenu() {
+      mode = 'menu';
+      UI.setMode('menu');
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('MENU');
+      }
+    },
+
+    returnToHub() {
+      mode = 'hub';
+      if (PS99) PS99.stop();
+      player.isFlying = false;
+      player.isRiding = false;
+      activeCare = null;
+      UI.updateCareProgress(null);
+      UI.updateMovementHud(false, false);
+      UI.setMode('hub');
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('MENU');
+      }
+    },
+
+    enterPs99() {
+      mode = 'ps99';
+      UI.setMode('ps99');
+      if (PS99) PS99.start();
+      if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    openOnlineModal() {
+      UI.openModal('online');
+    },
+
+    setNickname(rawNick) {
+      const cleaned = String(rawNick || '').replace(/[^\p{L}\p{N}_\- ]/gu, '').trim().slice(0, 20);
+      if (cleaned.length < 2) {
+        return { ok: false, msg: 'Никнейм должен быть от 2 до 20 символов' };
+      }
+      state.nickname = cleaned;
+      saveNow();
+      if (Online) Online.syncNow();
+      return { ok: true, msg: 'Никнейм обновлён: ' + cleaned };
+    },
+
+    sendOnlineChat(msg) {
+      if (!Online) return { ok: false, msg: 'Онлайн модуль не загружен' };
+      const gm = mode === 'play' ? 'adopt' : mode === 'ps99' ? 'ps99' : 'hub';
+      return Online.sendChat(state.playerId, state.nickname || 'Игрок', gm, msg);
+    },
+
+    pushCloudSave() {
+      if (!Online || !Online.isConfigured()) {
+        UI.showToast('Настрой SUPABASE_URL и SUPABASE_ANON_KEY в панели Secrets!', 'violet');
+        return;
+      }
+      Online.pushCloudSave(state.playerId, state);
+      UI.showToast('Отправка сохранения в облако...', 'violet');
+    },
+
+    scheduleSave,
+
+    addBonusCoins(amount) {
+      state.coins += Math.max(0, Math.floor(amount || 0));
+      scheduleSave();
+      UI.refreshAll();
+    },
+
+    enterWorld() {
+      mode = 'play';
+      UI.setMode('play');
+      Audio.startMusic();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+      if (!state.starterChosen || state.ownedPets.length === 0) {
+        UI.openModal('starter');
+      } else if (state.activeNeeds.length === 0) {
+        spawnRandomNeed();
+      }
+    },
+
+    returnToMenu() {
+      mode = 'menu';
+      player.isFlying = false;
+      player.isRiding = false;
+      activeCare = null;
+      UI.updateCareProgress(null);
+      UI.updateMovementHud(false, false);
+      UI.setMode('menu');
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('MENU');
+      }
+    },
+
+    chooseStarter(petId) {
+      const entry = makePetEntry(petId, 0, false, false, 'none');
+      state.ownedPets = [entry];
+      state.equippedPetUid = entry.uid;
+      state.starterChosen = true;
+      state.activeNeeds = ['food', 'school'];
+      trackedStationId = 'cafe';
+      spawnParticles(player.x, player.y + 1.6, player.z, '#4ADE80', 30);
+      UI.showToast(`Твой первый питомец — ${Data.getPetById(petId).name}!`, 'gold');
+      UI.refreshAll();
+      saveNow();
+    },
+
+    /* STYLE BOUTIQUE: HERO CUSTOMIZATION & 3D PET ACCESSORIES */
+    setHeroColor(part, hex) {
+      if (!state.heroStyle) state.heroStyle = Data.createDefaultState().heroStyle;
+      if (part === 'skin' || part === 'hair' || part === 'outfit') {
+        state.heroStyle[part] = hex;
+        rebuildHeroRig();
+        spawnParticles(player.x, player.y + 1.5, player.z, hex, 14);
+        scheduleSave();
+      }
+    },
+
+    selectOrBuyHeroHat(hatId) {
+      const hat = Data.HERO_HATS.find(h => h.id === hatId);
+      if (!hat) return { ok: false, msg: 'Предмет не найден' };
+      const owned = state.heroStyle.ownedHats || ['none'];
+      if (!owned.includes(hatId)) {
+        if (state.coins < hat.cost) {
+          return { ok: false, msg: `Нужно ${hat.cost} монет! Зарабатывай в заданиях или мини-играх.` };
+        }
+        state.coins -= hat.cost;
+        owned.push(hatId);
+        state.heroStyle.ownedHats = owned;
+      }
+      state.heroStyle.hat = hatId;
+      rebuildHeroRig();
+      spawnParticles(player.x, player.y + 2.0, player.z, hat.color, 20);
+      saveNow();
+      return { ok: true, msg: hatId === 'none' ? 'Головной убор снят' : `Надето: ${hat.name}!` };
+    },
+
+    selectOrBuyPetAccessory(accId) {
+      const entry = getActivePetEntry();
+      if (!entry) return { ok: false, msg: 'Сначала выбери питомца!' };
+      const acc = Data.PET_ACCESSORIES.find(a => a.id === accId);
+      if (!acc) return { ok: false, msg: 'Украшение не найдено' };
+      const owned = state.ownedPetAccessories || ['none'];
+      if (!owned.includes(accId)) {
+        if (state.coins < acc.cost) {
+          return { ok: false, msg: `Нужно ${acc.cost} монет!` };
+        }
+        state.coins -= acc.cost;
+        owned.push(accId);
+        state.ownedPetAccessories = owned;
+      }
+      entry.accessory = accId;
+      spawnParticles(companion.x, companion.y + 1.8, companion.z, acc.color, 20);
+      saveNow();
+      return { ok: true, msg: accId === 'none' ? 'Украшение снято' : `Питомец надел: ${acc.name}!` };
+    },
+
+    trackStation(stationId) {
+      trackedStationId = stationId;
+      UI.refreshAll();
+    },
+
+    equipPet(uid) {
+      const found = state.ownedPets.find(p => p.uid === uid);
+      if (!found) return;
+      state.equippedPetUid = uid;
+      if (!found.canRide && player.isRiding) player.isRiding = false;
+      if (!found.canFly && player.isFlying) {
+        player.isFlying = false;
+        player.y = 0.25;
+      }
+      UI.updateMovementHud(player.isRiding, player.isFlying);
+      UI.refreshAll();
+      scheduleSave();
+    },
+
+    setRide(val) {
+      const entry = getActivePetEntry();
+      if (!entry) { UI.showToast('Сначала выбери питомца!', 'violet'); return; }
+      if (val && !entry.canRide) {
+        UI.showToast('Нужно Зелье Райда (R) — 2 500 монет!', 'violet');
+        UI.openModal('potions');
+        return;
+      }
+      player.isRiding = val;
+      if (!val) player.isFlying = false;
+      UI.updateMovementHud(player.isRiding, player.isFlying);
+    },
+
+    toggleRide() { this.setRide(!player.isRiding); },
+
+    setFly(val) {
+      const entry = getActivePetEntry();
+      if (!entry) { UI.showToast('Сначала выбери питомца!', 'violet'); return; }
+      if (val && !entry.canFly) {
+        UI.showToast('Нужно Зелье Полёта (F) — 4 500 монет!', 'violet');
+        UI.openModal('potions');
+        return;
+      }
+      player.isFlying = val;
+      if (val) {
+        player.isRiding = true;
+        if (player.y < 3.6) player.y = 4.6;
+        player.vy = 2.0;
+        Audio.playFlap();
+      }
+      UI.updateMovementHud(player.isRiding, player.isFlying);
+    },
+
+    toggleFly() { this.setFly(!player.isFlying); },
+
+    triggerBoost() {
+      if (player.boostCooldown > 0) return;
+      player.boostTimer = 1.65;
+      player.boostCooldown = 3.2;
+      Audio.playBoost();
+      spawnParticles(player.x, player.y + 1.0, player.z, '#38BDF8', 18);
+    },
+
+    setVerticalInput(dir) {
+      player.verticalInput = dir;
+      if (dir > 0 && !player.isFlying && player.y <= 0.35) {
+        player.vy = 10.8;
+        Audio.playClick();
+      }
+    },
+
+    enterNearbyStation() {
+      if (!nearbyStation) return;
+      if (nearbyStation.modal) {
+        UI.openModal(nearbyStation.modal);
+      } else {
+        UI.showToast(nearbyStation.name + ': приходи сюда, когда появится нужное задание!', 'violet');
+      }
+    },
+
+    getEggWeights(egg) {
+      const raw = egg.pool.map(pid => {
+        const r = Data.getRarity(Data.getPetById(pid).rarity);
+        let w = r.baseChance;
+        if (state.luckActive) w = (r.id === 'common' || r.id === 'uncommon') ? w * 0.6 : w * 1.55;
+        return w;
+      });
+      const sum = raw.reduce((a, b) => a + b, 0);
+      return raw.map(w => (w / sum) * 100);
+    },
+
+    canHatchEgg(egg) {
+      if (state.ownedPets.length >= 150) return { ok: false, msg: 'Инвентарь переполнен (150)!' };
+      if (state.coins < egg.cost) return { ok: false, msg: `Нужно ${egg.cost} монет! Выполняй задания или мини-игры.` };
+      return { ok: true };
+    },
+
+    hatchEgg(egg) {
+      state.coins -= egg.cost;
+      const weights = this.getEggWeights(egg);
+      let roll = Math.random() * 100;
+      let pickedId = egg.pool[0];
+      for (let i = 0; i < egg.pool.length; i++) {
+        roll -= weights[i];
+        if (roll <= 0) { pickedId = egg.pool[i]; break; }
+      }
+      const entry = makePetEntry(pickedId, 0, false, false, 'none');
+      state.ownedPets.unshift(entry);
+      if (!state.equippedPetUid) state.equippedPetUid = entry.uid;
+      state.stats.eggsHatched = (state.stats.eggsHatched || 0) + 1;
+      grantPlayerXp(40);
+      saveNow();
+      return entry;
+    },
+
+    /* NEON & MEGA NEON FUSION SYSTEM (ONLY INSIDE 3D NEON CAVE) */
+    fuseNeon(petId, targetTier) {
+      const reqTier = targetTier - 1;
+      const eligible = state.ownedPets.filter(p =>
+        p.petId === petId && (p.neonTier || 0) === reqTier && Data.getStageInfo(p).isFullGrown
+      );
+      if (eligible.length < 4) {
+        return { ok: false, msg: 'Нужно 4 одинаковых Фулл Гровн питомца!' };
+      }
+      const consumed = eligible.slice(0, 4);
+      const consumedUids = new Set(consumed.map(c => c.uid));
+      const keepRide = consumed.some(c => c.canRide);
+      const keepFly = consumed.some(c => c.canFly);
+      const keepAcc = (consumed.find(c => c.accessory && c.accessory !== 'none') || {}).accessory || 'none';
+
+      state.ownedPets = state.ownedPets.filter(p => !consumedUids.has(p.uid));
+      const fused = makePetEntry(petId, targetTier, keepRide, keepFly, keepAcc);
+      state.ownedPets.unshift(fused);
+      state.equippedPetUid = fused.uid;
+      state.stats.neonsMade = (state.stats.neonsMade || 0) + 1;
+      grantPlayerXp(targetTier === 2 ? 400 : 180);
+
+      const pet = Data.getPetById(petId);
+      spawnParticles(player.x, player.y + 2.0, player.z, targetTier === 2 ? '#FF3B8D' : pet.neonColor, 40);
+      saveNow();
+      return { ok: true, entry: fused };
+    },
+
+    buyLuck() {
+      if (state.luckActive) return { ok: false, msg: 'x2 Удача уже активна!' };
+      if (state.coins < 1800) return { ok: false, msg: 'Нужно 1 800 монет!' };
+      state.coins -= 1800;
+      state.luckActive = true;
+      saveNow();
+      return { ok: true };
+    },
+
+    buyPotion(id) {
+      const p = Data.POTIONS.find(x => x.id === id);
+      if (!p) return { ok: false, msg: 'Ошибка зелья' };
+      if (state.coins < p.costCoins) return { ok: false, msg: `Нужно ${p.costCoins} монет!` };
+      state.coins -= p.costCoins;
+      state.potions[id] = (state.potions[id] || 0) + 1;
+      saveNow();
+      return { ok: true };
+    },
+
+    usePotion(id) {
+      if ((state.potions[id] || 0) <= 0) return { ok: false, msg: 'Сначала купи это зелье!' };
+      if (id === 'luck') {
+        state.potions.luck -= 1;
+        state.luckActive = true;
+        saveNow();
+        return { ok: true, msg: 'Эликсир x2 Удачи активирован!' };
+      }
+      const entry = getActivePetEntry();
+      if (!entry) return { ok: false, msg: 'Нет активного питомца!' };
+      const pet = Data.getPetById(entry.petId);
+      if (id === 'ride') {
+        if (entry.canRide) return { ok: false, msg: 'Этот питомец уже умеет возить (R)!' };
+        state.potions.ride -= 1;
+        entry.canRide = true;
+        state.stats.potionsFed = (state.stats.potionsFed || 0) + 1;
+        spawnParticles(companion.x, companion.y + 1.5, companion.z, '#FBBF24', 24);
+        saveNow();
+        return { ok: true, msg: `${pet.name} выпил Зелье Райда (R)!` };
+      }
+      if (id === 'fly') {
+        if (entry.canFly) return { ok: false, msg: 'Этот питомец уже умеет летать (F)!' };
+        state.potions.fly -= 1;
+        entry.canFly = true;
+        state.stats.potionsFed = (state.stats.potionsFed || 0) + 1;
+        spawnParticles(companion.x, companion.y + 1.5, companion.z, '#E879F9', 26);
+        saveNow();
+        return { ok: true, msg: `${pet.name} выпил Зелье Полёта (F)!` };
+      }
+      return { ok: false, msg: 'Неизвестное зелье' };
+    },
+
+    buyShopItem(itemId) {
+      const item = Data.SHOP_ITEMS.find(i => i.id === itemId);
+      if (!item) return { ok: false, msg: 'Товар не найден' };
+      if (state.coins < item.cost) return { ok: false, msg: `Не хватает монет (нужно ${item.cost})!` };
+      state.coins -= item.cost;
+      if (item.reward.gems) state.gems += item.reward.gems;
+      if (item.reward.ridePotions) state.potions.ride += item.reward.ridePotions;
+      if (item.reward.flyPotions) state.potions.fly += item.reward.flyPotions;
+      if (item.reward.luckPotions) state.potions.luck += item.reward.luckPotions;
+      saveNow();
+      return { ok: true, msg: 'Куплено: ' + item.title };
+    },
+
+    claimQuest(qId) {
+      const q = Data.QUEST_TEMPLATES.find(x => x.id === qId);
+      if (!q || state.claimedQuests.includes(qId)) return { ok: false };
+      if ((state.stats[q.stat] || 0) < q.target) return { ok: false };
+      state.claimedQuests.push(qId);
+      state.coins += q.rewardCoins;
+      state.gems += q.rewardGems;
+      grantPlayerXp(q.rewardXp);
+      saveNow();
+      return { ok: true, msg: `Награда: +${q.rewardCoins} монет, +${q.rewardGems} кристаллов!` };
+    },
+
+    updateSetting(key, val) {
+      state.settings[key] = val;
+      if (key === 'sfx' || key === 'music') Audio.setSettings(state.settings.sfx, state.settings.music);
+      if (key === 'highQuality') renderer.setHighQuality(val);
+      scheduleSave();
+    },
+
+    teleportToPlaza() {
+      player.x = 0; player.y = 0.25; player.z = 22;
+      player.vy = 0; player.isFlying = false;
+      companion.x = 2.5; companion.z = 23.5;
+      UI.updateMovementHud(player.isRiding, false);
+    },
+
+    resetProgress() {
+      if (window.AndroidBridge && typeof window.AndroidBridge.clearState === 'function') {
+        window.AndroidBridge.clearState();
+      }
+      const keepId = state.playerId;
+      const keepNick = state.nickname;
+      state = Data.createDefaultState();
+      state.saveVersion = 5;
+      state.playerId = keepId;
+      state.nickname = keepNick;
+      ensureOnlineAndPs99Defaults();
+      rebuildHeroRig();
+      player.x = 0; player.y = 0.25; player.z = 22;
+      player.isRiding = false; player.isFlying = false;
+      trackedStationId = null;
+      activeCare = null;
+      UI.updateCareProgress(null);
+      UI.updateMovementHud(false, false);
+      saveNow();
+      UI.refreshAll();
+      if (mode === 'play') UI.openModal('starter');
+      UI.showToast('Новая игра начата!', 'violet');
+    }
+  };
+
+  /* ==================== INPUT HANDLERS ==================== */
+  function setupInputs() {
+    const canvas = document.getElementById('gameCanvas');
+    const joyZone = document.getElementById('joystickZone');
+    const joyKnob = document.getElementById('joystickKnob');
+
+    const updateJoy = (cx, cy) => {
+      const rect = joyZone.getBoundingClientRect();
+      const ox = rect.left + rect.width / 2;
+      const oy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = cx - ox, dy = cy - oy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joy.dx = dx / maxR;
+      joy.dy = dy / maxR;
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    };
+
+    joyZone.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      Audio.unlock();
+      joy.active = true;
+      joy.id = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', e => {
+      if (!joy.active || e.pointerId !== joy.id) return;
+      updateJoy(e.clientX, e.clientY);
+    });
+    const endJoy = e => {
+      if (e.pointerId !== joy.id) return;
+      joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    };
+    joyZone.addEventListener('pointerup', endJoy);
+    joyZone.addEventListener('pointercancel', endJoy);
+
+    canvas.addEventListener('pointerdown', e => {
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99') return;
+      Audio.unlock();
+      camDrag.active = true;
+      camDrag.id = e.pointerId;
+      camDrag.lastX = e.clientX;
+      camDrag.lastY = e.clientY;
+      if (mode === 'menu') menuAutoSpin = false;
+    });
+    window.addEventListener('pointermove', e => {
+      if (!camDrag.active || e.pointerId !== camDrag.id) return;
+      const dx = e.clientX - camDrag.lastX;
+      const dy = e.clientY - camDrag.lastY;
+      camDrag.lastX = e.clientX;
+      camDrag.lastY = e.clientY;
+      const sens = 0.0068 * (state.settings.camSens || 1.0);
+      if (mode === 'menu') {
+        menuOrbitYaw -= dx * sens;
+        menuOrbitPitch = Math.max(0.08, Math.min(0.72, menuOrbitPitch + dy * sens * 0.7));
+      } else if (mode === 'play') {
+        camYaw -= dx * sens;
+        camPitch = Math.max(0.10, Math.min(0.88, camPitch + dy * sens * 0.7));
+      }
+    });
+    const endDrag = e => { if (e.pointerId === camDrag.id) camDrag.active = false; };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (mode === 'play' && !UI.getActiveModal()) {
+        if (e.code === 'KeyF') gameApi.toggleFly();
+        if (e.code === 'KeyR') gameApi.toggleRide();
+        if (e.code === 'KeyM') UI.openModal('bigmap');
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') gameApi.triggerBoost();
+        if (e.code === 'Space' && !player.isFlying && player.y <= 0.35) player.vy = 10.8;
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+    window.addEventListener('resize', () => { if (renderer) renderer.resize(); });
+  }
+
+  /* ==================== SIMULATION UPDATE ==================== */
+  function updateSimulation(dt, timeSec) {
+    if (mode === 'ps99') return;
+    if (mode === 'hub' || mode === 'menu') {
+      if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
+      if (mode === 'menu' && Math.random() < dt * 10) {
+        const sp = gameApi.getShowcasePet();
+        spawnParticles((Math.random() - 0.5) * 4, 3.8 + Math.random() * 2, 16 + (Math.random() - 0.5) * 4, sp.neonColor, 1);
+      }
+    } else if (!UI.getActiveModal()) {
+      const activeEntry = getActivePetEntry();
+      const pet = activeEntry ? Data.getPetById(activeEntry.petId) : null;
+
+      let ix = joy.dx, iy = joy.dy;
+      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+      const mag = Math.hypot(ix, iy);
+      if (mag > 1) { ix /= mag; iy /= mag; }
+
+      if (player.boostTimer > 0) player.boostTimer = Math.max(0, player.boostTimer - dt);
+      if (player.boostCooldown > 0) player.boostCooldown = Math.max(0, player.boostCooldown - dt);
+
+      const baseSpeed = player.isFlying
+        ? (pet ? pet.flySpeed : 28)
+        : (player.isRiding ? (pet ? pet.speed : 22) : 18.5);
+      const boostMul = player.boostTimer > 0 ? 1.65 : 1.0;
+
+      if (mag > 0.08) {
+        const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+        const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+        const moveX = rightX * ix - fwdX * iy;
+        const moveZ = rightZ * ix - fwdZ * iy;
+        const moveLen = Math.hypot(moveX, moveZ) || 1;
+        const nx = moveX / moveLen, nz = moveZ / moveLen;
+        const spd = baseSpeed * boostMul * Math.min(1, mag);
+        player.x += nx * spd * dt;
+        player.z += nz * spd * dt;
+        player.speed = spd;
+        player.walkCycle += dt * (player.isRiding ? 11 : 10);
+
+        const targetYaw = Math.atan2(nx, nz);
+        let diff = targetYaw - player.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.yaw += diff * Math.min(1, dt * 11);
+      } else {
+        player.speed *= Math.max(0, 1 - dt * 10);
+      }
+
+      // Vertical physics
+      let vIn = player.verticalInput;
+      if (keys['Space']) vIn = 1;
+      if (keys['KeyC'] || keys['ControlLeft']) vIn = -1;
+
+      if (player.isFlying) {
+        const targetVy = vIn * 17.5;
+        player.vy += (targetVy - player.vy) * Math.min(1, dt * 7);
+        player.y += player.vy * dt;
+        if (player.y < 1.8) { player.y = 1.8; player.vy = 0; }
+        if (player.y > 76) { player.y = 76; player.vy = 0; }
+      } else {
+        player.vy -= 26 * dt;
+        player.y += player.vy * dt;
+        if (player.y <= 0.25) { player.y = 0.25; player.vy = 0; }
+      }
+
+      const maxR = World.WORLD_RADIUS - 5;
+      const distFromOrigin = Math.hypot(player.x, player.z);
+      if (distFromOrigin > maxR) {
+        player.x = (player.x / distFromOrigin) * maxR;
+        player.z = (player.z / distFromOrigin) * maxR;
+      }
+
+      // Companion pet smooth following & trotting
+      if (player.isRiding) {
+        companion.x = player.x;
+        companion.y = player.y;
+        companion.z = player.z;
+        companion.yaw = player.yaw;
+        companion.walkCycle = player.walkCycle;
+      } else {
+        const desiredX = player.x - Math.sin(player.yaw) * 3.1 + Math.cos(player.yaw) * 1.4;
+        const desiredZ = player.z - Math.cos(player.yaw) * 3.1 - Math.sin(player.yaw) * 1.4;
+        const dx = desiredX - companion.x;
+        const dz = desiredZ - companion.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.25) {
+          const step = Math.min(d, Math.max(12, player.speed * 1.15) * dt);
+          companion.x += (dx / d) * step;
+          companion.z += (dz / d) * step;
+          companion.yaw = Math.atan2(dx, dz);
+          companion.walkCycle += dt * 12;
+        }
+        companion.y = 0.25;
+      }
+
+      // Neon & Mega Neon magical stardust sparkles
+      if (activeEntry && (activeEntry.neonTier || 0) > 0 && Math.random() < dt * (activeEntry.neonTier === 2 ? 14 : 7)) {
+        const col = activeEntry.neonTier === 2 ? getRainbowHex(timeSec) : pet.neonColor;
+        spawnParticles(companion.x, companion.y + 1.0, companion.z, col, 1);
+      }
+
+      // Sky Flight Rings
+      if (player.isFlying) {
+        for (const ring of worldData.skyRings) {
+          if (ring.cooldown > 0) { ring.cooldown -= dt; continue; }
+          if (Math.hypot(player.x - ring.x, player.y - ring.y, player.z - ring.z) < 6.4) {
+            ring.cooldown = 12;
+            state.coins += 65;
+            state.gems += 5;
+            state.stats.ringsPassed = (state.stats.ringsPassed || 0) + 1;
+            grantPlayerXp(28);
+            Audio.playCoin();
+            spawnParticles(ring.x, ring.y, ring.z, '#FBBF24', 24);
+            UI.showToast('Кольцо полёта! +65 монет, +5 кристаллов', 'gold');
+            UI.refreshAll();
+            scheduleSave();
+          }
+        }
+      }
+
+      if (state.starterChosen && state.activeNeeds.length < 3) {
+        needSpawnTimer -= dt;
+        if (needSpawnTimer <= 0) {
+          spawnRandomNeed();
+          needSpawnTimer = 15 + Math.random() * 7;
+        }
+      }
+
+      // Check Station Proximity (including 3D Neon Cave & 3D Style Boutique!)
+      nearbyStation = null;
+      let matchedNeed = null;
+      for (const st of worldData.stations) {
+        const d = Math.hypot(player.x - st.x, player.z - st.z);
+        if (d < st.radius && player.y < 8) {
+          nearbyStation = st;
+          for (const nId of state.activeNeeds) {
+            if (st.needIds && st.needIds.includes(nId)) {
+              matchedNeed = Data.NEED_TYPES.find(t => t.id === nId);
+              break;
+            }
+          }
+          break;
+        }
+      }
+
+      if (matchedNeed) {
+        if (!activeCare || activeCare.need.id !== matchedNeed.id) {
+          activeCare = { need: matchedNeed, pct: 0 };
+        }
+        activeCare.pct = Math.min(100, activeCare.pct + dt * 44);
+        UI.updateCareProgress(activeCare);
+        if (Math.random() < dt * 10) {
+          spawnParticles(companion.x, companion.y + 1.4, companion.z, matchedNeed.color, 1);
+        }
+        if (activeCare.pct >= 100) {
+          const doneId = activeCare.need.id;
+          activeCare = null;
+          UI.updateCareProgress(null);
+          completeNeed(doneId);
+        }
+      } else if (activeCare) {
+        activeCare = null;
+        UI.updateCareProgress(null);
+      }
+
+      UI.updatePortalPrompt(nearbyStation);
+
+      distanceRefreshTimer -= dt;
+      if (distanceRefreshTimer <= 0) {
+        distanceRefreshTimer = 0.45;
+        if (state.activeNeeds.length > 0) UI.refreshAll();
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
+      pt.vy -= 2.4 * dt; pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  /* ==================== RENDERING ==================== */
+  const matWorld = Mat4.create();
+  const matTemp = Mat4.create();
+  const matChild = Mat4.create();
+
+  function drawPetRig(rig, px, py, pz, yaw, pitch, flap, swing, showWings, neonMode, neonColor, accessoryId) {
+    Mat4.fromTRS(matTemp, px, py, pz, pitch, yaw, 0, 1, 1, 1);
+    renderer.drawMesh(rig.body, matTemp, neonMode, neonColor);
+
+    if (rig.legsA) {
+      Mat4.fromTRS(matChild, 0, 0.35, 0, swing, 0, 0, 1, 1, 1);
+      const mLegA = Mat4.create();
+      Mat4.multiply(mLegA, matTemp, matChild);
+      Mat4.fromTRS(matChild, 0, -0.35, 0, 0, 0, 0, 1, 1, 1);
+      Mat4.multiply(mLegA, mLegA, matChild);
+      renderer.drawMesh(rig.legsA, mLegA, neonMode, neonColor);
+    }
+    if (rig.legsB) {
+      Mat4.fromTRS(matChild, 0, 0.35, 0, -swing, 0, 0, 1, 1, 1);
+      const mLegB = Mat4.create();
+      Mat4.multiply(mLegB, matTemp, matChild);
+      Mat4.fromTRS(matChild, 0, -0.35, 0, 0, 0, 0, 1, 1, 1);
+      Mat4.multiply(mLegB, mLegB, matChild);
+      renderer.drawMesh(rig.legsB, mLegB, neonMode, neonColor);
+    }
+
+    if (showWings && rig.wingL && rig.wingR) {
+      const mWL = Mat4.create();
+      Mat4.fromTRS(matChild, -rig.wingX, rig.wingY, 0, 0, 0, flap, 1, 1, 1);
+      Mat4.multiply(mWL, matTemp, matChild);
+      renderer.drawMesh(rig.wingL, mWL, neonMode, neonColor);
+
+      const mWR = Mat4.create();
+      Mat4.fromTRS(matChild, rig.wingX, rig.wingY, 0, 0, 0, -flap, 1, 1, 1);
+      Mat4.multiply(mWR, matTemp, matChild);
+      renderer.drawMesh(rig.wingR, mWR, neonMode, neonColor);
+    }
+    if (rig.tail) {
+      const mTail = Mat4.create();
+      Mat4.fromTRS(matChild, 0, rig.tailY, rig.tailZ, 0, Math.sin(swing * 2.2) * 0.32, 0, 1, 1, 1);
+      Mat4.multiply(mTail, matTemp, matChild);
+      renderer.drawMesh(rig.tail, mTail, neonMode, neonColor);
+    }
+
+    // LIVE 3D Pet Accessory rendered right onto the pet!
+    if (accessoryId && accessoryId !== 'none' && props && props.petAccessories && props.petAccessories[accessoryId]) {
+      const mAcc = Mat4.create();
+      const ay = accessoryId === 'wings_cape' ? (rig.accY - 0.65) : rig.accY;
+      const az = accessoryId === 'wings_cape' ? -0.35 : rig.accZ;
+      Mat4.fromTRS(matChild, 0, ay, az, 0, 0, 0, 1, 1, 1);
+      Mat4.multiply(mAcc, matTemp, matChild);
+      renderer.drawMesh(props.petAccessories[accessoryId], mAcc);
+    }
+  }
+
+  function getRemoteHeroRig(outfitHex, hatId) {
+    const safeOutfit = /^#[0-9A-Fa-f]{6}$/.test(outfitHex || '') ? outfitHex : '#3B82F6';
+    const safeHat = Data.HERO_HATS.some(h => h.id === hatId) ? hatId : 'none';
+    const key = safeOutfit + '|' + safeHat;
+    if (!remoteHeroRigCache[key]) {
+      const keysArr = Object.keys(remoteHeroRigCache);
+      if (keysArr.length > 24) delete remoteHeroRigCache[keysArr[0]];
+      remoteHeroRigCache[key] = World.buildHeroRig(renderer, {
+        skin: '#F5CFA6',
+        hair: '#1E1B4B',
+        outfit: safeOutfit,
+        hat: safeHat
+      });
+    }
+    return remoteHeroRigCache[key];
+  }
+
+  function renderScene(timeSec) {
+    if (mode === 'ps99') return;
+    let eye, target;
+    if (mode === 'hub' || mode === 'menu') {
+      const pivot = [0, 3.4, 15];
+      const radius = mode === 'hub' ? 24.0 : 16.5;
+      eye = [
+        pivot[0] + Math.sin(menuOrbitYaw) * Math.cos(menuOrbitPitch) * radius,
+        pivot[1] + Math.sin(menuOrbitPitch) * radius + 3.0,
+        pivot[2] + Math.cos(menuOrbitYaw) * Math.cos(menuOrbitPitch) * radius
+      ];
+      target = [0, 3.0, 5];
+    } else {
+      const camDist = player.isFlying ? 19.5 : 15.0;
+      eye = [
+        player.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+        Math.max(2.2, player.y + 3.0 + Math.sin(camPitch) * camDist),
+        player.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+      ];
+      target = [player.x, player.y + 2.3, player.z];
+    }
+
+    renderer.beginFrame(eye, target, timeSec);
+
+    // 1. Huge Static Island + All 9 Districts (including Neon Cave & Style Boutique!)
+    Mat4.identity(matWorld);
+    renderer.drawMesh(worldData.staticMesh, matWorld);
+
+    // 2. Sky Rings
+    for (const ring of worldData.skyRings) {
+      if (ring.cooldown > 0) continue;
+      Mat4.fromTRS(matTemp, ring.x, ring.y + Math.sin(timeSec * 2 + ring.id) * 0.7, ring.z, 0, ring.rotY + timeSec * 0.5, 0, 1, 1, 1);
+      renderer.drawMesh(props.skyRingMesh, matTemp);
+    }
+
+    // 3. Tall Golden Task Beacons + Cyan Map Waypoint Beacon
+    const needStations = new Set((state.activeNeeds || []).map(id => {
+      const n = Data.NEED_TYPES.find(t => t.id === id);
+      return n ? n.stationId : '';
+    }));
+    worldData.stations.forEach(st => {
+      const isNeed = needStations.has(st.id);
+      const isTracked = trackedStationId === st.id;
+      if (isNeed) {
+        const pulse = 1.0 + Math.sin(timeSec * 4.2) * 0.08;
+        Mat4.fromTRS(matTemp, st.x, 0.25, st.z, 0, timeSec * 1.4, 0, pulse, 1, pulse);
+        renderer.drawMesh(props.taskBeaconMesh, matTemp);
+      } else if (isTracked) {
+        const pulse = 1.0 + Math.sin(timeSec * 3.5) * 0.07;
+        Mat4.fromTRS(matTemp, st.x, 0.25, st.z, 0, timeSec * 1.2, 0, pulse, 1, pulse);
+        renderer.drawMesh(props.waypointBeaconMesh, matTemp);
+      }
+    });
+
+    // 4. Showcase OR Live Player + Articulated Companion Pet + Accessories + Overhead Nameplate
+    if (mode !== 'play') {
+      const activeEntry = getActivePetEntry();
+      const pet = gameApi.getShowcasePet();
+      const rig = getPetRig(pet.id);
+      const bob = Math.sin(timeSec * 2.2) * 0.5;
+      const flap = Math.sin(timeSec * 5.2) * 0.48 + 0.14;
+      const neonMode = activeEntry ? (activeEntry.neonTier || 0) : (pet.rarity === 'secret' ? 2 : pet.rarity === 'mythic' ? 1 : 0);
+      const accId = activeEntry ? (activeEntry.accessory || 'none') : 'none';
+      drawPetRig(rig, 0, 3.0 + bob, 16, Math.sin(timeSec * 0.45) * 0.4, 0, flap, Math.sin(timeSec * 3.5) * 0.16, rig.hasNaturalWings || (activeEntry && activeEntry.canFly), neonMode, pet.neonColor, accId);
+      UI.updateOverheadTag(null, null, false);
+    } else {
+      const activeEntry = getActivePetEntry();
+      const heroWalkSwing = player.speed > 0.6 && !player.isRiding ? Math.sin(player.walkCycle) * 0.55 : 0;
+
+      Mat4.fromTRS(matTemp, player.x, 0.22, player.z, 0, 0, 0, 1.0, 1, 1.0);
+      renderer.drawMesh(props.shadowMesh, matTemp);
+
+      if (trackedStationId) {
+        const targetSt = World.getStationById(trackedStationId);
+        const adx = targetSt.x - player.x, adz = targetSt.z - player.z;
+        if (Math.hypot(adx, adz) > 13) {
+          const arrowYaw = Math.atan2(adx, adz);
+          Mat4.fromTRS(matTemp, player.x + Math.sin(arrowYaw) * 3.8, player.y + 1.8 + Math.sin(timeSec * 5) * 0.22, player.z + Math.cos(arrowYaw) * 3.8, 0, arrowYaw, 0, 1.15, 1.15, 1.15);
+          renderer.drawMesh(props.navArrowMesh, matTemp);
+        }
+      }
+
+      if (activeEntry) {
+        const pet = Data.getPetById(activeEntry.petId);
+        const rig = getPetRig(pet.id);
+        const neonMode = activeEntry.neonTier || 0;
+        const petBob = player.isFlying
+          ? Math.sin(timeSec * 3.6) * 0.32
+          : (Math.abs(Math.sin(companion.walkCycle)) * (player.speed > 0.5 || !player.isRiding ? 0.16 : 0.04));
+        const flap = player.isFlying ? Math.sin(timeSec * 8.2) * 0.68 + 0.16 : Math.sin(timeSec * 3.0) * 0.16;
+        const showWings = rig.hasNaturalWings || (activeEntry.canFly && player.isFlying);
+        const pitch = player.isFlying ? -player.vy * 0.015 : 0;
+        const legSwing = player.isFlying ? 0.25 : Math.sin(companion.walkCycle) * 0.52;
+
+        if (!player.isRiding) {
+          Mat4.fromTRS(matTemp, companion.x, 0.22, companion.z, 0, 0, 0, 0.85, 1, 0.85);
+          renderer.drawMesh(props.shadowMesh, matTemp);
+        }
+
+        const petDrawY = companion.y + petBob;
+        drawPetRig(rig, companion.x, petDrawY, companion.z, companion.yaw, pitch, flap, legSwing, showWings, neonMode, pet.neonColor, activeEntry.accessory || 'none');
+
+        const tagScreen = renderer.projectToScreen(companion.x, petDrawY + rig.tagY, companion.z);
+        UI.updateOverheadTag(tagScreen, activeEntry, mode === 'play');
+
+        const heroY = player.isRiding ? (petDrawY + rig.riderY - 0.52) : player.y;
+        const heroScale = player.isRiding ? 0.92 : 1.0;
+        Mat4.fromTRS(matTemp, player.x, heroY, player.z, 0, player.yaw, 0, heroScale, heroScale, heroScale);
+        renderer.drawMesh(props.heroMesh, matTemp);
+
+        const mHA = Mat4.create();
+        Mat4.fromTRS(matChild, 0, 0.9, 0, heroWalkSwing, 0, 0, 1, 1, 1);
+        Mat4.multiply(mHA, matTemp, matChild);
+        Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
+        Mat4.multiply(mHA, mHA, matChild);
+        renderer.drawMesh(props.heroLimbsA, mHA);
+
+        const mHB = Mat4.create();
+        Mat4.fromTRS(matChild, 0, 0.9, 0, -heroWalkSwing, 0, 0, 1, 1, 1);
+        Mat4.multiply(mHB, matTemp, matChild);
+        Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
+        Mat4.multiply(mHB, mHB, matChild);
+        renderer.drawMesh(props.heroLimbsB, mHB);
+      } else {
+        Mat4.fromTRS(matTemp, player.x, player.y, player.z, 0, player.yaw, 0, 1, 1, 1);
+        renderer.drawMesh(props.heroMesh, matTemp);
+        renderer.drawMesh(props.heroLimbsA, matTemp);
+        renderer.drawMesh(props.heroLimbsB, matTemp);
+        UI.updateOverheadTag(null, null, false);
+      }
+
+      // 5. Render Live Remote Online Players (Supabase) in 3D World!
+      const remoteList = Online ? Online.getRemotePlayers(state.playerId) : [];
+      for (const rp of remoteList) {
+        if (rp.game_mode !== 'adopt') continue;
+        const id = rp.player_id;
+        const tx = Math.max(-175, Math.min(175, Number(rp.x) || 0));
+        const ty = Math.max(0.25, Math.min(80, Number(rp.y) || 0.25));
+        const tz = Math.max(-175, Math.min(175, Number(rp.z) || 0));
+        const tyaw = Number(rp.yaw) || 0;
+        if (!remoteInterp[id]) {
+          remoteInterp[id] = { x: tx, y: ty, z: tz, yaw: tyaw };
+        } else {
+          const ri = remoteInterp[id];
+          ri.x += (tx - ri.x) * 0.14;
+          ri.y += (ty - ri.y) * 0.14;
+          ri.z += (tz - ri.z) * 0.14;
+          ri.yaw += (tyaw - ri.yaw) * 0.16;
+        }
+        const ri = remoteInterp[id];
+        const rHero = getRemoteHeroRig(rp.hero_outfit, rp.hero_hat);
+        Mat4.fromTRS(matTemp, ri.x, 0.22, ri.z, 0, 0, 0, 1.0, 1, 1.0);
+        renderer.drawMesh(props.shadowMesh, matTemp);
+
+        Mat4.fromTRS(matTemp, ri.x, ri.y, ri.z, 0, ri.yaw, 0, 1, 1, 1);
+        renderer.drawMesh(rHero.heroMesh, matTemp);
+        renderer.drawMesh(rHero.heroLimbsA, matTemp);
+        renderer.drawMesh(rHero.heroLimbsB, matTemp);
+
+        if (rp.pet_id) {
+          const rPet = Data.getPetById(rp.pet_id);
+          if (rPet) {
+            const rRig = getPetRig(rPet.id);
+            const rpx = ri.x - Math.sin(ri.yaw) * 3.0 + Math.cos(ri.yaw) * 1.3;
+            const rpz = ri.z - Math.cos(ri.yaw) * 3.0 - Math.sin(ri.yaw) * 1.3;
+            const rNeon = Math.max(0, Math.min(2, Number(rp.pet_neon) || 0));
+            drawPetRig(rRig, rpx, 0.25 + Math.abs(Math.sin(timeSec * 4)) * 0.08, rpz, ri.yaw, 0, Math.sin(timeSec * 3.2) * 0.2, Math.sin(timeSec * 5) * 0.2, rRig.hasNaturalWings, rNeon, rPet.neonColor, 'none');
+          }
+        }
+      }
+
+      UI.drawMinimap(player.x, player.z, player.yaw, worldData.stations, state.activeNeeds, trackedStationId, remoteList);
+    }
+
+    renderer.drawParticles(particles);
+    renderer.endFrame();
+  }
+
+  /* ==================== BOOTSTRAP ==================== */
+  let lastTs = 0;
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - (lastTs || ts)) / 1000);
+    lastTs = ts;
+    const timeSec = ts / 1000;
+    if (mode === 'ps99' && PS99) {
+      PS99.updateAndRender(dt, timeSec);
+    } else {
+      updateSimulation(dt, timeSec);
+      renderScene(timeSec);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  window.DragonRealm = {
+    setSafeInsets(top, right, bottom, left) {
+      const root = document.documentElement;
+      if (!root) return;
+      root.style.setProperty('--safe-top', Math.max(8, top || 0) + 'px');
+      root.style.setProperty('--safe-right', Math.max(8, right || 0) + 'px');
+      root.style.setProperty('--safe-bottom', Math.max(8, bottom || 0) + 'px');
+      root.style.setProperty('--safe-left', Math.max(8, left || 0) + 'px');
+    },
+    handleBack() {
+      const m = UI.getActiveModal();
+      if (m && m !== 'starter') {
+        UI.closeModal();
+      } else if (mode === 'ps99') {
+        if (PS99 && PS99.handleBack()) return;
+        if (PS99) PS99.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'play') {
+        gameApi.returnToMenu();
+      } else if (mode === 'menu') {
+        gameApi.returnToHub();
+      }
+    }
+  };
+
+  function start() {
+    try {
+      loadSave();
+      const canvas = document.getElementById('gameCanvas');
+      renderer = new Renderer(canvas);
+      renderer.setHighQuality(state.settings.highQuality);
+      worldData = World.buildWorld(renderer);
+      props = World.buildPropMeshes(renderer, state.heroStyle);
+      UI.init(gameApi);
+      if (PS99) {
+        PS99.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          getHeroMeshes: () => props,
+          getShadowMesh: () => props && props.shadowMesh,
+          getRemoteHeroRig,
+          scheduleSave,
+          addBonusCoins: gameApi.addBonusCoins,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub,
+          openOnlineModal: gameApi.openOnlineModal
+        });
+      }
+      if (Online) {
+        Online.startLoop(() => {
+          const activeEntry = getActivePetEntry();
+          return {
+            playerId: state.playerId,
+            nickname: state.nickname || 'Игрок',
+            gameMode: mode === 'play' ? 'adopt' : mode === 'ps99' ? 'ps99' : 'hub',
+            x: player.x,
+            y: player.y,
+            z: player.z,
+            yaw: player.yaw,
+            petId: activeEntry ? activeEntry.petId : '',
+            petNeon: activeEntry ? (activeEntry.neonTier || 0) : 0,
+            heroOutfit: (state.heroStyle && state.heroStyle.outfit) || '#3B82F6',
+            heroHat: (state.heroStyle && state.heroStyle.hat) || 'none',
+            coins: Math.floor(state.coins || 0),
+            ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
+            ps99Zone: (state.ps99 && state.ps99.zone) || 1
+          };
+        });
+      }
+      setupInputs();
+      UI.setMode('hub');
+      UI.refreshAll();
+      requestAnimationFrame(frame);
+    } catch (e) {
+      console.error('Game start error:', e);
+    } finally {
+      if (window.AndroidBridge && typeof window.AndroidBridge.onGameReady === 'function') {
+        window.AndroidBridge.onGameReady();
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();

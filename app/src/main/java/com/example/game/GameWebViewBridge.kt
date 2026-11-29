@@ -1,0 +1,125 @@
+package com.example.game
+
+import android.os.Handler
+import android.os.Looper
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+class GameWebViewBridge(
+    private val storageRepository: GameStorageRepository,
+    private val supabaseClient: SupabaseOnlineClient,
+    private val hostViewProvider: () -> View?,
+    private val webViewProvider: () -> WebView?,
+    private val onReady: () -> Unit,
+    private val onScreenUpdate: (String) -> Unit
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val netExecutor = Executors.newFixedThreadPool(2)
+
+    @JavascriptInterface
+    fun loadState(): String {
+        return storageRepository.loadGameState()
+    }
+
+    @JavascriptInterface
+    fun saveState(json: String) {
+        if (json.length <= 200_000) {
+            storageRepository.saveGameState(json)
+        }
+    }
+
+    @JavascriptInterface
+    fun clearState() {
+        storageRepository.clearGameState()
+    }
+
+    @JavascriptInterface
+    fun onGameReady() {
+        mainHandler.post { onReady() }
+    }
+
+    @JavascriptInterface
+    fun onScreenChanged(screen: String) {
+        mainHandler.post { onScreenUpdate(screen) }
+    }
+
+    @JavascriptInterface
+    fun triggerHaptic(kind: String) {
+        mainHandler.post {
+            val view = hostViewProvider() ?: return@post
+            val feedback = when (kind) {
+                "heavy" -> HapticFeedbackConstants.LONG_PRESS
+                "confirm" -> HapticFeedbackConstants.CONFIRM
+                else -> HapticFeedbackConstants.VIRTUAL_KEY
+            }
+            view.performHapticFeedback(feedback)
+        }
+    }
+
+    @JavascriptInterface
+    fun isSupabaseConfigured(): Boolean {
+        return supabaseClient.isConfigured()
+    }
+
+    @JavascriptInterface
+    fun supabaseSyncPresence(payloadJson: String) {
+        netExecutor.execute {
+            val res = supabaseClient.syncPresence(payloadJson)
+            dispatchOnlineEvent("presence", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseFetchLeaderboard() {
+        netExecutor.execute {
+            val res = supabaseClient.fetchLeaderboard()
+            dispatchOnlineEvent("leaderboard", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseFetchChat() {
+        netExecutor.execute {
+            val res = supabaseClient.fetchChat()
+            dispatchOnlineEvent("chat", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseSendChat(playerId: String, nickname: String, gameMode: String, message: String) {
+        netExecutor.execute {
+            val res = supabaseClient.sendChat(playerId, nickname, gameMode, message)
+            dispatchOnlineEvent("chatSent", res)
+            if (res.contains("\"ok\":true")) {
+                val chatRes = supabaseClient.fetchChat()
+                dispatchOnlineEvent("chat", chatRes)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun supabasePushCloudSave(playerId: String, saveJson: String) {
+        netExecutor.execute {
+            val res = supabaseClient.pushCloudSave(playerId, saveJson)
+            dispatchOnlineEvent("cloudSave", res)
+        }
+    }
+
+    private fun dispatchOnlineEvent(eventType: String, payloadJson: String) {
+        val safeType = JSONObject.quote(eventType)
+        val safeJson = JSONObject.quote(payloadJson)
+        mainHandler.post {
+            val wv = webViewProvider() ?: return@post
+            wv.evaluateJavascript(
+                "if (window.SupabaseOnline && window.SupabaseOnline._onNativeEvent) { " +
+                    "window.SupabaseOnline._onNativeEvent($safeType, $safeJson); " +
+                    "}",
+                null
+            )
+        }
+    }
+}

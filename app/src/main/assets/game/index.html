@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Игровой Портал — Драконий Край 3D & Pet Simulator 99</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Live 3D World Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 3D-Projected Floating Overhead Pet Name & Age Tag -->
+    <div id="petOverheadTag" class="pet-overhead-tag hidden" aria-hidden="true">
+      <div class="overhead-top">
+        <span id="overheadPetName" class="overhead-name">Кошка</span>
+        <span id="overheadBadges" class="overhead-badges"></span>
+      </div>
+      <div id="overheadStage" class="overhead-stage">Новорождённый</div>
+      <div class="overhead-xp-track">
+        <div id="overheadXpFill" class="overhead-xp-fill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Atmospheric Vignette for Pre-Menu & Main Menu -->
+    <div id="menuBackdropVignette" class="menu-vignette"></div>
+
+    <!-- ==================== PRE-MENU: MULTI-GAME SELECTOR HUB ==================== -->
+    <section id="gameHubScreen" class="game-hub-screen" aria-label="Выбор игры">
+      <div class="hub-top-bar">
+        <div class="hub-brand">
+          <span class="hub-brand-ic"><span class="svg-ic ic-md" data-icon="gamepad"></span></span>
+          <div class="hub-brand-txt">
+            <strong>ИГРОВОЙ ПОРТАЛ</strong>
+            <small id="hubNickLabel">Игрок</small>
+          </div>
+        </div>
+        <div class="menu-currencies">
+          <button id="btnHubOnline" class="curr-pill curr-online" aria-label="Онлайн Supabase">
+            <span class="svg-ic ic-sm" data-icon="globe"></span>
+            <span id="hubOnlineLabel">Онлайн</span>
+          </button>
+          <div class="curr-pill curr-coin">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="hubCoins">0</span>
+          </div>
+          <div class="curr-pill curr-gem">
+            <span class="svg-ic ic-sm" data-icon="gem"></span>
+            <span id="hubGems">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hub-content">
+        <div class="hub-hero-copy">
+          <h1 class="hub-title">ВЫБЕРИ СВОЮ ИГРУ</h1>
+          <p class="hub-subtitle">Играй онлайн через Supabase с другими игроками, чатом и таблицей лидеров!</p>
+        </div>
+
+        <div class="hub-grid hub-grid-two">
+          <button id="btnLaunchDragonRealm" class="hub-card hub-card-featured">
+            <span class="btn-shine"></span>
+            <div class="hub-card-badge">3D МИР • ADOPT ME</div>
+            <div class="hub-card-icon-wrap hub-ic-dragon">
+              <span class="svg-ic ic-lg" data-icon="crown"></span>
+            </div>
+            <div class="hub-card-info">
+              <h2>Драконий Край 3D</h2>
+              <p>Большой 3D остров, 35 придуманных питомцев, 5 яиц, Неон Пещера, Бутик Стиля и онлайн-игроки!</p>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>Играть 3D</span>
+            </div>
+          </button>
+
+          <button id="btnLaunchPs99" class="hub-card hub-card-ps99">
+            <span class="btn-shine"></span>
+            <div class="hub-card-badge">3D ХИТ • СИМУЛЯТОР 99</div>
+            <div class="hub-card-icon-wrap hub-ic-ps99">
+              <span class="svg-ic ic-lg" data-icon="chest"></span>
+            </div>
+            <div class="hub-card-info">
+              <h2>Pet Simulator 99 3D</h2>
+              <p>Полный 3D мир! 5 биомов, отряд до 15 объёмных 3D питомцев, 3D Босс-Сундуки, яйца x1/x3/x8, Золотые, Радужные и HUGE!</p>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>Играть 3D PS99</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="hub-footer">
+        <span>Supabase Онлайн: живые игроки, общий чат, топ-20 лидеров и облачное сохранение</span>
+      </div>
+    </section>
+
+    <!-- ==================== PET SIMULATOR 99 3D FULLSCREEN HUD ==================== -->
+    <section id="ps99Screen" class="ps99-screen hidden" aria-label="Pet Simulator 99 3D">
+      <!-- Touch layer for tapping 3D breakables & orbiting 3D camera -->
+      <div id="ps99TouchLayer" class="ps99-touch-layer" aria-label="3D Арена Pet Simulator 99"></div>
+      <!-- Transparent 3D-projected HP bars & floating damage numbers -->
+      <canvas id="ps99OverlayCanvas" class="ps99-overlay-canvas"></canvas>
+
+      <div class="ps99-top-bar">
+        <div class="ps99-top-left">
+          <button id="btnPs99Back" class="hud-rect-btn" aria-label="Назад к играм">
+            <span class="svg-ic ic-sm" data-icon="back"></span>
+          </button>
+          <div class="ps99-zone-badge">
+            <strong id="ps99ZoneName">Зона 1: Стартовый Луг</strong>
+            <small>Отряд: <b id="ps99SquadCount">1 / 4</b> • Сила: <b id="ps99Power">4</b></small>
+          </div>
+        </div>
+        <div class="ps99-top-right">
+          <div class="curr-pill curr-coin">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="ps99Coins">0</span>
+          </div>
+          <div class="curr-pill curr-gem">
+            <span class="svg-ic ic-sm" data-icon="gem"></span>
+            <span id="ps99Diamonds">25</span>
+          </div>
+          <button id="btnPs99OpenOnline" class="curr-pill curr-online" aria-label="Онлайн">
+            <span class="svg-ic ic-sm" data-icon="globe"></span>
+            <span id="ps99OnlineCount">Онлайн</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="ps99-controls-strip">
+        <div id="ps99ZonePills" class="ps99-zone-pills"></div>
+        <div class="ps99-strip-actions">
+          <button id="btnPs99AutoFarm" class="ps99-mini-btn active-toggle">Авто-Фарм: ВКЛ</button>
+          <button id="btnPs99UnlockZone" class="ps99-mini-btn ps99-unlock-btn">Открыть Зону 2 (2.2K)</button>
+        </div>
+      </div>
+
+      <div class="ps99-bottom-dock">
+        <div id="ps99JoystickZone" class="ps99-joy-zone" aria-label="Ходьба в 3D PS99">
+          <div class="joystick-base ps99-joy-base">
+            <div id="ps99JoystickKnob" class="joystick-knob ps99-joy-knob"></div>
+          </div>
+        </div>
+
+        <div class="ps99-bottom-bar">
+          <button id="btnPs99OpenEggs" class="ps99-nav-btn ps99-btn-eggs">
+            <span class="svg-ic ic-sm" data-icon="egg"></span>
+            <span>Яйца x8</span>
+          </button>
+          <button id="btnPs99OpenPets" class="ps99-nav-btn ps99-btn-pets">
+            <span class="svg-ic ic-sm" data-icon="paw"></span>
+            <span>Отряд</span>
+          </button>
+          <button id="btnPs99OpenMachine" class="ps99-nav-btn ps99-btn-machine">
+            <span class="svg-ic ic-sm" data-icon="star"></span>
+            <span>Золото / Радуга</span>
+          </button>
+          <button id="btnPs99OpenUpgrades" class="ps99-nav-btn ps99-btn-upg">
+            <span class="svg-ic ic-sm" data-icon="bolt"></span>
+            <span>Улучшения</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PS99 Sub-Modal Overlay -->
+      <div id="ps99SubBackdrop" class="modal-backdrop hidden">
+        <div class="fantasy-modal ps99-sub-modal">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="svg-ic ic-md" data-icon="chest"></span>
+              <h2 id="ps99SubTitle">Pet Simulator 99 3D</h2>
+            </div>
+            <button id="btnPs99SubClose" class="modal-close" aria-label="Закрыть">
+              <span class="svg-ic ic-sm" data-icon="close"></span>
+            </button>
+          </div>
+          <div id="ps99SubBody" class="ps99-sub-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== BEAUTIFUL 3D MAIN MENU (DRAGON REALM) ==================== -->
+    <section id="mainMenu" class="main-menu hidden" aria-label="Главное меню">
+      <div class="menu-top-bar">
+        <div class="menu-top-left-group">
+          <button id="btnBackToHub" class="hub-back-chip" aria-label="Все игры">
+            <span class="svg-ic ic-xs" data-icon="back"></span>
+            <span>Все игры</span>
+          </button>
+          <div class="menu-profile-chip" id="menuProfileChip">
+            <div class="avatar-ring">
+              <svg viewBox="0 0 48 48" class="avatar-svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="avBg" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#38BDF8"/>
+                    <stop offset="100%" stop-color="#7C3AED"/>
+                  </linearGradient>
+                </defs>
+                <rect width="48" height="48" rx="14" fill="url(#avBg)"/>
+                <circle cx="24" cy="21" r="9.5" fill="#FDE1C3"/>
+                <path d="M13 19c1-8 6-12 11-12 6 0 11 4 12 12-3-3-6-4-11-3-5-1-9 0-12 3z" fill="#171429"/>
+                <circle cx="20.5" cy="21.5" r="1.7" fill="#1E1B4B"/>
+                <circle cx="27.5" cy="21.5" r="1.7" fill="#1E1B4B"/>
+                <path d="M21 25.5c1.8 1.5 4.2 1.5 6 0" stroke="#9A5B44" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+                <path d="M12 44c1-8 6-12 12-12s11 4 12 12" fill="#1E1B4B"/>
+                <path d="M20 33l4 5 4-5" fill="#38BDF8"/>
+              </svg>
+            </div>
+            <div class="menu-profile-info">
+              <span class="menu-lvl" id="menuLevelText">Ур. 1</span>
+              <span class="menu-pet-count" id="menuPetCountText">Питомцев: 0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-currencies">
+          <div class="curr-pill curr-coin">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="menuCoins">0</span>
+          </div>
+          <div class="curr-pill curr-gem">
+            <span class="svg-ic ic-sm" data-icon="gem"></span>
+            <span id="menuGems">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-center-stage">
+        <div class="menu-title-block">
+          <div class="menu-crown-badge">
+            <span class="svg-ic ic-xs" data-icon="crown"></span>
+            <span>БОЛЬШОЙ ОСТРОВ ПИТОМЦЕВ 3D</span>
+          </div>
+          <h1 class="game-logo">
+            <span class="logo-top">ДРАКОНИЙ</span>
+            <span class="logo-bottom">КРАЙ <em class="logo-3d">3D</em></span>
+          </h1>
+          <div class="menu-showcase-pill" id="btnCycleShowcase" role="button" tabindex="0">
+            <span id="menuShowcasePetName">Выбери Кошку или Собаку</span>
+            <span class="svg-ic ic-xs" data-icon="swap"></span>
+          </div>
+        </div>
+
+        <nav class="menu-nav-stack" aria-label="Навигация главного меню">
+          <button id="btnMenuPlay" class="menu-btn menu-btn-primary">
+            <span class="btn-shine"></span>
+            <span class="svg-ic ic-lg" data-icon="play"></span>
+            <span class="menu-btn-text">
+              <strong>ИГРАТЬ ОНЛАЙН</strong>
+              <small>Открытый 3D мир • Пещера • Бутик</small>
+            </span>
+          </button>
+
+          <div class="menu-btn-grid">
+            <button id="btnMenuPets" class="menu-btn menu-btn-pets">
+              <span class="svg-ic ic-md" data-icon="paw"></span>
+              <span class="menu-btn-label">Питомцы</span>
+            </button>
+            <button id="btnMenuEggs" class="menu-btn menu-btn-eggs">
+              <span class="svg-ic ic-md" data-icon="egg"></span>
+              <span class="menu-btn-label">5 Яиц</span>
+            </button>
+            <button id="btnMenuMap" class="menu-btn menu-btn-map">
+              <span class="svg-ic ic-md" data-icon="map"></span>
+              <span class="menu-btn-label">Карта мира</span>
+            </button>
+            <button id="btnMenuSettings" class="menu-btn menu-btn-settings">
+              <span class="svg-ic ic-md" data-icon="settings"></span>
+              <span class="menu-btn-label">Настройки</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="menu-footer-bar">
+        <span class="menu-orbit-hint">Зайди в 3D Неоновую Пещеру и Бутик Стиля на карте острова!</span>
+      </div>
+    </section>
+
+    <!-- ==================== CLEAN IN-GAME HUD (ZERO OVERLAP, NO NEON BUTTON) ==================== -->
+    <section id="gameHud" class="game-hud hidden" aria-label="Игровой интерфейс">
+      <div class="hud-top">
+        <div class="hud-top-left">
+          <button id="btnBackToMenu" class="hud-rect-btn" title="Главное меню" aria-label="Главное меню">
+            <span class="svg-ic ic-sm" data-icon="home"></span>
+          </button>
+          <div class="player-card">
+            <div class="player-avatar-mini">
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <rect width="48" height="48" rx="10" fill="#3B82F6"/>
+                <circle cx="24" cy="21" r="9.5" fill="#FDE1C3"/>
+                <path d="M13 19c1-8 6-12 11-12 6 0 11 4 12 12-3-3-6-4-11-3-5-1-9 0-12 3z" fill="#171429"/>
+                <circle cx="20.5" cy="21.5" r="1.7" fill="#1E1B4B"/>
+                <circle cx="27.5" cy="21.5" r="1.7" fill="#1E1B4B"/>
+                <path d="M12 44c1-8 6-12 12-12s11 4 12 12" fill="#1E1B4B"/>
+              </svg>
+            </div>
+            <div class="player-stats">
+              <div class="player-lvl-row">
+                <span class="player-lvl" id="hudLevel">Ур. 1</span>
+                <span class="player-alt" id="hudPetStage">Без питомца</span>
+              </div>
+              <div class="xp-bar-track">
+                <div class="xp-bar-fill" id="hudXpFill" style="width: 0%"></div>
+                <span class="xp-bar-text" id="hudXpText">0 / 100</span>
+              </div>
+            </div>
+          </div>
+
+          <button class="curr-pill curr-coin" data-open-modal="quests" aria-label="Монеты">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="hudCoins">0</span>
+          </button>
+          <button class="curr-pill curr-gem" data-open-modal="shop" aria-label="Самоцветы">
+            <span class="svg-ic ic-sm" data-icon="gem"></span>
+            <span id="hudGems">0</span>
+          </button>
+          <button id="btnHudOnline" class="curr-pill curr-online" data-open-modal="online" aria-label="Онлайн и чат">
+            <span class="svg-ic ic-sm" data-icon="globe"></span>
+            <span id="hudOnlineCount">Онлайн</span>
+          </button>
+        </div>
+
+        <div class="hud-top-right">
+          <button class="big-map-trigger" data-open-modal="bigmap" aria-label="Открыть большую карту">
+            <div class="minimap-frame">
+              <canvas id="minimapCanvas" width="96" height="96"></canvas>
+              <span class="minimap-label">Карта</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Adopt Me Live Pet Needs Bar -->
+      <div id="needsBar" class="needs-bar" aria-label="Задания питомца"></div>
+
+      <!-- Care Progress Banner -->
+      <div id="careProgressBanner" class="care-progress-banner hidden">
+        <span id="careProgressIcon" class="svg-ic ic-md"></span>
+        <div class="care-progress-info">
+          <div id="careProgressTitle" class="care-progress-title">Выполняем задание...</div>
+          <div class="care-progress-track">
+            <div id="careProgressFill" class="care-progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Left Fantasy Sidebar (5 compact buttons — Neon Cave is 3D building only!) -->
+      <aside class="hud-sidebar" aria-label="Меню игры">
+        <button class="side-tab tab-pets" data-open-modal="pets">
+          <span class="side-ic"><span class="svg-ic ic-sm" data-icon="paw"></span></span>
+          <span class="side-lbl">Питомцы</span>
+        </button>
+        <button class="side-tab tab-eggs" data-open-modal="eggs">
+          <span class="side-ic"><span class="svg-ic ic-sm" data-icon="egg"></span></span>
+          <span class="side-lbl">Яйца (5)</span>
+        </button>
+        <button class="side-tab tab-potions" data-open-modal="potions">
+          <span class="side-ic"><span class="svg-ic ic-sm" data-icon="potion"></span></span>
+          <span class="side-lbl">Зелья</span>
+        </button>
+        <button class="side-tab tab-quests" data-open-modal="quests">
+          <span class="side-ic"><span class="svg-ic ic-sm" data-icon="quest"></span></span>
+          <span class="side-lbl">Задания</span>
+          <span id="questNotifDot" class="side-dot hidden">!</span>
+        </button>
+        <button class="side-tab tab-settings" data-open-modal="settings">
+          <span class="side-ic"><span class="svg-ic ic-sm" data-icon="settings"></span></span>
+          <span class="side-lbl">Настройки</span>
+        </button>
+      </aside>
+
+      <!-- Active 3D Building Prompt -->
+      <div id="portalPrompt" class="portal-prompt hidden">
+        <span id="portalPromptText">Питомник</span>
+        <button id="btnPortalEnter" class="portal-enter-btn">Войти</button>
+      </div>
+
+      <!-- Bottom Controls -->
+      <div class="hud-bottom">
+        <div id="joystickZone" class="joystick-zone" aria-label="Джойстик движения">
+          <div class="joystick-base">
+            <svg class="joystick-arrows-svg" viewBox="0 0 100 100" aria-hidden="true">
+              <polygon points="50,6 45,14 55,14" fill="rgba(255,255,255,0.4)"/>
+              <polygon points="94,50 86,45 86,55" fill="rgba(255,255,255,0.4)"/>
+              <polygon points="50,94 45,86 55,86" fill="rgba(255,255,255,0.4)"/>
+              <polygon points="6,50 14,45 14,55" fill="rgba(255,255,255,0.4)"/>
+            </svg>
+            <div id="joystickKnob" class="joystick-knob"></div>
+          </div>
+        </div>
+
+        <div id="petHotbar" class="pet-hotbar" aria-label="Быстрый выбор питомца"></div>
+
+        <div class="action-cluster">
+          <div class="action-row-top">
+            <button id="btnFly" class="action-orb orb-fly locked-orb" aria-label="Полёт">
+              <span class="orb-lock-badge" id="flyLockBadge" data-icon="lock"></span>
+              <span class="svg-ic ic-md" data-icon="wing"></span>
+              <span class="orb-txt">Полёт</span>
+            </button>
+            <button id="btnBoost" class="action-orb orb-boost" aria-label="Рывок">
+              <span class="svg-ic ic-sm" data-icon="boost"></span>
+              <span class="orb-txt">Рывок</span>
+            </button>
+          </div>
+          <div class="action-row-bottom">
+            <button id="btnRide" class="action-orb orb-ride locked-orb" aria-label="Сесть на питомца">
+              <span class="orb-lock-badge" id="rideLockBadge" data-icon="lock"></span>
+              <span class="svg-ic ic-md" data-icon="saddle"></span>
+              <span class="orb-txt">Сесть</span>
+            </button>
+            <div class="vert-btn-col">
+              <button id="btnUp" class="action-orb orb-up" aria-label="Прыжок или вверх">
+                <span class="svg-ic ic-sm" data-icon="chevronUp"></span>
+              </button>
+              <button id="btnDown" class="action-orb orb-down hidden" aria-label="Снизиться">
+                <span class="svg-ic ic-sm" data-icon="chevronDown"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Global Status Toasts (visible across Hub, PS99, and 3D World) -->
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+    <!-- ==================== MODAL OVERLAYS ==================== -->
+    <div id="modalBackdrop" class="modal-backdrop hidden">
+
+      <!-- 0. STARTER PET CHOICE MODAL -->
+      <div id="modalStarter" class="fantasy-modal modal-starter hidden" role="dialog" aria-label="Выбор первого питомца">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="paw"></span>
+            <h2>Добро пожаловать в Питомник!</h2>
+          </div>
+        </div>
+        <div class="starter-body">
+          <p class="starter-intro">Выбери первого питомца! Заходи в <b>Бутик Стиля</b> на карте, чтобы наряжать героя и питомца, и в <b>Неоновую Пещеру</b>, чтобы объединять 4 Фулл Гровн в Неон!</p>
+          <div class="starter-cards">
+            <button class="starter-card" id="btnPickCat">
+              <div class="starter-art" id="starterCatArt"></div>
+              <div class="starter-name">Кошка</div>
+              <div class="starter-rar">Обычный • Новорождённый</div>
+              <span class="starter-cta">Выбрать Кошку</span>
+            </button>
+            <button class="starter-card" id="btnPickDog">
+              <div class="starter-art" id="starterDogArt"></div>
+              <div class="starter-name">Собака</div>
+              <div class="starter-rar">Обычный • Новорождённый</div>
+              <span class="starter-cta">Выбрать Собаку</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 0B. SUPABASE ONLINE HUB MODAL (PLAYERS, LEADERBOARD, LIVE CHAT, CLOUD SAVE) -->
+      <div id="modalOnline" class="fantasy-modal modal-online hidden" role="dialog" aria-label="Онлайн сервер Supabase">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="globe"></span>
+            <h2>Онлайн сервер (Supabase)</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="online-body">
+          <div id="onlineStatusBanner" class="online-status-banner">Проверка подключения Supabase...</div>
+
+          <div id="onlineBrowserSetup" class="online-browser-setup hidden">
+            <div class="online-setup-title">Подключение Supabase в браузере (сохраняется на устройстве):</div>
+            <div class="online-setup-row">
+              <input id="onlineSbUrlInput" type="url" placeholder="https://xxxx.supabase.co" aria-label="Supabase URL" />
+              <input id="onlineSbKeyInput" type="text" placeholder="sb_publishable_..." aria-label="Supabase Publishable Key" />
+              <button id="btnConnectBrowserSb" class="btn-game btn-green">Подключить</button>
+            </div>
+          </div>
+
+          <div class="online-nick-bar">
+            <input id="onlineNickInput" type="text" maxlength="20" placeholder="Твой никнейм..." aria-label="Никнейм игрока" />
+            <button id="btnSaveNick" class="btn-game btn-blue">Сохранить ник</button>
+            <button id="btnCloudBackup" class="btn-game btn-green">Облако</button>
+          </div>
+
+          <div class="online-tabs">
+            <button id="tabOnlinePlayers" class="boutique-tab active">
+              <span class="svg-ic ic-xs" data-icon="globe"></span><span>Игроки онлайн</span>
+            </button>
+            <button id="tabOnlineLeaders" class="boutique-tab">
+              <span class="svg-ic ic-xs" data-icon="trophy"></span><span>Топ-20 Лидеров</span>
+            </button>
+            <button id="tabOnlineChat" class="boutique-tab">
+              <span class="svg-ic ic-xs" data-icon="chat"></span><span>Общий чат</span>
+            </button>
+          </div>
+
+          <div id="onlinePlayersList" class="online-list"></div>
+          <div id="onlineLeadersList" class="online-list hidden"></div>
+          <div id="onlineChatPane" class="online-chat-pane hidden">
+            <div id="onlineChatMessages" class="online-chat-messages"></div>
+            <div class="online-chat-input-row">
+              <input id="onlineChatInput" type="text" maxlength="120" placeholder="Напиши сообщение игрокам..." aria-label="Сообщение в чат" />
+              <button id="btnSendChat" class="btn-game btn-purple">Отправить</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. BIG INTERACTIVE WORLD MAP MODAL -->
+      <div id="modalBigMap" class="fantasy-modal modal-bigmap hidden" role="dialog" aria-label="Большая карта острова">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="map"></span>
+            <h2>Большая карта острова</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="bigmap-layout">
+          <div class="bigmap-canvas-wrap">
+            <canvas id="bigMapCanvas" width="460" height="460"></canvas>
+          </div>
+          <div class="bigmap-legend" id="bigMapLegend"></div>
+        </div>
+      </div>
+
+      <!-- 2. NEON & MEGA NEON FUSION CAVE MODAL (Accessible ONLY from 3D Neon Cave!) -->
+      <div id="modalNeon" class="fantasy-modal modal-neon hidden" role="dialog" aria-label="Неоновая Пещера">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="neon"></span>
+            <h2>Неоновая Пещера (Слияние)</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="neon-body">
+          <div class="neon-rules-banner">
+            <div><strong>Неон (N):</strong> 4 одинаковых питомца <b>Фулл Гровн</b> = 1 Неон с уникальным свечением!</div>
+            <div><strong>Мега Неон (M):</strong> 4 одинаковых <b>Фулл Гровн Неон</b> = 1 Мега Неон, переливающийся всеми цветами!</div>
+          </div>
+          <div class="neon-list" id="neonFusionList"></div>
+        </div>
+      </div>
+
+      <!-- 2B. STYLE BOUTIQUE MODAL (Accessible from 3D Style Boutique Shop!) -->
+      <div id="modalBoutique" class="fantasy-modal modal-boutique hidden" role="dialog" aria-label="Бутик Стиля">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="style"></span>
+            <h2>Бутик Стиля — Персонаж и Питомец</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="boutique-tabs">
+          <button id="tabBoutiqueHero" class="boutique-tab active">
+            <span class="svg-ic ic-xs" data-icon="style"></span>
+            <span>Кастомизация героя</span>
+          </button>
+          <button id="tabBoutiquePet" class="boutique-tab">
+            <span class="svg-ic ic-xs" data-icon="crown"></span>
+            <span>Украшения питомца</span>
+          </button>
+        </div>
+        <div class="boutique-body">
+          <div id="boutiqueHeroView" class="boutique-section">
+            <div class="boutique-colors-grid">
+              <div class="swatch-group">
+                <div class="swatch-label">Оттенок кожи</div>
+                <div id="swatchSkinRow" class="swatch-row"></div>
+              </div>
+              <div class="swatch-group">
+                <div class="swatch-label">Цвет волос</div>
+                <div id="swatchHairRow" class="swatch-row"></div>
+              </div>
+              <div class="swatch-group">
+                <div class="swatch-label">Цвет костюма</div>
+                <div id="swatchOutfitRow" class="swatch-row"></div>
+              </div>
+            </div>
+            <h3 class="boutique-subhead">Шапки, очки и крылья для героя (3D)</h3>
+            <div id="boutiqueHeroHats" class="acc-grid"></div>
+          </div>
+
+          <div id="boutiquePetView" class="boutique-section hidden">
+            <div id="boutiquePetBanner" class="boutique-pet-banner"></div>
+            <h3 class="boutique-subhead">Украшения для активного питомца (видны в 3D!)</h3>
+            <div id="boutiquePetAccs" class="acc-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. PETS MODAL -->
+      <div id="modalPets" class="fantasy-modal modal-pets hidden" role="dialog" aria-label="Питомцы">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="paw"></span>
+            <h2>Мои питомцы</h2>
+            <span class="modal-counter" id="petsCounterBadge">0 / 150</span>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="pets-layout">
+          <div class="pets-filter-tabs" id="petsFilterTabs">
+            <button class="filter-tab active" data-rarity="all">Все</button>
+            <button class="filter-tab" data-rarity="neon">Неон / Мега</button>
+            <button class="filter-tab" data-rarity="common">Обычные</button>
+            <button class="filter-tab" data-rarity="rare">Редкие</button>
+            <button class="filter-tab" data-rarity="epic">Эпические</button>
+            <button class="filter-tab" data-rarity="legendary">Легендарные</button>
+            <button class="filter-tab" data-rarity="mythic">Мифические</button>
+          </div>
+          <div class="pets-grid-scroll" id="petsGrid"></div>
+          <div class="pet-detail-panel" id="petDetailPanel"></div>
+        </div>
+      </div>
+
+      <!-- 4. NURSERY 5 EGGS MODAL -->
+      <div id="modalEggs" class="fantasy-modal modal-eggs hidden" role="dialog" aria-label="Питомник яиц">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="egg"></span>
+            <h2>Питомник — 5 видов яиц</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="eggs-body">
+          <div class="egg-selector-row" id="eggSelectorRow"></div>
+          <div class="egg-main-grid">
+            <div class="egg-stage-card">
+              <div class="egg-pedestal-wrap" id="eggVisualWrap">
+                <div class="egg-aura"></div>
+                <div id="eggSvgContainer" class="egg-svg-box"></div>
+                <div class="egg-pedestal"></div>
+              </div>
+              <div class="egg-cost-row" id="eggCostDisplay"></div>
+              <button id="btnOpenEgg" class="egg-open-btn">Открыть яйцо</button>
+            </div>
+            <div class="egg-info-col">
+              <div class="egg-possible-box">
+                <h3 id="eggPoolTitle">Возможные питомцы (7):</h3>
+                <div id="eggPreviewStrip" class="egg-preview-strip"></div>
+              </div>
+              <div class="egg-bottom-cards">
+                <div class="chances-card">
+                  <h4>Шанс выпадения:</h4>
+                  <ul id="dropChancesList" class="chances-list"></ul>
+                </div>
+                <div class="luck-card">
+                  <span class="svg-ic ic-lg" data-icon="clover"></span>
+                  <div class="luck-title">x2 Удача</div>
+                  <p class="luck-desc">+50% к шансу редких и секретных питомцев!</p>
+                  <button id="btnBuyLuck" class="luck-buy-btn">Активировать (1 800)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. HATCH / FUSION REVEAL MODAL -->
+      <div id="modalHatchReveal" class="fantasy-modal modal-reveal hidden" role="dialog" aria-label="Вы получили питомца">
+        <div class="reveal-sunburst"></div>
+        <div class="reveal-content">
+          <h2 class="reveal-heading" id="revealHeading">Вы получили!</h2>
+          <div id="revealPetArt" class="reveal-pet-art"></div>
+          <div id="revealPetName" class="reveal-pet-name">Питомец</div>
+          <div id="revealRarityPill" class="reveal-rarity-pill">Обычный</div>
+          <div id="revealPetBonus" class="reveal-pet-bonus"></div>
+          <div class="reveal-actions">
+            <button id="btnRevealEquip" class="reveal-btn reveal-btn-equip">Взять с собой</button>
+            <button id="btnRevealCollect" class="reveal-btn reveal-btn-collect">Забрать</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. POTIONS MODAL -->
+      <div id="modalPotions" class="fantasy-modal modal-potions hidden" role="dialog" aria-label="Зелья">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="potion"></span>
+            <h2>Зелья Райда и Полёта</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="potions-hint" id="potionsActiveTargetHint"></div>
+        <div class="potions-grid" id="potionsGrid"></div>
+      </div>
+
+      <!-- 7. SHOP MODAL -->
+      <div id="modalShop" class="fantasy-modal modal-shop hidden" role="dialog" aria-label="Магазин">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="shop"></span>
+            <h2>Лавка зелий и товаров</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="shop-grid" id="shopGrid"></div>
+      </div>
+
+      <!-- 8. QUESTS MODAL -->
+      <div id="modalQuests" class="fantasy-modal modal-quests hidden" role="dialog" aria-label="Задания">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="quest"></span>
+            <h2>Задания и награды</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="quests-list" id="questsList"></div>
+      </div>
+
+      <!-- 9. SETTINGS MODAL -->
+      <div id="modalSettings" class="fantasy-modal modal-settings hidden" role="dialog" aria-label="Настройки">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="settings"></span>
+            <h2>Настройки</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="settings-body">
+          <label class="setting-row"><span>Звуковые эффекты</span><input type="checkbox" id="optSfx" checked /></label>
+          <label class="setting-row"><span>Волшебная музыка</span><input type="checkbox" id="optMusic" checked /></label>
+          <label class="setting-row"><span>Высокое качество 3D</span><input type="checkbox" id="optHighQuality" checked /></label>
+          <label class="setting-row setting-slider-row"><span>Чувствительность камеры</span><input type="range" id="optCamSens" min="0.5" max="2.0" step="0.1" value="1.0" /></label>
+          <div class="settings-actions">
+            <button id="btnTeleportTown" class="settings-btn btn-cyan"><span class="svg-ic ic-xs" data-icon="castle"></span> В центр острова</button>
+            <button id="btnGoMainMenu" class="settings-btn btn-violet"><span class="svg-ic ic-xs" data-icon="home"></span> Главное меню</button>
+            <button id="btnGoGameHub" class="settings-btn btn-cyan"><span class="svg-ic ic-xs" data-icon="gamepad"></span> Все игры</button>
+            <button id="btnResetProgress" class="settings-btn btn-danger"><span class="svg-ic ic-xs" data-icon="trash"></span> Новая игра</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/engine3d.js"></script>
+  <script src="js/world3d.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/ps99_world3d.js"></script>
+  <script src="js/ps99.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
