@@ -115,6 +115,10 @@ html, body, #app {
   gap: 12px;
   max-width: 960px;
 }
+.hub-grid-four {
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 920px;
+}
 
 .hub-card {
   position: relative; overflow: hidden;
@@ -143,6 +147,11 @@ html, body, #app {
   border-color: #4ADE80;
   box-shadow: 0 14px 32px rgba(34, 197, 94, 0.38);
 }
+.hub-card-drive {
+  background: linear-gradient(155deg, rgba(153, 27, 27, 0.92), rgba(24, 24, 58, 0.96));
+  border-color: #FB923C;
+  box-shadow: 0 14px 32px rgba(249, 115, 22, 0.40);
+}
 
 .hub-card-badge {
   font-family: 'Russo One', sans-serif; font-size: 10px; letter-spacing: 0.6px;
@@ -158,6 +167,7 @@ html, body, #app {
 .hub-ic-dragon { background: linear-gradient(135deg, #D946EF, #7E22CE); }
 .hub-ic-ps99 { background: linear-gradient(135deg, #FACC15, #EA580C); }
 .hub-ic-gorilla { background: linear-gradient(135deg, #4ADE80, #15803D); }
+.hub-ic-drive { background: linear-gradient(135deg, #FB7185, #EA580C); }
 
 .hub-card-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .hub-card-info h2 { font-family: 'Russo One', sans-serif; font-size: 17px; color: #FFFFFF; }
@@ -172,22 +182,24 @@ html, body, #app {
 .hub-card-featured .hub-card-cta { background: linear-gradient(180deg, #D946EF, #9333EA); }
 .hub-card-ps99 .hub-card-cta { background: linear-gradient(180deg, #FBBF24, #D97706); color: #1E1B4B; }
 .hub-card-gorilla .hub-card-cta { background: linear-gradient(180deg, #4ADE80, #16A34A); color: #052E16; }
+.hub-card-drive .hub-card-cta { background: linear-gradient(180deg, #FB923C, #DC2626); color: #FFFFFF; }
 
 .hub-footer { text-align: center; font-size: 11px; color: #94A3B8; flex-shrink: 0; }
 .curr-online { border-color: rgba(56, 189, 248, 0.8); background: rgba(14, 48, 86, 0.9); }
 
 @media (max-width: 720px) {
-  .hub-grid { grid-template-columns: 1fr; }
+  .hub-grid, .hub-grid-four { grid-template-columns: 1fr; }
 }
 @media (max-height: 460px) {
   .game-hub-screen { gap: 6px; padding-top: calc(var(--safe-top) + 6px); }
   .hub-hero-copy { display: none; }
-  .hub-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hub-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .hub-grid-four { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .hub-card { padding: 10px; gap: 5px; }
-  .hub-card-icon-wrap { width: 36px; height: 36px; }
-  .hub-card-info h2 { font-size: 13.5px; }
-  .hub-card-info p { font-size: 10px; }
-  .hub-card-cta { min-height: 34px; font-size: 11px; }
+  .hub-card-icon-wrap { width: 34px; height: 34px; }
+  .hub-card-info h2 { font-size: 13px; }
+  .hub-card-info p { font-size: 9.8px; }
+  .hub-card-cta { min-height: 32px; font-size: 11px; }
 }
 
 /* ==================== PET SIMULATOR 99 3D SCREEN ==================== */
@@ -1593,7 +1605,7 @@ html, body, #app {
 }
 .hub-hud-btn-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 7px;
 }
 @media (max-width: 560px) {
@@ -1606,7 +1618,8 @@ html, body, #app {
 }
 
 #app.hud-edit-active #ps99TouchLayer,
-#app.hud-edit-active #gorillaTouchLayer {
+#app.hud-edit-active #gorillaTouchLayer,
+#app.hud-edit-active #driveTouchLayer {
   pointer-events: none !important;
 }
 
@@ -1739,4 +1752,822 @@ html, body, #app {
     gap: 5px;
   }
 }
+
+/* ==================== IMMUTABLE PLAYER ID & ADMIN REGISTRY ==================== */
+.online-id-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(16, 36, 78, 0.92), rgba(29, 20, 68, 0.92));
+  border: 1.5px solid rgba(56, 189, 248, 0.58);
+}
+.online-id-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.online-id-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: #BAE6FD;
+  letter-spacing: 0.3px;
+}
+.online-id-code {
+  font-family: 'Russo One', monospace;
+  font-size: 15px;
+  color: #FEF08A;
+  letter-spacing: 0.8px;
+}
+
+.admin-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.admin-search-row input,
+.admin-grant-target-row input,
+.admin-grant-builder select,
+.admin-grant-builder input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(125, 211, 252, 0.4);
+  background: rgba(8, 13, 34, 0.94);
+  color: #FFFFFF;
+  font-size: 12.5px;
+}
+.admin-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.admin-player-empty {
+  font-size: 12px;
+  color: #94A3B8;
+  text-align: center;
+  padding: 14px 8px;
+}
+.admin-player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(15, 27, 64, 0.84);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+}
+.admin-player-row.selected {
+  border-color: #FACC15;
+  background: rgba(54, 42, 16, 0.56);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
+}
+.admin-player-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin-player-name {
+  font-family: 'Russo One', sans-serif;
+  font-size: 12.5px;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-player-id {
+  font-size: 11px;
+  color: #BAE6FD;
+}
+.admin-player-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.admin-player-acts .btn-game {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+.admin-grant-section {
+  border-color: rgba(250, 204, 21, 0.45);
+}
+.admin-grant-target-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.admin-grant-target-row input {
+  flex: 1;
+}
+.admin-grant-builder {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  .admin-grant-builder {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== MEGA DRIVE 3D AUTOMOTIVE HUD & GARAGE ==================== */
+.drive-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 10px) calc(var(--safe-bottom) + 10px) calc(var(--safe-left) + 10px);
+  background: transparent;
+  pointer-events: none;
+}
+
+.drive-top-bar {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.drive-ride-badge {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  padding: 6px 12px;
+  border-radius: 13px;
+  background: linear-gradient(160deg, rgba(20, 26, 52, 0.92), rgba(10, 14, 32, 0.94));
+  border: 1.5px solid rgba(251, 146, 60, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 16px rgba(0, 0, 0, 0.46);
+  backdrop-filter: blur(10px);
+}
+.drive-ride-badge strong {
+  font-family: 'Russo One', sans-serif;
+  font-size: 12.5px;
+  color: #FDBA74;
+}
+.drive-ride-badge small {
+  font-size: 10.2px;
+  color: #CBD5E1;
+}
+.drive-ride-badge b {
+  color: #4ADE80;
+}
+
+.drive-garage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(180deg, #FB923C, #EA580C) !important;
+  border-color: #FED7AA !important;
+  color: #FFFFFF !important;
+}
+
+.drive-radar-frame {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(56, 189, 248, 0.78);
+  background: rgba(8, 15, 36, 0.9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(56, 189, 248, 0.25);
+  flex-shrink: 0;
+}
+.drive-radar-frame canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.drive-center-banners {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.drive-cash-popup {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.94), rgba(234, 179, 8, 0.94));
+  border: 1.5px solid #FEF08A;
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+  font-size: 14px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 8px 22px rgba(34, 197, 94, 0.45);
+}
+.drive-cash-popup.pop-anim {
+  animation: driveCashPop 1.05s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+@keyframes driveCashPop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.84); }
+  20% { opacity: 1; transform: translateY(0) scale(1.06); }
+  80% { opacity: 1; transform: translateY(-6px) scale(1); }
+  100% { opacity: 0; transform: translateY(-14px) scale(0.95); }
+}
+
+.drive-drift-banner {
+  padding: 5px 15px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(234, 88, 12, 0.92), rgba(225, 29, 72, 0.92));
+  border: 1.5px solid #FDBA74;
+  color: #FEF08A;
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.6px;
+  box-shadow: 0 6px 20px rgba(249, 115, 22, 0.55);
+}
+
+/* Bottom Cockpit Layout */
+.drive-bottom-dock {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+/* Left: Steering Wheel & Tactile Steering Paddles */
+.drive-steer-pad {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(14, 22, 48, 0.84), rgba(8, 12, 28, 0.90));
+  border: 1.5px solid rgba(125, 211, 252, 0.36);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.drive-wheel-visual {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.98));
+  border: 2px solid rgba(251, 146, 60, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #F8FAFC;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.32), inset 0 2px 4px rgba(255, 255, 255, 0.16);
+  transition: transform 0.06s linear;
+}
+.drive-wheel-visual .svg-ic {
+  width: 44px;
+  height: 44px;
+}
+
+.drive-steer-row {
+  display: flex;
+  gap: 8px;
+}
+
+.drive-steer-btn {
+  min-width: 78px;
+  min-height: 54px;
+  padding: 8px 12px;
+  border-radius: 15px;
+  border: 2px solid rgba(125, 211, 252, 0.55);
+  background: linear-gradient(180deg, #1E3A8A 0%, #0F172A 100%);
+  color: #F8FAFC;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.25), 0 4px 0 #020617, 0 8px 16px rgba(0, 0, 0, 0.5);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+}
+.drive-steer-right svg {
+  transform: rotate(180deg);
+}
+.drive-steer-btn.steer-pressed,
+.drive-steer-btn:active {
+  transform: translateY(3px) scale(0.96);
+  border-color: #38BDF8;
+  background: linear-gradient(180deg, #0284C7 0%, #1E3A8A 100%);
+  box-shadow: 0 1px 0 #020617, 0 0 18px rgba(56, 189, 248, 0.65);
+}
+
+/* Center: Glowing Tachometer & Speedometer Cluster */
+.drive-cluster-gauge {
+  pointer-events: auto;
+  position: relative;
+  width: 174px;
+  padding: 8px 12px 10px;
+  border-radius: 22px;
+  background: linear-gradient(170deg, rgba(13, 20, 44, 0.92), rgba(7, 11, 26, 0.96));
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 28px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.drive-speed-svg {
+  width: 148px;
+  height: 102px;
+  display: block;
+}
+.drive-cluster-readout {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.drive-gear-badge {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid #38BDF8;
+  color: #BAE6FD;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.drive-gear-badge.is-reverse {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: #F87171;
+  color: #FECACA;
+}
+.drive-cluster-readout strong {
+  font-family: 'Russo One', sans-serif;
+  font-size: 28px;
+  color: #FFFFFF;
+  text-shadow: 0 2px 10px rgba(56, 189, 248, 0.45);
+}
+.drive-cluster-readout small {
+  font-size: 9px;
+  font-weight: 700;
+  color: #94A3B8;
+  letter-spacing: 0.8px;
+  margin-top: 2px;
+}
+
+.drive-nitro-bar-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+}
+.drive-nitro-lbl {
+  font-family: 'Russo One', sans-serif;
+  font-size: 9.5px;
+  color: #38BDF8;
+  letter-spacing: 0.5px;
+}
+.drive-nitro-track {
+  flex: 1;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  overflow: hidden;
+}
+.drive-nitro-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #06B6D4, #38BDF8, #C084FC);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+  transition: width 0.08s linear;
+}
+
+/* Right: Action Orbs (Drift / Nitro) + Sculpted 3D Metal Pedals */
+.drive-pedal-cluster {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(14, 22, 48, 0.82), rgba(8, 12, 28, 0.90));
+  border: 1.5px solid rgba(251, 146, 60, 0.36);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.drive-action-orbs {
+  display: flex;
+  gap: 8px;
+}
+.drive-orb-btn {
+  min-width: 74px;
+  min-height: 44px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+}
+.drive-orb-drift {
+  background: linear-gradient(180deg, #F59E0B, #B45309);
+  border-color: #FDE68A;
+}
+.drive-orb-nitro {
+  background: linear-gradient(180deg, #06B6D4, #1D4ED8);
+  border-color: #7DD3FC;
+}
+.drive-orb-btn.orb-pressed,
+.drive-orb-btn:active {
+  transform: scale(0.93);
+}
+.drive-orb-nitro.nitro-burning {
+  background: linear-gradient(180deg, #E879F9, #2563EB);
+  border-color: #F0ABFC;
+  box-shadow: 0 0 22px rgba(232, 121, 249, 0.88);
+}
+
+.drive-pedals-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  perspective: 360px;
+}
+
+.drive-pedal {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px 14px 18px 18px;
+  border: 2px solid #94A3B8;
+  background: linear-gradient(180deg, #475569 0%, #1E293B 45%, #0F172A 100%);
+  color: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 8px 9px;
+  gap: 3px;
+  cursor: pointer;
+  transform-origin: bottom center;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.55),
+    0 7px 0 #020617,
+    0 12px 20px rgba(0, 0, 0, 0.6);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+}
+
+.drive-pedal-brake {
+  width: 74px;
+  height: 82px;
+  border-color: #F87171;
+}
+.drive-pedal-gas {
+  width: 78px;
+  height: 110px;
+  border-color: #4ADE80;
+}
+
+.drive-pedal::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 5px;
+  border-radius: 0 0 6px 6px;
+}
+.drive-pedal-brake::before {
+  background: #EF4444;
+  box-shadow: 0 0 12px #EF4444;
+}
+.drive-pedal-gas::before {
+  background: #22C55E;
+  box-shadow: 0 0 14px #22C55E;
+}
+
+.pedal-ribs {
+  position: absolute;
+  top: 14px;
+  left: 10px;
+  right: 10px;
+  bottom: 42px;
+  border-radius: 7px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(226, 232, 240, 0.28) 0px,
+    rgba(226, 232, 240, 0.28) 4px,
+    rgba(15, 23, 42, 0.72) 4px,
+    rgba(15, 23, 42, 0.72) 10px
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+.pedal-label {
+  position: relative;
+  z-index: 2;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.pedal-sub {
+  position: relative;
+  z-index: 2;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #CBD5E1;
+  letter-spacing: 0.4px;
+}
+
+.drive-pedal.pedal-pressed,
+.drive-pedal:active {
+  transform: rotateX(18deg) translateY(5px) scale(0.97);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.2),
+    0 2px 0 #020617,
+    0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.drive-pedal-gas.pedal-pressed,
+.drive-pedal-gas:active {
+  border-color: #86EFAC;
+  box-shadow: 0 2px 0 #020617, 0 0 22px rgba(74, 222, 128, 0.65);
+}
+.drive-pedal-brake.pedal-pressed,
+.drive-pedal-brake:active {
+  border-color: #FCA5A5;
+  box-shadow: 0 2px 0 #020617, 0 0 22px rgba(248, 113, 113, 0.65);
+}
+
+/* Garage & Tracks Sub-Modal */
+.drive-sub-modal {
+  border-color: #FB923C;
+}
+.drive-garage-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.drive-paint-box {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(12, 22, 54, 0.88);
+  border: 1.5px solid rgba(125, 211, 252, 0.35);
+  margin-bottom: 10px;
+}
+.drive-paint-title {
+  font-family: 'Russo One', sans-serif;
+  font-size: 12px;
+  color: #BAE6FD;
+  margin-bottom: 8px;
+}
+.drive-paint-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.drive-paint-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 14px;
+  text-shadow: 0 1px 3px #000;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.drive-paint-btn.active {
+  border-color: #FACC15;
+  transform: scale(1.12);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.7);
+}
+.paint-lock {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid #FFFFFF;
+}
+
+.drive-cars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+.drive-car-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px;
+  border-radius: 16px;
+  background: rgba(12, 21, 50, 0.92);
+  border: 2px solid var(--car-col, #38BDF8);
+}
+.drive-car-card.equipped {
+  border-color: #4ADE80;
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.35);
+}
+.drive-car-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.drive-car-tag {
+  font-family: 'Russo One', sans-serif;
+  font-size: 9.5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #BAE6FD;
+}
+.drive-car-earn {
+  font-family: 'Russo One', sans-serif;
+  font-size: 10.5px;
+  color: #FDE047;
+}
+.drive-car-icon {
+  width: 58px;
+  height: 46px;
+  margin: 2px auto;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+}
+.drive-car-name {
+  font-family: 'Russo One', sans-serif;
+  font-size: 14px;
+  color: #FFFFFF;
+  text-align: center;
+}
+.drive-car-desc {
+  font-size: 11px;
+  color: #CBD5E1;
+  text-align: center;
+  line-height: 1.3;
+  flex: 1;
+}
+.drive-stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drive-stat-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 30px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #CBD5E1;
+}
+.drive-stat-row b {
+  text-align: right;
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+}
+.drive-stat-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+}
+.drive-stat-track > div {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.drive-stats-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.drive-stats-summary > div {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(12, 22, 54, 0.88);
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+.drive-stats-summary span {
+  font-size: 10px;
+  color: #94A3B8;
+}
+.drive-stats-summary b {
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  color: #FEF08A;
+}
+
+.drive-maps-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.drive-map-card {
+  padding: 12px;
+  border-radius: 15px;
+  background: rgba(12, 21, 50, 0.92);
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.drive-map-card.equipped {
+  border-color: #4ADE80;
+}
+.drive-map-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.drive-map-top strong {
+  font-family: 'Russo One', sans-serif;
+  font-size: 14px;
+  color: #FFFFFF;
+}
+.drive-map-card p {
+  font-size: 11.5px;
+  color: #CBD5E1;
+  line-height: 1.35;
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .drive-radar-frame { display: none; }
+  .drive-bottom-dock { gap: 6px; }
+  .drive-steer-pad, .drive-pedal-cluster { padding: 7px; border-radius: 16px; }
+  .drive-wheel-visual { width: 44px; height: 44px; }
+  .drive-wheel-visual .svg-ic { width: 32px; height: 32px; }
+  .drive-steer-btn { min-width: 58px; min-height: 48px; padding: 6px 8px; font-size: 10px; }
+  .drive-cluster-gauge { width: 132px; padding: 6px 8px 8px; }
+  .drive-speed-svg { width: 114px; height: 80px; }
+  .drive-cluster-readout { top: 18px; }
+  .drive-cluster-readout strong { font-size: 22px; }
+  .drive-orb-btn { min-width: 58px; min-height: 38px; padding: 5px 8px; font-size: 9.5px; }
+  .drive-pedal-brake { width: 58px; height: 68px; }
+  .drive-pedal-gas { width: 62px; height: 90px; }
+}
+
+@media (max-height: 460px) {
+  .drive-screen { padding: calc(var(--safe-top) + 4px) calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 6px) calc(var(--safe-left) + 8px); }
+  .drive-radar-frame { width: 56px; height: 56px; }
+  .drive-steer-pad, .drive-pedal-cluster { padding: 6px 8px; gap: 5px; }
+  .drive-wheel-visual { width: 42px; height: 42px; }
+  .drive-wheel-visual .svg-ic { width: 30px; height: 30px; }
+  .drive-steer-btn { min-width: 64px; min-height: 46px; font-size: 10px; }
+  .drive-cluster-gauge { width: 136px; padding: 5px 9px 7px; }
+  .drive-speed-svg { width: 116px; height: 78px; }
+  .drive-cluster-readout { top: 17px; }
+  .drive-cluster-readout strong { font-size: 22px; }
+  .drive-orb-btn { min-width: 62px; min-height: 36px; font-size: 9.5px; }
+  .drive-pedal-brake { width: 60px; height: 64px; }
+  .drive-pedal-gas { width: 64px; height: 86px; }
+  .drive-stats-summary { grid-template-columns: 1fr; }
+}
+
 

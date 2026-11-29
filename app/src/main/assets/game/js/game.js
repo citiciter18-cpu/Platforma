@@ -8,12 +8,14 @@
   const Online = window.SupabaseOnline;
   const PS99 = window.PetSim99;
   const Gorilla = window.GorillaGame;
+  const Drive = window.DriveGame;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
+  const LS_PERM_ID = 'dr_permanent_player_id_v1';
   const SHOWCASE_IDS = ['starter_cat', 'starter_dog', 'moss_spirit', 'jelly_wisp', 'moss_stag', 'cosmic_dragon', 'astral_crown_dragon'];
 
   let state = Data.createDefaultState();
-  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'menu' | 'play'
+  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'drive' | 'menu' | 'play'
   let showcaseIndex = 0;
 
   let renderer = null;
@@ -52,6 +54,39 @@
   const camDrag = { active: false, id: null, lastX: 0, lastY: 0 };
 
   /* ==================== PERSISTENCE (v2/v3/v4 -> v5 Migration + PS99 + Online Identity) ==================== */
+  function resolvePermanentPlayerId(existingSavedId) {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.getPermanentPlayerId === 'function') {
+        const nativeId = String(window.AndroidBridge.getPermanentPlayerId() || '').trim();
+        if (/^[a-zA-Z0-9_-]{6,48}$/.test(nativeId)) return nativeId;
+      }
+    } catch (e) {}
+    try {
+      const stored = String(localStorage.getItem(LS_PERM_ID) || '').trim();
+      if (/^[a-zA-Z0-9_-]{6,48}$/.test(stored)) return stored;
+      const candidate = (existingSavedId && /^[a-zA-Z0-9_-]{6,48}$/.test(existingSavedId))
+        ? existingSavedId
+        : ('ID_' + Math.floor(1000000 + Math.random() * 9000000));
+      localStorage.setItem(LS_PERM_ID, candidate);
+      return candidate;
+    } catch (e) {
+      return existingSavedId || ('ID_' + Math.floor(1000000 + Math.random() * 9000000));
+    }
+  }
+
+  function lockImmutablePlayerId(idVal) {
+    try {
+      Object.defineProperty(state, 'playerId', {
+        value: idVal,
+        writable: false,
+        configurable: false,
+        enumerable: true
+      });
+    } catch (e) {
+      // Already non-configurable on same object
+    }
+  }
+
   function ensureOnlineAndPs99Defaults() {
     if (typeof state.aisiki !== 'number' || !isFinite(state.aisiki) || state.aisiki < 0) {
       state.aisiki = 0;
@@ -59,8 +94,10 @@
       state.aisiki = Math.floor(state.aisiki);
     }
     state.isAdmin = !!state.isAdmin;
-    if (!state.playerId || typeof state.playerId !== 'string') {
-      state.playerId = 'pl_' + Date.now().toString(36) + '_' + Math.floor(1000 + Math.random() * 9000);
+    const permId = resolvePermanentPlayerId(typeof state.playerId === 'string' ? state.playerId : '');
+    lockImmutablePlayerId(permId);
+    if (!Array.isArray(state.claimedGrantIds)) {
+      state.claimedGrantIds = [];
     }
     if (!state.nickname || typeof state.nickname !== 'string') {
       state.nickname = 'Игрок_' + String(Math.floor(1000 + Math.random() * 9000));
@@ -98,10 +135,26 @@
         }
       }
     }
+    const defDrv = Drive ? Drive.createDefaultDriveState() : null;
+    if (defDrv) {
+      if (!state.drive || typeof state.drive !== 'object') {
+        state.drive = defDrv;
+      } else {
+        state.drive = Object.assign({}, defDrv, state.drive);
+        if (!Array.isArray(state.drive.ownedCars) || state.drive.ownedCars.length === 0) {
+          state.drive.ownedCars = ['street_hatch'];
+        } else if (!state.drive.ownedCars.includes('street_hatch')) {
+          state.drive.ownedCars.unshift('street_hatch');
+        }
+        if (!Array.isArray(state.drive.ownedPaints)) {
+          state.drive.ownedPaints = ['sky', 'crimson', 'amber'];
+        }
+      }
+    }
     if (!state.hudLayouts || typeof state.hudLayouts !== 'object') {
-      state.hudLayouts = { ps99: {}, gorilla: {}, adopt: {} };
+      state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {} };
     } else {
-      ['ps99', 'gorilla', 'adopt'].forEach(k => {
+      ['ps99', 'gorilla', 'drive', 'adopt'].forEach(k => {
         if (!state.hudLayouts[k] || typeof state.hudLayouts[k] !== 'object') state.hudLayouts[k] = {};
       });
     }
@@ -351,6 +404,7 @@
       mode = 'hub';
       if (PS99) PS99.stop();
       if (Gorilla) Gorilla.stop();
+      if (Drive) Drive.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -365,6 +419,7 @@
     enterPs99() {
       mode = 'ps99';
       if (Gorilla) Gorilla.stop();
+      if (Drive) Drive.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
       if (Online) Online.syncNow();
@@ -380,8 +435,25 @@
       }
       mode = 'gorilla';
       if (PS99) PS99.stop();
+      if (Drive) Drive.stop();
       UI.setMode('gorilla');
       Gorilla.start();
+      if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    enterDrive() {
+      if (!Drive) {
+        UI.showToast('Модуль Мега Драйв 3D не загрузился — обнови страницу!', 'violet');
+        return;
+      }
+      mode = 'drive';
+      if (PS99) PS99.stop();
+      if (Gorilla) Gorilla.stop();
+      UI.setMode('drive');
+      Drive.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -431,6 +503,7 @@
       UI.refreshAll();
       if (PS99 && PS99.updateHud) PS99.updateHud();
       if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
+      if (Drive && Drive.updateHud) Drive.updateHud();
       return state.aisiki;
     },
 
@@ -442,6 +515,7 @@
       UI.refreshAll();
       if (PS99 && PS99.updateHud) PS99.updateHud();
       if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
+      if (Drive && Drive.updateHud) Drive.updateHud();
       return true;
     },
 
@@ -455,25 +529,65 @@
       return { ok: false, msg: 'Неверный код доступа!' };
     },
 
-    runAdminCommand(cmd, payload) {
-      if (!state.isAdmin) return { ok: false, msg: 'Нет прав администратора!' };
+    applyGrantLocally(cmd, payload) {
+      const p = payload && typeof payload === 'object' ? payload : {};
       if (cmd === 'aisiki') {
-        const amt = Math.max(1, Math.min(100000000, Math.floor(Number(payload) || 10000)));
-        this.addAisiki(amt);
-        return { ok: true, msg: 'Выдано +' + amt.toLocaleString('ru-RU') + ' Айсиков!' };
+        const amt = Math.max(1, Math.min(1000000000, Math.floor(Number(p.amount ?? payload) || 10000)));
+        state.aisiki = Math.floor(state.aisiki || 0) + amt;
+        saveNow(); UI.refreshAll();
+        if (PS99 && PS99.updateHud) PS99.updateHud();
+        if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
+        if (Drive && Drive.updateHud) Drive.updateHud();
+        return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' Айсиков!' };
       }
       if (cmd === 'adopt_coins') {
-        state.coins += 250000;
-        state.gems += 5000;
+        const amt = Math.max(1, Math.min(1000000000, Math.floor(Number(p.amount ?? payload) || 250000)));
+        state.coins = Math.floor(state.coins || 0) + amt;
         saveNow(); UI.refreshAll();
-        return { ok: true, msg: '+250 000 монет и +5 000 кристаллов!' };
+        if (Drive && Drive.updateHud) Drive.updateHud();
+        return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' монет!' };
+      }
+      if (cmd === 'adopt_gems') {
+        const amt = Math.max(1, Math.min(100000000, Math.floor(Number(p.amount ?? payload) || 5000)));
+        state.gems = Math.floor(state.gems || 0) + amt;
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' кристаллов!' };
       }
       if (cmd === 'adopt_potions') {
-        state.potions.ride = (state.potions.ride || 0) + 10;
-        state.potions.fly = (state.potions.fly || 0) + 10;
-        state.potions.luck = (state.potions.luck || 0) + 10;
+        const cnt = Math.max(1, Math.min(999, Math.floor(Number(p.amount ?? payload) || 10)));
+        state.potions.ride = (state.potions.ride || 0) + cnt;
+        state.potions.fly = (state.potions.fly || 0) + cnt;
+        state.potions.luck = (state.potions.luck || 0) + cnt;
         saveNow(); UI.refreshAll();
-        return { ok: true, msg: '+10 зелий Райда, Полёта и Удачи!' };
+        return { ok: true, msg: '+' + cnt + ' зелий Райда, Полёта и Удачи!' };
+      }
+      if (cmd === 'adopt_pet') {
+        const petId = String(p.petId || 'astral_crown_dragon');
+        const neonTier = Math.max(0, Math.min(2, Number(p.neonTier) || 0));
+        const canRide = p.canRide !== undefined ? !!p.canRide : true;
+        const canFly = p.canFly !== undefined ? !!p.canFly : true;
+        const entry = makePetEntry(petId, neonTier, canRide, canFly, 'none');
+        state.ownedPets.unshift(entry);
+        state.equippedPetUid = entry.uid;
+        saveNow(); UI.refreshAll();
+        const def = Data.getPetById(petId);
+        return { ok: true, msg: 'Питомец ' + (def ? def.name : petId) + ' добавлен!' };
+      }
+      if (cmd === 'ps99_coins') {
+        if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
+        const amt = Math.max(1, Number(p.amount ?? payload) || 1e15);
+        state.ps99.coins = (state.ps99.coins || 0) + amt;
+        saveNow(); UI.refreshAll();
+        if (PS99 && PS99.updateHud) PS99.updateHud();
+        return { ok: true, msg: 'Выданы монеты PS99!' };
+      }
+      if (cmd === 'ps99_diamonds') {
+        if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
+        const amt = Math.max(1, Math.floor(Number(p.amount ?? payload) || 1000000));
+        state.ps99.diamonds = (state.ps99.diamonds || 0) + amt;
+        saveNow(); UI.refreshAll();
+        if (PS99 && PS99.updateHud) PS99.updateHud();
+        return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' алмазов PS99!' };
       }
       if (cmd === 'ps99_wealth') {
         if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
@@ -506,8 +620,8 @@
         return { ok: true, msg: 'Перерождение #' + state.ps99.rebirths + ' и макс. улучшения PS99!' };
       }
       if (cmd === 'ps99_pet') {
-        const petId = (payload && payload.petId) || 'mega_cosmic_dragon';
-        const variant = (payload && payload.variant) || 0;
+        const petId = String(p.petId || 'mega_cosmic_dragon');
+        const variant = Math.max(0, Math.min(3, Number(p.variant) || 0));
         if (PS99 && PS99.spawnAdminPet) {
           const def = PS99.spawnAdminPet(petId, variant);
           saveNow(); UI.refreshAll();
@@ -519,7 +633,38 @@
         saveNow(); UI.refreshAll();
         return { ok: true, msg: 'Открыты все скины, шапки и +500 бананов в Горилла 3D!' };
       }
+      if (cmd === 'drive_all') {
+        if (Drive && Drive.unlockAllCars) Drive.unlockAllCars();
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: 'Открыты все машины и краски в Мега Драйв 3D!' };
+      }
       return { ok: false, msg: 'Неизвестная команда' };
+    },
+
+    runAdminCommand(cmd, payload) {
+      if (!state.isAdmin) return { ok: false, msg: 'Нет прав администратора!' };
+      if (cmd === 'adopt_coins' && (payload === undefined || payload === null)) {
+        state.coins += 250000;
+        state.gems += 5000;
+        saveNow(); UI.refreshAll();
+        return { ok: true, msg: '+250 000 монет и +5 000 кристаллов!' };
+      }
+      return this.applyGrantLocally(cmd, payload);
+    },
+
+    sendGrantToPlayer(targetPlayerId, grantType, payloadObj) {
+      if (!state.isAdmin) return { ok: false, msg: 'Нет прав администратора!' };
+      const cleanId = String(targetPlayerId || '').trim();
+      if (!/^[a-zA-Z0-9_-]{6,48}$/.test(cleanId)) {
+        return { ok: false, msg: 'Укажи корректный ID игрока (например ID_1234567)' };
+      }
+      if (cleanId === state.playerId) {
+        return this.applyGrantLocally(grantType, payloadObj);
+      }
+      if (!Online) return { ok: false, msg: 'Онлайн модуль не загружен' };
+      const res = Online.sendAdminGrant(cleanId, grantType, payloadObj || {}, state.playerId);
+      if (!res.ok) return res;
+      return { ok: true, msg: `Отправляем награду игроку ${cleanId}...` };
     },
 
     addBonusCoins(amount) {
@@ -854,13 +999,13 @@
       if (window.AndroidBridge && typeof window.AndroidBridge.clearState === 'function') {
         window.AndroidBridge.clearState();
       }
-      const keepId = state.playerId;
       const keepNick = state.nickname;
       const keepHud = state.hudLayouts;
+      const keepGrants = state.claimedGrantIds;
       state = Data.createDefaultState();
       state.saveVersion = 5;
-      state.playerId = keepId;
       state.nickname = keepNick;
+      if (Array.isArray(keepGrants)) state.claimedGrantIds = keepGrants;
       if (keepHud && typeof keepHud === 'object') state.hudLayouts = keepHud;
       ensureOnlineAndPs99Defaults();
       if (window.HudEditor) window.HudEditor.applyAllLayouts();
@@ -918,7 +1063,7 @@
     joyZone.addEventListener('pointercancel', endJoy);
 
     canvas.addEventListener('pointerdown', e => {
-      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla') return;
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive') return;
       Audio.unlock();
       camDrag.active = true;
       camDrag.id = e.pointerId;
@@ -961,7 +1106,7 @@
 
   /* ==================== SIMULATION UPDATE ==================== */
   function updateSimulation(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive') return;
     if (mode === 'hub' || mode === 'menu') {
       if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
       if (mode === 'menu' && Math.random() < dt * 10) {
@@ -1217,7 +1362,7 @@
   }
 
   function renderScene(timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
       const pivot = [0, 3.4, 15];
@@ -1404,6 +1549,8 @@
       PS99.updateAndRender(dt, timeSec);
     } else if (mode === 'gorilla' && Gorilla) {
       Gorilla.updateAndRender(dt, timeSec);
+    } else if (mode === 'drive' && Drive) {
+      Drive.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(timeSec);
@@ -1435,6 +1582,10 @@
       } else if (mode === 'gorilla') {
         if (Gorilla && Gorilla.handleBack()) return;
         if (Gorilla) Gorilla.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'drive') {
+        if (Drive && Drive.handleBack()) return;
+        if (Drive) Drive.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -1487,6 +1638,22 @@
           openOnlineModal: gameApi.openOnlineModal
         });
       }
+      if (Drive) {
+        Drive.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          getAisiki: gameApi.getAisiki,
+          addAisiki: gameApi.addAisiki,
+          spendAisiki: gameApi.spendAisiki,
+          scheduleSave,
+          saveNow,
+          refreshAll: UI.refreshAll,
+          addBonusCoins: gameApi.addBonusCoins,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub,
+          openOnlineModal: gameApi.openOnlineModal
+        });
+      }
       if (window.HudEditor) {
         window.HudEditor.init({
           getState: () => state,
@@ -1497,10 +1664,13 @@
               gameApi.enterPs99();
             } else if (gameKey === 'gorilla' && mode !== 'gorilla') {
               gameApi.enterGorilla();
+            } else if (gameKey === 'drive' && mode !== 'drive') {
+              gameApi.enterDrive();
             } else if (gameKey === 'adopt' && mode !== 'play') {
               mode = 'play';
               if (PS99) PS99.stop();
               if (Gorilla) Gorilla.stop();
+              if (Drive) Drive.stop();
               UI.setMode('play');
             }
           },
@@ -1509,11 +1679,32 @@
             else if (prevMode === 'menu') gameApi.returnToMenu();
             else if (prevMode === 'ps99' && mode !== 'ps99') gameApi.enterPs99();
             else if (prevMode === 'gorilla' && mode !== 'gorilla') gameApi.enterGorilla();
+            else if (prevMode === 'drive' && mode !== 'drive') gameApi.enterDrive();
             else if (prevMode === 'play' && mode !== 'play') gameApi.enterWorld();
           }
         });
       }
       if (Online) {
+        Online.on('grants', data => {
+          if (!data || !data.ok || !Array.isArray(data.grants) || data.grants.length === 0) return;
+          if (!Array.isArray(state.claimedGrantIds)) state.claimedGrantIds = [];
+          let appliedAny = false;
+          data.grants.forEach(g => {
+            if (!g || !g.id || state.claimedGrantIds.includes(g.id)) return;
+            const res = gameApi.applyGrantLocally(g.grant_type, g.grant_payload);
+            state.claimedGrantIds.push(g.id);
+            if (state.claimedGrantIds.length > 100) state.claimedGrantIds.shift();
+            Online.markGrantClaimed(g.id);
+            if (res && res.ok) {
+              appliedAny = true;
+              UI.showToast('Админ выдал вам: ' + res.msg, 'gold');
+            }
+          });
+          if (appliedAny) {
+            Audio.playHatch(true);
+            saveNow();
+          }
+        });
         Online.startLoop(() => {
           if (mode === 'gorilla' && Gorilla) {
             const gp = Gorilla.getOnlineSyncPayload();
@@ -1532,6 +1723,25 @@
               coins: Math.floor(state.coins || 0),
               ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
               ps99Zone: gp.ps99Zone
+            };
+          }
+          if (mode === 'drive' && Drive) {
+            const dp = Drive.getOnlineSyncPayload();
+            return {
+              playerId: state.playerId,
+              nickname: state.nickname || 'Игрок',
+              gameMode: 'hub',
+              x: dp.x,
+              y: dp.y,
+              z: dp.z,
+              yaw: dp.yaw,
+              petId: dp.petId,
+              petNeon: dp.petNeon,
+              heroOutfit: dp.heroOutfit,
+              heroHat: dp.heroHat,
+              coins: Math.floor(state.coins || 0),
+              ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
+              ps99Zone: (state.ps99 && state.ps99.zone) || 1
             };
           }
           const activeEntry = getActivePetEntry();

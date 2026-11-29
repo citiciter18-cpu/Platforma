@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Игровой Портал — Драконий Край 3D & Pet Simulator 99</title>
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <title>Игровой Портал — Драконий Край 3D & Мега Драйв 3D</title>
+  <link rel="stylesheet" href="css/style.css?v=19" />
 </head>
 <body>
   <div id="app">
@@ -65,7 +65,7 @@
           <p class="hub-subtitle">Играй онлайн через Supabase с другими игроками, чатом и таблицей лидеров!</p>
         </div>
 
-        <div class="hub-grid hub-grid-three">
+        <div class="hub-grid hub-grid-four">
           <button id="btnLaunchDragonRealm" class="hub-card hub-card-featured">
             <span class="btn-shine"></span>
             <div class="hub-card-badge">3D МИР • ADOPT ME</div>
@@ -90,7 +90,7 @@
             </div>
             <div class="hub-card-info">
               <h2>Pet Simulator 99 3D</h2>
-              <p>50 соединённых локаций за барьерами, пред-локация с 50 яйцами на подиумах, геймпасы и 3D ховерборды за Айсики, HUGE и TITANIC!</p>
+              <p>50 соединённых локаций за барьерами, 50 яиц на подиумах, геймпасы и 3D ховерборды, HUGE и TITANIC!</p>
             </div>
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
@@ -106,11 +106,27 @@
             </div>
             <div class="hub-card-info">
               <h2>Горилла 3D</h2>
-              <p>4 карты (Лес, Горы, Сити, Вулкан), 4 режима (Заражение, Догонялки, Охота, Пол-Лава), 1-е лицо с руками, скины и боты!</p>
+              <p>4 карты (Лес, Горы, Сити, Вулкан), 4 режима (Заражение, Догонялки, Охота, Пол-Лава), скины и боты!</p>
             </div>
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
               <span>Играть Горилла 3D</span>
+            </div>
+          </button>
+
+          <button id="btnLaunchDrive" class="hub-card hub-card-drive">
+            <span class="btn-shine"></span>
+            <div class="hub-card-badge">НОВИНКА • ЗАРАБОТОК ЗА РУЛЁМ</div>
+            <div class="hub-card-icon-wrap hub-ic-drive">
+              <span class="svg-ic ic-lg" data-icon="car"></span>
+            </div>
+            <div class="hub-card-info">
+              <h2>Мега Драйв 3D</h2>
+              <p>Гоняй по 3D Мегаполису и Серпантину, дрифти, прыгай с трамплинов и зарабатывай монеты за каждый метр!</p>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>Сесть за руль</span>
             </div>
           </button>
         </div>
@@ -326,6 +342,144 @@
             </button>
           </div>
           <div id="gorillaSubBody" class="ps99-sub-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MEGA DRIVE 3D (CAR DRIVING & EARNING) FULLSCREEN HUD ==================== -->
+    <section id="driveScreen" class="drive-screen hidden" aria-label="Мега Драйв 3D">
+      <div id="driveTouchLayer" class="ps99-touch-layer" aria-label="Поворот камеры Мега Драйв 3D"></div>
+
+      <!-- Automotive Top Bar -->
+      <div class="drive-top-bar">
+        <div class="ps99-top-left">
+          <button id="btnDriveBack" class="hud-rect-btn" aria-label="Назад к играм">
+            <span class="svg-ic ic-sm" data-icon="back"></span>
+          </button>
+          <div class="drive-ride-badge">
+            <strong id="driveCarBadge">Стрит Турбо</strong>
+            <small><span id="driveMapBadge">Мегаполис</span> • Заезд: <b id="driveEarnedVal">+0</b></small>
+          </div>
+          <button id="btnDriveGarage" class="ps99-mini-btn drive-garage-btn">
+            <span class="svg-ic ic-xs" data-icon="garage"></span>
+            <span>Гараж и Трассы</span>
+          </button>
+          <button id="btnDriveCam" class="ps99-mini-btn">Камера: Авто</button>
+        </div>
+
+        <div class="ps99-top-right">
+          <div class="curr-pill curr-aisik" title="Айсики">
+            <span class="svg-ic ic-sm" data-icon="aisik"></span>
+            <span id="driveAisiki">0</span>
+          </div>
+          <div class="curr-pill curr-coin">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="driveCoins">0</span>
+          </div>
+          <button id="btnDriveOpenOnline" class="curr-pill curr-online" aria-label="Онлайн">
+            <span class="svg-ic ic-sm" data-icon="globe"></span>
+            <span id="driveOnlineCount">Онлайн</span>
+          </button>
+          <button id="btnDriveHudSettings" class="hud-rect-btn hud-gear-btn" aria-label="Настроить кнопки HUD">
+            <span class="svg-ic ic-sm" data-icon="settings"></span>
+          </button>
+          <div class="drive-radar-frame" aria-hidden="true">
+            <canvas id="driveRadarCanvas" width="76" height="76"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Floating Cash & Drift Combo Indicators -->
+      <div class="drive-center-banners">
+        <div id="driveCashPopup" class="drive-cash-popup hidden">+0 мон.</div>
+        <div id="driveDriftBanner" class="drive-drift-banner hidden">ДРИФТ x1.0 • +0</div>
+      </div>
+
+      <!-- Bottom Ergonomic Automotive Cockpit HUD -->
+      <div class="drive-bottom-dock">
+        <!-- Left: Steering Paddles + Live Rotating Steering Wheel -->
+        <div id="driveSteerPad" class="drive-steer-pad" aria-label="Рулевое управление">
+          <div id="driveWheelVisual" class="drive-wheel-visual" aria-hidden="true">
+            <span class="svg-ic" data-icon="steering"></span>
+          </div>
+          <div class="drive-steer-row">
+            <button id="btnDriveLeft" class="drive-steer-btn" aria-label="Повернуть налево">
+              <span class="svg-ic ic-md" data-icon="back"></span>
+              <span>ЛЕВО</span>
+            </button>
+            <button id="btnDriveRight" class="drive-steer-btn drive-steer-right" aria-label="Повернуть направо">
+              <span>ПРАВО</span>
+              <span class="svg-ic ic-md" data-icon="back"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Center: Glowing Tachometer / Speedometer Instrument Cluster -->
+        <div id="driveClusterGauge" class="drive-cluster-gauge" aria-label="Спидометр">
+          <svg class="drive-speed-svg" viewBox="0 0 160 112" aria-hidden="true">
+            <defs>
+              <linearGradient id="drvGaugeBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="rgba(15,23,42,0.92)"/>
+                <stop offset="100%" stop-color="rgba(30,41,59,0.88)"/>
+              </linearGradient>
+            </defs>
+            <path d="M 22 92 A 64 64 0 1 1 138 92" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="11" stroke-linecap="round"/>
+            <path id="driveSpeedArc" d="M 22 92 A 64 64 0 1 1 138 92" fill="none" stroke="#4ADE80" stroke-width="11" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="220"/>
+          </svg>
+          <div class="drive-cluster-readout">
+            <span id="driveGearBadge" class="drive-gear-badge">N</span>
+            <strong id="driveSpeedVal">0</strong>
+            <small>КМ/Ч</small>
+          </div>
+          <div class="drive-nitro-bar-wrap">
+            <span class="drive-nitro-lbl">НИТРО</span>
+            <div class="drive-nitro-track">
+              <div id="driveNitroFill" class="drive-nitro-fill" style="width:100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Drift/Nitro Orbs + Sculpted 3D Brake & Throttle Pedals -->
+        <div id="drivePedalCluster" class="drive-pedal-cluster" aria-label="Педали газа и тормоза">
+          <div id="driveActionOrbs" class="drive-action-orbs">
+            <button id="btnDriveDrift" class="drive-orb-btn drive-orb-drift" aria-label="Ручник Дрифт">
+              <span class="svg-ic ic-sm" data-icon="steering"></span>
+              <span>ДРИФТ</span>
+            </button>
+            <button id="btnDriveNitro" class="drive-orb-btn drive-orb-nitro" aria-label="Нитро ускорение">
+              <span class="svg-ic ic-sm" data-icon="nitro"></span>
+              <span>НИТРО</span>
+            </button>
+          </div>
+
+          <div class="drive-pedals-row">
+            <button id="btnDriveBrake" class="drive-pedal drive-pedal-brake" aria-label="Тормоз и задний ход">
+              <span class="pedal-ribs"></span>
+              <span class="pedal-label">ТОРМОЗ</span>
+              <span class="pedal-sub">R / СТОП</span>
+            </button>
+            <button id="btnDriveGas" class="drive-pedal drive-pedal-gas" aria-label="Педаль газа">
+              <span class="pedal-ribs"></span>
+              <span class="pedal-label">ГАЗ</span>
+              <span class="pedal-sub">ТУРБО</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Garage & Tracks Sub-Modal -->
+      <div id="driveSubBackdrop" class="modal-backdrop hidden">
+        <div class="fantasy-modal ps99-sub-modal drive-sub-modal">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="svg-ic ic-md" data-icon="garage"></span>
+              <h2>Автосалон и Трассы 3D</h2>
+            </div>
+            <button id="btnDriveSubClose" class="modal-close" aria-label="Закрыть">
+              <span class="svg-ic ic-sm" data-icon="close"></span>
+            </button>
+          </div>
+          <div id="driveSubBody" class="ps99-sub-body"></div>
         </div>
       </div>
     </section>
@@ -638,6 +792,17 @@
             </div>
           </div>
 
+          <div class="online-id-card">
+            <div class="online-id-meta">
+              <span class="online-id-lbl">ТВОЙ ПОСТОЯННЫЙ ID (нельзя изменить):</span>
+              <code id="onlineImmutableIdVal" class="online-id-code">ID_0000000</code>
+            </div>
+            <button id="btnCopyOwnId" class="btn-game btn-blue" aria-label="Скопировать свой ID">
+              <span class="svg-ic ic-xs" data-icon="copy"></span>
+              <span>Копировать ID</span>
+            </button>
+          </div>
+
           <div class="online-nick-bar">
             <input id="onlineNickInput" type="text" maxlength="20" placeholder="Твой никнейм..." aria-label="Никнейм игрока" />
             <button id="btnSaveNick" class="btn-game btn-blue">Сохранить ник</button>
@@ -934,6 +1099,7 @@
             <div class="hub-hud-btn-grid">
               <button id="btnHubEditHudPs99" class="btn-game btn-blue">HUD: PS99 3D</button>
               <button id="btnHubEditHudGorilla" class="btn-game btn-green">HUD: Горилла 3D</button>
+              <button id="btnHubEditHudDrive" class="btn-game btn-gold">HUD: Авто 3D</button>
               <button id="btnHubEditHudAdopt" class="btn-game btn-purple">HUD: Драконий Край</button>
             </div>
           </div>
@@ -990,19 +1156,21 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=18"></script>
-  <script src="js/data.js?v=18"></script>
-  <script src="js/audio.js?v=18"></script>
-  <script src="js/engine3d.js?v=18"></script>
-  <script src="js/world3d.js?v=18"></script>
-  <script src="js/online.js?v=18"></script>
-  <script src="js/ps99_data.js?v=18"></script>
-  <script src="js/ps99_world3d.js?v=18"></script>
-  <script src="js/ps99.js?v=18"></script>
-  <script src="js/gorilla_world3d.js?v=18"></script>
-  <script src="js/gorilla.js?v=18"></script>
-  <script src="js/hud_editor.js?v=18"></script>
-  <script src="js/ui.js?v=18"></script>
-  <script src="js/game.js?v=18"></script>
+  <script src="js/icons.js?v=19"></script>
+  <script src="js/data.js?v=19"></script>
+  <script src="js/audio.js?v=19"></script>
+  <script src="js/engine3d.js?v=19"></script>
+  <script src="js/world3d.js?v=19"></script>
+  <script src="js/online.js?v=19"></script>
+  <script src="js/ps99_data.js?v=19"></script>
+  <script src="js/ps99_world3d.js?v=19"></script>
+  <script src="js/ps99.js?v=19"></script>
+  <script src="js/gorilla_world3d.js?v=19"></script>
+  <script src="js/gorilla.js?v=19"></script>
+  <script src="js/drive_world3d.js?v=19"></script>
+  <script src="js/drive.js?v=19"></script>
+  <script src="js/hud_editor.js?v=19"></script>
+  <script src="js/ui.js?v=19"></script>
+  <script src="js/game.js?v=19"></script>
 </body>
 </html>

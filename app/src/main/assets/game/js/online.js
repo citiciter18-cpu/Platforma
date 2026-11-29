@@ -10,12 +10,16 @@ window.SupabaseOnline = (function () {
   const listeners = {
     presence: [],
     leaderboard: [],
+    allPlayers: [],
     chat: [],
     chatSent: [],
-    cloudSave: []
+    cloudSave: [],
+    grants: [],
+    grantSent: []
   };
 
   let remotePlayers = [];
+  let allPlayers = [];
   let leaderboard = [];
   let chatMessages = [];
   let lastConnected = false;
@@ -156,6 +160,11 @@ window.SupabaseOnline = (function () {
         leaderboard = data.leaders;
       }
       emit('leaderboard', { ok: data.ok, configured: !!data.configured, leaders: leaderboard, error: data.error || null });
+    } else if (eventType === 'allPlayers') {
+      if (data.ok && Array.isArray(data.players)) {
+        allPlayers = data.players;
+      }
+      emit('allPlayers', { ok: data.ok, configured: !!data.configured, players: allPlayers, error: data.error || null });
     } else if (eventType === 'chat') {
       if (data.ok && Array.isArray(data.messages)) {
         chatMessages = data.messages.slice().reverse();
@@ -165,6 +174,10 @@ window.SupabaseOnline = (function () {
       emit('chatSent', data);
     } else if (eventType === 'cloudSave') {
       emit('cloudSave', data);
+    } else if (eventType === 'grants') {
+      emit('grants', { ok: !!data.ok, configured: !!data.configured, grants: Array.isArray(data.grants) ? data.grants : [], error: data.error || null });
+    } else if (eventType === 'grantSent') {
+      emit('grantSent', data);
     }
   }
 
@@ -190,7 +203,7 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('presence', { configured: false, ok: false, players: [] });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1 };
     const hexRe = /^#[0-9A-Fa-f]{6}$/;
     const body = {
       player_id: String(payload.playerId || '').trim().slice(0, 48),
@@ -283,7 +296,7 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('chatSent', { configured: false, ok: false, error: 'not_configured' });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1 };
     const body = {
       player_id: String(playerId || '').trim().slice(0, 48),
       nickname: sanitizeText(nickname, 20, 'Игрок'),
@@ -334,6 +347,87 @@ window.SupabaseOnline = (function () {
       .catch(err => {
         _onNativeEvent('cloudSave', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
       });
+  }
+
+  function browserFetchAllPlayers() {
+    const cfg = readBrowserConfig();
+    if (!cfg.url || !cfg.key || typeof fetch !== 'function') {
+      _onNativeEvent('allPlayers', { configured: false, ok: false, players: [] });
+      return;
+    }
+    const url = cfg.url + '/rest/v1/online_players?select=player_id,nickname,game_mode,coins,ps99_power,ps99_zone,updated_at&order=updated_at.desc&limit=200';
+    fetch(url, { headers: buildBrowserHeaders(cfg.key) })
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(players => {
+        _onNativeEvent('allPlayers', { configured: true, ok: true, players: Array.isArray(players) ? players : [] });
+      })
+      .catch(err => {
+        _onNativeEvent('allPlayers', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserSendAdminGrant(targetPlayerId, grantType, payloadObj, grantedBy) {
+    const cfg = readBrowserConfig();
+    if (!cfg.url || !cfg.key || typeof fetch !== 'function') {
+      _onNativeEvent('grantSent', { configured: false, ok: false, error: 'not_configured' });
+      return;
+    }
+    const body = {
+      target_player_id: String(targetPlayerId || '').trim().slice(0, 48),
+      grant_type: sanitizeText(grantType, 40, ''),
+      grant_payload: payloadObj || {},
+      granted_by: sanitizeText(grantedBy, 48, 'admin'),
+      claimed: false
+    };
+    fetch(cfg.url + '/rest/v1/player_grants', {
+      method: 'POST',
+      headers: buildBrowserHeaders(cfg.key, {
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      }),
+      body: JSON.stringify(body)
+    })
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        _onNativeEvent('grantSent', { configured: true, ok: true, targetPlayerId: body.target_player_id, grantType: body.grant_type });
+      })
+      .catch(err => {
+        _onNativeEvent('grantSent', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserFetchPendingGrants(playerId) {
+    const cfg = readBrowserConfig();
+    if (!cfg.url || !cfg.key || typeof fetch !== 'function' || !playerId) {
+      return;
+    }
+    const url = cfg.url + '/rest/v1/player_grants?select=id,target_player_id,grant_type,grant_payload,granted_by,created_at&target_player_id=eq.' +
+      encodeURIComponent(playerId) + '&claimed=eq.false&order=created_at.asc&limit=25';
+    fetch(url, { headers: buildBrowserHeaders(cfg.key) })
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(grants => {
+        _onNativeEvent('grants', { configured: true, ok: true, grants: Array.isArray(grants) ? grants : [] });
+      })
+      .catch(() => {});
+  }
+
+  function browserMarkGrantClaimed(grantId) {
+    const cfg = readBrowserConfig();
+    if (!cfg.url || !cfg.key || typeof fetch !== 'function' || !grantId) return;
+    fetch(cfg.url + '/rest/v1/player_grants?id=eq.' + encodeURIComponent(String(grantId)), {
+      method: 'PATCH',
+      headers: buildBrowserHeaders(cfg.key, {
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      }),
+      body: JSON.stringify({ claimed: true })
+    }).catch(() => {});
   }
 
   function syncNow() {
@@ -404,6 +498,67 @@ window.SupabaseOnline = (function () {
     } catch (e) {}
   }
 
+  function fetchAllPlayers() {
+    if (!isConfigured()) {
+      emit('allPlayers', { ok: false, configured: false, players: [] });
+      return;
+    }
+    try {
+      if (hasBridge() && typeof window.AndroidBridge.supabaseFetchAllPlayers === 'function') {
+        window.AndroidBridge.supabaseFetchAllPlayers();
+      } else {
+        browserFetchAllPlayers();
+      }
+    } catch (e) {}
+  }
+
+  function sendAdminGrant(targetPlayerId, grantType, payloadObj, grantedBy) {
+    const cleanTarget = String(targetPlayerId || '').trim();
+    if (!/^[a-zA-Z0-9_-]{6,48}$/.test(cleanTarget)) {
+      return { ok: false, msg: 'Некорректный ID игрока (6-48 латинских символов, цифр, _ или -)' };
+    }
+    if (!isConfigured()) {
+      return { ok: false, msg: 'Supabase не подключён — удалённая выдача недоступна' };
+    }
+    try {
+      if (hasBridge() && typeof window.AndroidBridge.supabaseSendAdminGrant === 'function') {
+        window.AndroidBridge.supabaseSendAdminGrant(
+          cleanTarget,
+          String(grantType || ''),
+          JSON.stringify(payloadObj || {}),
+          String(grantedBy || 'admin')
+        );
+      } else {
+        browserSendAdminGrant(cleanTarget, grantType, payloadObj, grantedBy);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: 'Ошибка отправки награды' };
+    }
+  }
+
+  function fetchPendingGrants(playerId) {
+    if (!isConfigured() || !playerId) return;
+    try {
+      if (hasBridge() && typeof window.AndroidBridge.supabaseFetchPendingGrants === 'function') {
+        window.AndroidBridge.supabaseFetchPendingGrants(playerId);
+      } else {
+        browserFetchPendingGrants(playerId);
+      }
+    } catch (e) {}
+  }
+
+  function markGrantClaimed(grantId) {
+    if (!isConfigured() || !grantId) return;
+    try {
+      if (hasBridge() && typeof window.AndroidBridge.supabaseMarkGrantClaimed === 'function') {
+        window.AndroidBridge.supabaseMarkGrantClaimed(Number(grantId));
+      } else {
+        browserMarkGrantClaimed(grantId);
+      }
+    } catch (e) {}
+  }
+
   function startLoop(getPayloadFn) {
     payloadProvider = getPayloadFn;
     if (syncTimer) clearInterval(syncTimer);
@@ -412,9 +567,20 @@ window.SupabaseOnline = (function () {
 
     syncNow();
     fetchLeaderboard();
+    fetchAllPlayers();
     fetchChat();
+    try {
+      const initPayload = payloadProvider();
+      if (initPayload && initPayload.playerId) fetchPendingGrants(initPayload.playerId);
+    } catch (e) {}
     syncTimer = setInterval(syncNow, 2000);
-    chatTimer = setInterval(fetchChat, 4500);
+    chatTimer = setInterval(() => {
+      fetchChat();
+      try {
+        const p = payloadProvider ? payloadProvider() : null;
+        if (p && p.playerId) fetchPendingGrants(p.playerId);
+      } catch (e) {}
+    }, 4500);
   }
 
   function getRemotePlayers(excludeId) {
@@ -444,10 +610,15 @@ window.SupabaseOnline = (function () {
     startLoop,
     syncNow,
     fetchLeaderboard,
+    fetchAllPlayers,
     fetchChat,
     sendChat,
     pushCloudSave,
+    sendAdminGrant,
+    fetchPendingGrants,
+    markGrantClaimed,
     getRemotePlayers,
+    getAllPlayers: () => allPlayers,
     getOnlineCount,
     getLeaderboard: () => leaderboard,
     getChatMessages: () => chatMessages,

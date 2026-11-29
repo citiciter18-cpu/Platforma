@@ -21,6 +21,11 @@ class GameWebViewBridge(
     private val netExecutor = Executors.newFixedThreadPool(2)
 
     @JavascriptInterface
+    fun getPermanentPlayerId(): String {
+        return storageRepository.getOrCreatePermanentPlayerId()
+    }
+
+    @JavascriptInterface
     fun loadState(): String {
         return storageRepository.loadGameState()
     }
@@ -106,6 +111,37 @@ class GameWebViewBridge(
         netExecutor.execute {
             val res = supabaseClient.pushCloudSave(playerId, saveJson)
             dispatchOnlineEvent("cloudSave", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseFetchAllPlayers() {
+        netExecutor.execute {
+            val res = supabaseClient.fetchAllPlayers()
+            dispatchOnlineEvent("allPlayers", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseSendAdminGrant(targetPlayerId: String, grantType: String, payloadJson: String, grantedBy: String) {
+        netExecutor.execute {
+            val res = supabaseClient.sendAdminGrant(targetPlayerId, grantType, payloadJson, grantedBy)
+            dispatchOnlineEvent("grantSent", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseFetchPendingGrants(playerId: String) {
+        netExecutor.execute {
+            val res = supabaseClient.fetchPendingGrants(playerId)
+            dispatchOnlineEvent("grants", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseMarkGrantClaimed(grantId: Long) {
+        netExecutor.execute {
+            supabaseClient.markGrantClaimed(grantId)
         }
     }
 

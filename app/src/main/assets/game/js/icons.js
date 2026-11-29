@@ -298,6 +298,46 @@ window.GameIcons = (function () {
     shield: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M16 3l11 4.5v8.2c0 6.8-4.7 11.4-11 13.3C9.7 27.1 5 22.5 5 15.7V7.5L16 3z" fill="#7C3AED" stroke="#FDE047" stroke-width="2" stroke-linejoin="round"/>
       <path d="M16 9l2.1 4.4 4.7.7-3.4 3.3.8 4.7L16 19.8l-4.2 2.3.8-4.7-3.4-3.3 4.7-.7L16 9z" fill="#FDE047"/>
+    </svg>`,
+
+    car: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M5 17l3.2-6.4A3 3 0 0110.9 9h10.2a3 3 0 012.7 1.6L27 17h1.5a1.5 1.5 0 011.5 1.5V22a2 2 0 01-2 2h-1.6a3.4 3.4 0 01-6.8 0H12.4a3.4 3.4 0 01-6.8 0H4a2 2 0 01-2-2v-3.5A1.5 1.5 0 013.5 17H5z" fill="#F97316" stroke="#FFEDD5" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M9.5 16l1.8-4.2a1.5 1.5 0 011.4-.9h6.6a1.5 1.5 0 011.4.9L22.5 16H9.5z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.2"/>
+      <circle cx="9" cy="23.5" r="2.7" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.5"/>
+      <circle cx="23" cy="23.5" r="2.7" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.5"/>
+      <rect x="4" y="18.5" width="3" height="2" rx="0.8" fill="#FEF08A"/>
+      <rect x="25" y="18.5" width="3" height="2" rx="0.8" fill="#FEF08A"/>
+    </svg>`,
+
+    steering: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="16" cy="16" r="12" stroke="#E2E8F0" stroke-width="3.4"/>
+      <circle cx="16" cy="16" r="12" stroke="#38BDF8" stroke-width="1.2" stroke-dasharray="6 4"/>
+      <path d="M5.5 15h21M16 16v11" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="16" cy="16" r="3.4" fill="#F97316" stroke="#FFFFFF" stroke-width="1.4"/>
+    </svg>`,
+
+    garage: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3 13L16 5l13 8v14a1.5 1.5 0 01-1.5 1.5h-23A1.5 1.5 0 013 27V13z" fill="#1E293B" stroke="#38BDF8" stroke-width="1.8" stroke-linejoin="round"/>
+      <rect x="7" y="15" width="18" height="13" rx="1.5" fill="#0F172A" stroke="#7DD3FC" stroke-width="1.3"/>
+      <path d="M8 19h16M8 23h16" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="16" cy="10.5" r="2" fill="#FACC15"/>
+    </svg>`,
+
+    nitro: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M16 3c3 4.5 7 7.8 7 13.5a7 7 0 11-14 0C9 12.2 11.4 9.3 13.5 7c.2 2.4 1.2 3.8 2.2 4.3C15.5 8.5 15.8 5.4 16 3z" fill="#06B6D4" stroke="#E0F2FE" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M16 14c1.8 2 3.2 3.8 3.2 6.2a3.2 3.2 0 11-6.4 0c0-2.4 1.4-4.2 3.2-6.2z" fill="#FEF08A"/>
+    </svg>`,
+
+    camera: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="9" width="24" height="17" rx="3.5" fill="#334155" stroke="#BAE6FD" stroke-width="1.7"/>
+      <path d="M11 9l2-3.5h6L21 9" fill="#475569" stroke="#BAE6FD" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="16" cy="17.5" r="5" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="1.6"/>
+      <circle cx="16" cy="17.5" r="2.1" fill="#0F172A"/>
+    </svg>`,
+
+    copy: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="8" y="8" width="11" height="12" rx="2" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="1.7"/>
+      <path d="M5 16H4a1 1 0 01-1-1V5a2 2 0 012-2h9a1 1 0 011 1v1" stroke="#BAE6FD" stroke-width="1.8" stroke-linecap="round"/>
     </svg>`
   };
 

@@ -16,6 +16,12 @@ window.HudEditor = (function () {
       { id: 'btnGorillaBoost', label: 'Кнопка Рывок' },
       { id: 'gorillaTopActions', label: 'Кнопки Карт и Скинов' }
     ],
+    drive: [
+      { id: 'driveSteerPad', label: 'Руль и Повороты' },
+      { id: 'driveClusterGauge', label: 'Спидометр и Нитро' },
+      { id: 'drivePedalCluster', label: 'Педали Газ / Тормоз' },
+      { id: 'driveActionOrbs', label: 'Дрифт и Нитро' }
+    ],
     adopt: [
       { id: 'joystickZone', label: 'Джойстик' },
       { id: 'btnFly', label: 'Кнопка Полёт' },
@@ -34,12 +40,12 @@ window.HudEditor = (function () {
   let drag = { active: false, pointerId: null, id: null, startX: 0, startY: 0, origX: 0, origY: 0 };
 
   function getLayouts() {
-    if (!hostApi) return { ps99: {}, gorilla: {}, adopt: {} };
+    if (!hostApi) return { ps99: {}, gorilla: {}, drive: {}, adopt: {} };
     const st = hostApi.getState();
     if (!st.hudLayouts || typeof st.hudLayouts !== 'object') {
-      st.hudLayouts = { ps99: {}, gorilla: {}, adopt: {} };
+      st.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {} };
     }
-    ['ps99', 'gorilla', 'adopt'].forEach(k => {
+    ['ps99', 'gorilla', 'drive', 'adopt'].forEach(k => {
       if (!st.hudLayouts[k] || typeof st.hudLayouts[k] !== 'object') st.hudLayouts[k] = {};
     });
     return st.hudLayouts;
@@ -117,7 +123,7 @@ window.HudEditor = (function () {
     const bar = $('hudEditorBar');
     if (bar) bar.classList.remove('hidden');
 
-    const titleMap = { ps99: 'Pet Simulator 99', gorilla: 'Горилла 3D', adopt: 'Драконий Край 3D' };
+    const titleMap = { ps99: 'Pet Simulator 99', gorilla: 'Горилла 3D', drive: 'Мега Драйв 3D', adopt: 'Драконий Край 3D' };
     if ($('hudEditorGameTitle')) $('hudEditorGameTitle').textContent = 'HUD: ' + (titleMap[gameKey] || gameKey);
 
     const items = GAME_ITEMS[gameKey];

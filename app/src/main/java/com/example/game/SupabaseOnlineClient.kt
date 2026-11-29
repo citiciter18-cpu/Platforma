@@ -25,7 +25,7 @@ class SupabaseOnlineClient {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val playerIdRegex = Regex("^[a-zA-Z0-9_-]{6,48}$")
     private val hexColorRegex = Regex("^#[0-9A-Fa-f]{6}$")
-    private val allowedModes = setOf("hub", "adopt", "ps99")
+    private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive")
 
     private fun normalizedBaseUrl(): String {
         val raw = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
@@ -294,6 +294,139 @@ class SupabaseOnlineClient {
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return errorResult("http_${resp.code}")
                 JSONObject().put("configured", true).put("ok", true).toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Fetches registry of all players who have ever logged into Supabase (not limited to 25s active window).
+     */
+    fun fetchAllPlayers(): String {
+        if (!isConfigured()) {
+            return JSONObject().put("configured", false).put("ok", false).put("players", JSONArray()).toString()
+        }
+        val base = normalizedBaseUrl()
+        return try {
+            val url = "$base/rest/v1/online_players".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", "player_id,nickname,game_mode,coins,ps99_power,ps99_zone,updated_at")
+                ?.addQueryParameter("order", "updated_at.desc")
+                ?.addQueryParameter("limit", "200")
+                ?.build() ?: return errorResult("bad_url")
+
+            val req = buildBaseRequest(url).get().build()
+            client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("players", arr)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Sends an admin grant targeted to any immutable player_id.
+     */
+    fun sendAdminGrant(targetPlayerIdRaw: String, grantTypeRaw: String, payloadJson: String, grantedByRaw: String): String {
+        if (!isConfigured()) return errorResult("not_configured")
+        val targetId = sanitizePlayerId(targetPlayerIdRaw)
+        if (targetId.isEmpty()) return errorResult("invalid_target_id")
+        val grantType = sanitizeText(grantTypeRaw, 40, "")
+        if (grantType.isEmpty()) return errorResult("invalid_grant_type")
+        val grantedBy = sanitizeText(grantedByRaw, 48, "admin")
+        val parsedPayload = runCatching { JSONObject(payloadJson) }.getOrDefault(JSONObject())
+
+        val base = normalizedBaseUrl()
+        val body = JSONObject()
+            .put("target_player_id", targetId)
+            .put("grant_type", grantType)
+            .put("grant_payload", parsedPayload)
+            .put("granted_by", grantedBy)
+            .put("claimed", false)
+
+        return try {
+            val url = "$base/rest/v1/player_grants".toHttpUrlOrNull() ?: return errorResult("bad_url")
+            val req = buildBaseRequest(url)
+                .header("Prefer", "return=minimal")
+                .post(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("targetPlayerId", targetId)
+                    .put("grantType", grantType)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Fetches unclaimed admin grants addressed to the current player.
+     */
+    fun fetchPendingGrants(playerIdRaw: String): String {
+        if (!isConfigured()) {
+            return JSONObject().put("configured", false).put("ok", false).put("grants", JSONArray()).toString()
+        }
+        val playerId = sanitizePlayerId(playerIdRaw)
+        if (playerId.isEmpty()) return errorResult("invalid_player_id")
+        val base = normalizedBaseUrl()
+        return try {
+            val url = "$base/rest/v1/player_grants".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", "id,target_player_id,grant_type,grant_payload,granted_by,created_at")
+                ?.addQueryParameter("target_player_id", "eq.$playerId")
+                ?.addQueryParameter("claimed", "eq.false")
+                ?.addQueryParameter("order", "created_at.asc")
+                ?.addQueryParameter("limit", "25")
+                ?.build() ?: return errorResult("bad_url")
+
+            val req = buildBaseRequest(url).get().build()
+            client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("grants", arr)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Marks an admin grant as claimed after the recipient applies it locally.
+     */
+    fun markGrantClaimed(grantId: Long): String {
+        if (!isConfigured() || grantId <= 0L) return errorResult("invalid_grant_id")
+        val base = normalizedBaseUrl()
+        val body = JSONObject().put("claimed", true)
+        return try {
+            val url = "$base/rest/v1/player_grants".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("id", "eq.$grantId")
+                ?.build() ?: return errorResult("bad_url")
+            val req = buildBaseRequest(url)
+                .header("Prefer", "return=minimal")
+                .patch(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                JSONObject().put("configured", true).put("ok", true).put("id", grantId).toString()
             }
         } catch (_: Exception) {
             errorResult("network_error")
