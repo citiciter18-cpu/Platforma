@@ -94,6 +94,13 @@
         }
       }
     }
+    if (!state.hudLayouts || typeof state.hudLayouts !== 'object') {
+      state.hudLayouts = { ps99: {}, gorilla: {}, adopt: {} };
+    } else {
+      ['ps99', 'gorilla', 'adopt'].forEach(k => {
+        if (!state.hudLayouts[k] || typeof state.hudLayouts[k] !== 'object') state.hudLayouts[k] = {};
+      });
+    }
   }
 
   function hashAccessCode(raw) {
@@ -845,11 +852,14 @@
       }
       const keepId = state.playerId;
       const keepNick = state.nickname;
+      const keepHud = state.hudLayouts;
       state = Data.createDefaultState();
       state.saveVersion = 5;
       state.playerId = keepId;
       state.nickname = keepNick;
+      if (keepHud && typeof keepHud === 'object') state.hudLayouts = keepHud;
       ensureOnlineAndPs99Defaults();
+      if (window.HudEditor) window.HudEditor.applyAllLayouts();
       rebuildHeroRig();
       player.x = 0; player.y = 0.25; player.z = 22;
       player.isRiding = false; player.isFlying = false;
@@ -1407,6 +1417,10 @@
       root.style.setProperty('--safe-left', Math.max(8, left || 0) + 'px');
     },
     handleBack() {
+      if (window.HudEditor && window.HudEditor.isEditing()) {
+        window.HudEditor.closeEditor(true);
+        return;
+      }
       const m = UI.getActiveModal();
       if (m && m !== 'starter') {
         UI.closeModal();
@@ -1465,6 +1479,32 @@
           showToast: UI.showToast,
           returnToHub: gameApi.returnToHub,
           openOnlineModal: gameApi.openOnlineModal
+        });
+      }
+      if (window.HudEditor) {
+        window.HudEditor.init({
+          getState: () => state,
+          scheduleSave,
+          showToast: UI.showToast,
+          ensureGameScreenForHudEdit(gameKey) {
+            if (gameKey === 'ps99' && mode !== 'ps99') {
+              gameApi.enterPs99();
+            } else if (gameKey === 'gorilla' && mode !== 'gorilla') {
+              gameApi.enterGorilla();
+            } else if (gameKey === 'adopt' && mode !== 'play') {
+              mode = 'play';
+              if (PS99) PS99.stop();
+              if (Gorilla) Gorilla.stop();
+              UI.setMode('play');
+            }
+          },
+          restoreModeAfterHudEdit(prevMode) {
+            if (prevMode === 'hub') gameApi.returnToHub();
+            else if (prevMode === 'menu') gameApi.returnToMenu();
+            else if (prevMode === 'ps99' && mode !== 'ps99') gameApi.enterPs99();
+            else if (prevMode === 'gorilla' && mode !== 'gorilla') gameApi.enterGorilla();
+            else if (prevMode === 'play' && mode !== 'play') gameApi.enterWorld();
+          }
         });
       }
       if (Online) {

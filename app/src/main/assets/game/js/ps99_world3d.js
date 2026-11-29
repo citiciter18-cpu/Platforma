@@ -302,6 +302,13 @@ window.PS99World3D = (function () {
     mbSafe.addCylinder(0, 1.18, 1.08, 0.58, 0.58, 0.16, 10, '#F59E0B', 0.35);
     mbSafe.addSphere(0.68, 1.88, 1.06, 0.14, 0.14, 0.14, 4, 6, '#4ADE80', 0.95);
 
+    const mbBarrel = new MeshBuilder();
+    mbBarrel.addCylinder(0, 0.95, 0, 0.96, 1.04, 1.85, 10, '#92400E');
+    mbBarrel.addCylinder(0, 0.50, 0, 1.07, 1.07, 0.18, 10, '#334155');
+    mbBarrel.addCylinder(0, 1.38, 0, 1.04, 1.04, 0.18, 10, '#334155');
+    mbBarrel.addCylinder(0, 1.92, 0, 0.84, 0.84, 0.16, 10, '#FACC15', 0.48);
+    mbBarrel.addOctahedron(0.22, 2.24, 0.1, 0.30, 0.36, 0.30, '#FEF08A', 0.85);
+
     const mbBoss = new MeshBuilder();
     mbBoss.addCylinder(0, 0.22, 0, 3.6, 3.9, 0.44, 14, '#1E1B4B');
     mbBoss.addBox(0, 1.65, 0, 4.4, 2.55, 3.15, '#6B21A8');
@@ -333,6 +340,7 @@ window.PS99World3D = (function () {
     return {
       coins: mbCoins.build(renderer),
       diamonds: mbDiams.build(renderer),
+      barrel: mbBarrel.build(renderer),
       chest: mbChest.build(renderer),
       safe: mbSafe.build(renderer),
       boss: mbBoss.build(renderer),
@@ -483,7 +491,7 @@ window.PS99World3D = (function () {
       body.addTorus(0, 1.45, 0, 1.72, 0.11, 16, 5, '#FDE047', 0.96, 1);
     }
 
-    const scale = def.isMegaTitanic ? 2.75 : def.isTitanic ? 2.15 : def.isHuge ? 1.52 : 0.88;
+    const scale = def.isMegaTitanic ? 4.15 : def.isTitanic ? 2.35 : def.isHuge ? 1.58 : 0.90;
     const neonMode = (isRain || def.isMegaTitanic) ? 2 : (isDM || isGold || def.isHuge || def.isTitanic) ? 1 : 0;
     const neonColor = isDM ? '#E879F9' : isGold ? '#FACC15' : def.acc;
 

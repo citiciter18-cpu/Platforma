@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Pet Simulator 99</title>
-  <link rel="stylesheet" href="css/style.css?v=16" />
+  <link rel="stylesheet" href="css/style.css?v=17" />
 </head>
 <body>
   <div id="app">
@@ -129,7 +129,7 @@
       <canvas id="ps99OverlayCanvas" class="ps99-overlay-canvas"></canvas>
 
       <div class="ps99-top-bar">
-        <div class="ps99-top-left">
+        <div id="ps99TopLeftGroup" class="ps99-top-left">
           <button id="btnPs99Back" class="hud-rect-btn" aria-label="Назад к играм">
             <span class="svg-ic ic-sm" data-icon="back"></span>
           </button>
@@ -137,6 +137,7 @@
             <strong id="ps99ZoneName">Зона 1: Стартовый Луг</strong>
             <small>Отряд: <b id="ps99SquadCount">1 / 4</b> • Сила: <b id="ps99Power">4</b></small>
           </div>
+          <div id="ps99ZonePills" class="ps99-zone-pills"></div>
         </div>
         <div class="ps99-top-right">
           <div class="curr-pill curr-aisik" title="Айсики">
@@ -155,18 +156,19 @@
             <span class="svg-ic ic-sm" data-icon="globe"></span>
             <span id="ps99OnlineCount">Онлайн</span>
           </button>
+          <button id="btnPs99HudSettings" class="hud-rect-btn hud-gear-btn" aria-label="Настроить кнопки HUD">
+            <span class="svg-ic ic-sm" data-icon="settings"></span>
+          </button>
         </div>
       </div>
 
-      <div class="ps99-controls-strip">
-        <div id="ps99ZonePills" class="ps99-zone-pills"></div>
-        <div class="ps99-strip-actions">
-          <span id="ps99BoostStrip" class="ps99-boost-strip hidden"></span>
-          <button id="btnPs99Hoverboard" class="ps99-mini-btn ps99-hb-btn">Ховерборд</button>
-          <button id="btnPs99RideTitanic" class="ps99-mini-btn ps99-ride-btn hidden">Верхом на TITANIC</button>
-          <button id="btnPs99AutoFarm" class="ps99-mini-btn active-toggle">Авто-Фарм: ВКЛ</button>
-          <button id="btnPs99UnlockZone" class="ps99-mini-btn ps99-unlock-btn">Барьер #2 (900)</button>
-        </div>
+      <!-- Sleek Right-Side Action Quick Dock (keeps center 3D view completely open) -->
+      <div id="ps99QuickDock" class="ps99-quick-dock" aria-label="Быстрые действия PS99">
+        <span id="ps99BoostStrip" class="ps99-boost-strip hidden"></span>
+        <button id="btnPs99Hoverboard" class="ps99-dock-btn ps99-hb-btn">Ховерборд</button>
+        <button id="btnPs99RideTitanic" class="ps99-dock-btn ps99-ride-btn hidden">Верхом на TITANIC</button>
+        <button id="btnPs99AutoFarm" class="ps99-dock-btn active-toggle">Авто-Фарм: ВКЛ</button>
+        <button id="btnPs99UnlockZone" class="ps99-dock-btn ps99-unlock-btn">Барьер #2 (900)</button>
       </div>
 
       <!-- Proximity Prompt: Physical 50-Egg Pedestal in Pre-Location Plaza -->
@@ -198,7 +200,7 @@
           </div>
         </div>
 
-        <div class="ps99-bottom-bar">
+        <div id="ps99BottomBar" class="ps99-bottom-bar">
           <button id="btnPs99OpenPets" class="ps99-nav-btn ps99-btn-pets">
             <span class="svg-ic ic-sm" data-icon="paw"></span>
             <span>Инвентарь</span>
@@ -250,11 +252,13 @@
             <span class="svg-ic ic-sm" data-icon="back"></span>
           </button>
           <div id="gorillaRoleBadge" class="gorilla-role-badge">ТЫ: ВЫЖИВШИЙ</div>
-          <button id="btnGorillaMaps" class="ps99-mini-btn gorilla-maps-btn">Карта: Лес</button>
-          <button id="btnGorillaModes" class="ps99-mini-btn gorilla-modes-btn">Режим: Заражение</button>
-          <button id="btnGorillaCamToggle" class="ps99-mini-btn">1-е лицо</button>
-          <button id="btnGorillaInvertCam" class="ps99-mini-btn">Камера: Обычн.</button>
-          <button id="btnGorillaSkins" class="ps99-mini-btn gorilla-skins-btn">Скины</button>
+          <div id="gorillaTopActions" class="gorilla-top-actions">
+            <button id="btnGorillaMaps" class="ps99-mini-btn gorilla-maps-btn">Карта: Лес</button>
+            <button id="btnGorillaModes" class="ps99-mini-btn gorilla-modes-btn">Режим: Заражение</button>
+            <button id="btnGorillaCamToggle" class="ps99-mini-btn">1-е лицо</button>
+            <button id="btnGorillaInvertCam" class="ps99-mini-btn">Камера: Обычн.</button>
+            <button id="btnGorillaSkins" class="ps99-mini-btn gorilla-skins-btn">Скины</button>
+          </div>
         </div>
         <div class="ps99-top-right">
           <div class="curr-pill curr-aisik" title="Айсики">
@@ -272,6 +276,9 @@
           <button id="btnGorillaOpenOnline" class="curr-pill curr-online" aria-label="Онлайн">
             <span class="svg-ic ic-sm" data-icon="globe"></span>
             <span id="gorillaOnlineCount">Онлайн</span>
+          </button>
+          <button id="btnGorillaHudSettings" class="hud-rect-btn hud-gear-btn" aria-label="Настроить кнопки HUD">
+            <span class="svg-ic ic-sm" data-icon="settings"></span>
           </button>
         </div>
       </div>
@@ -498,7 +505,7 @@
       </div>
 
       <!-- Left Fantasy Sidebar (5 compact buttons — Neon Cave is 3D building only!) -->
-      <aside class="hud-sidebar" aria-label="Меню игры">
+      <aside id="hudSidebar" class="hud-sidebar" aria-label="Меню игры">
         <button class="side-tab tab-pets" data-open-modal="pets">
           <span class="side-ic"><span class="svg-ic ic-sm" data-icon="paw"></span></span>
           <span class="side-lbl">Питомцы</span>
@@ -562,7 +569,7 @@
               <span class="svg-ic ic-md" data-icon="saddle"></span>
               <span class="orb-txt">Сесть</span>
             </button>
-            <div class="vert-btn-col">
+            <div id="adoptVertCol" class="vert-btn-col">
               <button id="btnUp" class="action-orb orb-up" aria-label="Прыжок или вверх">
                 <span class="svg-ic ic-sm" data-icon="chevronUp"></span>
               </button>
@@ -897,6 +904,7 @@
           <label class="setting-row"><span>Высокое качество 3D</span><input type="checkbox" id="optHighQuality" checked /></label>
           <label class="setting-row setting-slider-row"><span>Чувствительность камеры</span><input type="range" id="optCamSens" min="0.5" max="2.0" step="0.1" value="1.0" /></label>
           <div class="settings-actions">
+            <button id="btnSettingsEditHudAdopt" class="settings-btn btn-violet"><span class="svg-ic ic-xs" data-icon="settings"></span> Кнопки (HUD)</button>
             <button id="btnTeleportTown" class="settings-btn btn-cyan"><span class="svg-ic ic-xs" data-icon="castle"></span> В центр острова</button>
             <button id="btnGoMainMenu" class="settings-btn btn-violet"><span class="svg-ic ic-xs" data-icon="home"></span> Главное меню</button>
             <button id="btnGoGameHub" class="settings-btn btn-cyan"><span class="svg-ic ic-xs" data-icon="gamepad"></span> Все игры</button>
@@ -920,6 +928,15 @@
           <label class="setting-row"><span>Звуковые эффекты</span><input type="checkbox" id="hubOptSfx" checked /></label>
           <label class="setting-row"><span>Волшебная музыка</span><input type="checkbox" id="hubOptMusic" checked /></label>
           <label class="setting-row"><span>Высокое качество 3D</span><input type="checkbox" id="hubOptHighQuality" checked /></label>
+
+          <div class="hub-hud-box">
+            <div class="hub-secret-label">Настройка кнопок (HUD) для каждой игры</div>
+            <div class="hub-hud-btn-grid">
+              <button id="btnHubEditHudPs99" class="btn-game btn-blue">HUD: PS99 3D</button>
+              <button id="btnHubEditHudGorilla" class="btn-game btn-green">HUD: Горилла 3D</button>
+              <button id="btnHubEditHudAdopt" class="btn-game btn-purple">HUD: Драконий Край</button>
+            </div>
+          </div>
 
           <div class="hub-secret-box">
             <div class="hub-secret-label">Специальный код доступа</div>
@@ -950,20 +967,42 @@
       </div>
 
     </div>
+
+    <!-- Interactive Per-Game HUD Editor Bar (Drag & Resize Controls) -->
+    <div id="hudEditorBar" class="hud-editor-bar hidden" role="region" aria-label="Редактор кнопок">
+      <div class="hud-ed-header">
+        <strong id="hudEditorGameTitle">HUD: Редактор</strong>
+        <span class="hud-ed-hint">Перетаскивай кнопки и меняй размер</span>
+      </div>
+      <div class="hud-ed-selected">
+        Выбрано: <b id="hudEditorSelectedName">Джойстик</b>
+      </div>
+      <div class="hud-ed-scale-row">
+        <button id="btnHudScaleMinus" class="hud-ed-step-btn" aria-label="Уменьшить">-</button>
+        <input id="hudEditorScaleSlider" type="range" min="60" max="165" step="5" value="100" aria-label="Размер кнопки" />
+        <button id="btnHudScalePlus" class="hud-ed-step-btn" aria-label="Увеличить">+</button>
+        <span id="hudEditorScaleVal" class="hud-ed-pct">100%</span>
+      </div>
+      <div class="hud-ed-actions">
+        <button id="btnHudEditorReset" class="btn-game btn-blue">Сбросить</button>
+        <button id="btnHudEditorDone" class="btn-game btn-green">Сохранить</button>
+      </div>
+    </div>
   </div>
 
-  <script src="js/icons.js?v=16"></script>
-  <script src="js/data.js?v=16"></script>
-  <script src="js/audio.js?v=16"></script>
-  <script src="js/engine3d.js?v=16"></script>
-  <script src="js/world3d.js?v=16"></script>
-  <script src="js/online.js?v=16"></script>
-  <script src="js/ps99_data.js?v=16"></script>
-  <script src="js/ps99_world3d.js?v=16"></script>
-  <script src="js/ps99.js?v=16"></script>
-  <script src="js/gorilla_world3d.js?v=16"></script>
-  <script src="js/gorilla.js?v=16"></script>
-  <script src="js/ui.js?v=16"></script>
-  <script src="js/game.js?v=16"></script>
+  <script src="js/icons.js?v=17"></script>
+  <script src="js/data.js?v=17"></script>
+  <script src="js/audio.js?v=17"></script>
+  <script src="js/engine3d.js?v=17"></script>
+  <script src="js/world3d.js?v=17"></script>
+  <script src="js/online.js?v=17"></script>
+  <script src="js/ps99_data.js?v=17"></script>
+  <script src="js/ps99_world3d.js?v=17"></script>
+  <script src="js/ps99.js?v=17"></script>
+  <script src="js/gorilla_world3d.js?v=17"></script>
+  <script src="js/gorilla.js?v=17"></script>
+  <script src="js/hud_editor.js?v=17"></script>
+  <script src="js/ui.js?v=17"></script>
+  <script src="js/game.js?v=17"></script>
 </body>
 </html>

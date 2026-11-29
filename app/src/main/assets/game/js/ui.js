@@ -347,6 +347,22 @@ window.GameUI = (function () {
     const hubHq = $('hubOptHighQuality');
     if (hubHq) hubHq.addEventListener('change', e => gameApi.updateSetting('highQuality', e.target.checked));
 
+    [
+      ['btnHubEditHudPs99', 'ps99'],
+      ['btnHubEditHudGorilla', 'gorilla'],
+      ['btnHubEditHudAdopt', 'adopt']
+    ].forEach(([btnId, gKey]) => {
+      const b = $(btnId);
+      if (b) {
+        b.addEventListener('click', () => {
+          window.GameAudio.playClick();
+          const prev = gameApi.getMode();
+          closeModal();
+          if (window.HudEditor) window.HudEditor.openEditor(gKey, prev);
+        });
+      }
+    });
+
     // Supabase Online Modal Controls
     $('tabOnlinePlayers').addEventListener('click', () => {
       window.GameAudio.playClick();
@@ -610,6 +626,15 @@ window.GameUI = (function () {
       closeModal();
       gameApi.returnToHub();
     });
+    const btnEditAdoptHud = $('btnSettingsEditHudAdopt');
+    if (btnEditAdoptHud) {
+      btnEditAdoptHud.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        const prev = gameApi.getMode();
+        closeModal();
+        if (window.HudEditor) window.HudEditor.openEditor('adopt', prev);
+      });
+    }
     $('btnResetProgress').addEventListener('click', () => {
       window.GameAudio.playClick();
       gameApi.resetProgress();

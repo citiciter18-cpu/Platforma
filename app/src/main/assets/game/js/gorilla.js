@@ -1222,6 +1222,13 @@ window.GorillaGame = (function () {
 
     $('btnGorillaBack').addEventListener('click', () => { window.GameAudio.playClick(); stop(); hostApi.returnToHub(); });
     $('btnGorillaOpenOnline').addEventListener('click', () => { window.GameAudio.playClick(); hostApi.openOnlineModal(); });
+    const hudBtn = $('btnGorillaHudSettings');
+    if (hudBtn) {
+      hudBtn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        if (window.HudEditor) window.HudEditor.openEditor('gorilla');
+      });
+    }
     $('btnGorillaSkins').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('skins'); });
     const mapsBtn = $('btnGorillaMaps');
     if (mapsBtn) mapsBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('maps'); });

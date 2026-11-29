@@ -83,6 +83,7 @@ window.PetSim99 = (function () {
   let lastBarrierPromptKey = '';
 
   let breakables = [];
+  let pendingRespawns = [];
   let squadActors = [];
   let lootOrbs = [];
   let floatTexts = [];
@@ -319,7 +320,7 @@ window.PetSim99 = (function () {
   }
 
   /* ==================== SEAMLESS ZONE BREAKABLE SPAWNER ==================== */
-  function spawnBreakable3D(zone, isBoss) {
+  function spawnBreakable3D(zone, isBoss, forcedKind) {
     const cz = World3D.getZoneCenterZ(zone.id);
     let x = 0, z = cz;
     if (!isBoss) {
@@ -332,9 +333,9 @@ window.PetSim99 = (function () {
       }
     }
     const r = Math.random();
-    const kind = isBoss ? 'boss' : r < 0.42 ? 'coins' : r < 0.68 ? 'diamonds' : r < 0.88 ? 'chest' : 'safe';
+    const kind = forcedKind || (isBoss ? 'boss' : r < 0.32 ? 'coins' : r < 0.52 ? 'diamonds' : r < 0.72 ? 'barrel' : r < 0.87 ? 'safe' : 'chest');
     const baseHp = isBoss ? zone.bossHp : Math.round(zone.hpMin + Math.random() * (zone.hpMax - zone.hpMin));
-    const hpMul = kind === 'safe' ? 1.85 : kind === 'chest' ? 1.45 : 1.0;
+    const hpMul = kind === 'safe' ? 1.85 : kind === 'chest' ? 1.65 : kind === 'barrel' ? 1.35 : 1.0;
     const maxHp = Math.max(10, Math.round(baseHp * hpMul));
 
     return {
@@ -343,13 +344,14 @@ window.PetSim99 = (function () {
       kind,
       x, y: 0.25, z,
       rotY: isBoss ? 0 : (Math.random() - 0.5) * 1.4,
-      hitRadius: kind === 'boss' ? 3.5 : kind === 'safe' || kind === 'chest' ? 1.9 : 1.4,
-      barY: kind === 'boss' ? 5.9 : kind === 'safe' ? 3.1 : 2.5,
+      hitRadius: kind === 'boss' ? 3.6 : kind === 'safe' || kind === 'chest' ? 1.9 : kind === 'barrel' ? 1.55 : 1.4,
+      barY: kind === 'boss' ? 5.9 : kind === 'safe' ? 3.1 : kind === 'barrel' ? 2.8 : 2.5,
       hp: maxHp,
       maxHp,
       shake: 0,
-      coinReward: Math.round((kind === 'boss' ? 135 : kind === 'safe' ? 42 : kind === 'chest' ? 28 : 14) * zone.coinMul),
-      diamReward: Math.round((kind === 'boss' ? 22 : kind === 'diamonds' ? 9 : kind === 'safe' ? 6 : 2) * zone.diamMul)
+      spawnAnim: 1.0,
+      coinReward: Math.round((kind === 'boss' ? 145 : kind === 'chest' ? 52 : kind === 'safe' ? 42 : kind === 'barrel' ? 28 : 15) * zone.coinMul),
+      diamReward: Math.round((kind === 'boss' ? 24 : kind === 'diamonds' ? 10 : kind === 'safe' ? 7 : kind === 'chest' ? 8 : 3) * zone.diamMul)
     };
   }
 
@@ -357,9 +359,12 @@ window.PetSim99 = (function () {
     const zone = getZone(zoneId);
     activeBreakableZoneId = zone.id;
     breakables = [];
+    pendingRespawns = [];
     tapTargetId = null;
-    breakables.push(spawnBreakable3D(zone, true));
-    for (let i = 0; i < 12; i++) breakables.push(spawnBreakable3D(zone, false));
+    breakables.push(spawnBreakable3D(zone, true, 'boss'));
+    // Guaranteed rich mix: coins, diamonds, barrels, safes & chests
+    const initialKinds = ['coins', 'coins', 'coins', 'diamonds', 'diamonds', 'barrel', 'barrel', 'barrel', 'safe', 'safe', 'chest', 'chest'];
+    initialKinds.forEach(k => breakables.push(spawnBreakable3D(zone, false, k)));
   }
 
   function placeHeroInZone(zoneId) {
@@ -471,7 +476,14 @@ window.PetSim99 = (function () {
       if (idx >= 0) breakables.splice(idx, 1);
       if (tapTargetId === br.id) tapTargetId = null;
 
-      breakables.push(spawnBreakable3D(getZone(activeBreakableZoneId), br.kind === 'boss'));
+      // Exact Respawn Timers: Coins / Diamonds / Barrels / Safes = 5s, Chests & Boss Chests = 10s!
+      const respawnDelay = (br.kind === 'chest' || br.kind === 'boss') ? 10.0 : 5.0;
+      pendingRespawns.push({
+        zoneId: br.zoneId || activeBreakableZoneId,
+        kind: br.kind,
+        isBoss: br.kind === 'boss',
+        timer: respawnDelay
+      });
       hostApi.scheduleSave();
       updateHud();
     }
@@ -977,11 +989,36 @@ window.PetSim99 = (function () {
     // Update Proximity Prompts for 50 Egg Pedestals & Energy Barrier
     updateProximityPrompts(ps);
 
-    // 2. Breakable Shake Cooldowns
-    breakables.forEach(br => { if (br.shake > 0) br.shake = Math.max(0, br.shake - dt); });
+    // 2. Breakable Shake Cooldowns, Pop-in Animations & 5s / 10s Delayed Respawns!
+    breakables.forEach(br => {
+      if (br.shake > 0) br.shake = Math.max(0, br.shake - dt);
+      if (br.spawnAnim > 0) br.spawnAnim = Math.max(0, br.spawnAnim - dt * 3.8);
+    });
+    for (let i = pendingRespawns.length - 1; i >= 0; i--) {
+      const pr = pendingRespawns[i];
+      pr.timer -= dt;
+      if (pr.timer <= 0) {
+        pendingRespawns.splice(i, 1);
+        if (pr.zoneId === activeBreakableZoneId) {
+          const spawned = spawnBreakable3D(getZone(activeBreakableZoneId), pr.isBoss, pr.kind);
+          breakables.push(spawned);
+          spawnParticles3D(spawned.x, 1.3, spawned.z, pr.isBoss ? '#E879F9' : pr.kind === 'chest' ? '#FACC15' : '#38BDF8', pr.isBoss ? 18 : 8);
+        }
+      }
+    }
 
-    // 3. 3D Pet Squad Rush, Attack AI & MEGA TITANIC AoE Splash Damage!
+    // 3. 3D Pet Squad AI — Natural Curved Pack Trailing Behind Player & Behind Mounted Titanic!
     const inPlaza = currentSpaceId === 0;
+    const backX = -Math.sin(hero.yaw);
+    const backZ = -Math.cos(hero.yaw);
+    const rightX = Math.cos(hero.yaw);
+    const rightZ = -Math.sin(hero.yaw);
+
+    // Pre-rank non-mounted followers so Huges & pets fan out smoothly behind you (not in a stiff line!)
+    const followers = squadActors.filter(a => !(mountTitanic && a.uid === mountTitanic.entry.uid));
+    const followerRank = new Map();
+    followers.forEach((f, i) => followerRank.set(f.uid, i));
+
     squadActors.forEach((a, idx) => {
       if (mountTitanic && a.uid === mountTitanic.entry.uid) {
         a.x = hero.x; a.z = hero.z; a.yaw = hero.yaw;
@@ -992,20 +1029,22 @@ window.PetSim99 = (function () {
       a.hopPhase += dt * (8.5 * speedMul);
       if (a.lunge > 0) a.lunge = Math.max(0, a.lunge - dt * 4.5);
 
-      let target = !inPlaza ? breakables.find(b => b.id === (tapTargetId || a.targetId)) : null;
-      if (!inPlaza && !target && ps.autoFarm && breakables.length > 0) {
+      // When riding Titanic and moving, or in Egg Plaza, or Auto-Farm OFF -> Escort strictly behind you!
+      const forceFollowBehind = inPlaza || (mountTitanic && (hero.speed > 3.5 || !ps.autoFarm));
+      let target = !forceFollowBehind ? breakables.find(b => b.id === (tapTargetId || a.targetId)) : null;
+      if (!forceFollowBehind && !target && ps.autoFarm && breakables.length > 0) {
         target = breakables[idx % breakables.length];
         a.targetId = target.id;
       }
 
       if (target) {
         const orbitAng = (idx * 1.12) + timeSec * 0.55;
-        const ringR = target.hitRadius + (a.def.isMegaTitanic ? 2.8 : a.def.isTitanic ? 2.3 : a.def.isHuge ? 1.8 : 1.1);
+        const ringR = target.hitRadius + (a.def.isMegaTitanic ? 4.2 : a.def.isTitanic ? 2.8 : a.def.isHuge ? 2.0 : 1.15);
         const gx = target.x + Math.cos(orbitAng) * ringR;
         const gz = target.z + Math.sin(orbitAng) * ringR;
         const dx = gx - a.x, dz = gz - a.z;
         const dist = Math.hypot(dx, dz);
-        const moveSpd = Math.max(18.5 * speedMul, hero.speed * 1.25);
+        const moveSpd = Math.max(19.0 * speedMul, hero.speed * 1.3);
         if (dist > 0.55) {
           a.x += (dx / dist) * Math.min(dist, moveSpd * dt);
           a.z += (dz / dist) * Math.min(dist, moveSpd * dt);
@@ -1023,24 +1062,40 @@ window.PetSim99 = (function () {
               const splashDmg = Math.max(1, Math.round(hitDmg * 0.45));
               spawnParticles3D(target.x, 1.4, target.z, '#E879F9', 8);
               const nearby = breakables
-                .filter(b => b.id !== target.id && Math.hypot(b.x - target.x, b.z - target.z) < 13.5)
+                .filter(b => b.id !== target.id && Math.hypot(b.x - target.x, b.z - target.z) < 15.0)
                 .slice(0, 3);
               nearby.forEach(nb => damageBreakable(nb, splashDmg, false, true));
             }
           }
         }
       } else {
-        const row = Math.floor(idx / 5);
-        const col = (idx % 5) - 2;
-        const gx = hero.x + col * 2.1;
-        const gz = hero.z + (row + 1) * 2.3;
+        // Curved semi-circular escort pack BEHIND hero's facing direction!
+        // When mounted on TITANIC / MEGA TITANIC, Huges step well behind the giant mount!
+        const rank = followerRank.get(a.uid) || 0;
+        const tierIdx = Math.floor(rank / 3);
+        const slotInTier = rank % 3; // 0 = center-back, 1 = back-left, 2 = back-right
+        const sideSign = slotInTier === 0 ? 0 : (slotInTier === 1 ? -1 : 1);
+        const sizePad = a.def.isMegaTitanic ? 2.6 : a.def.isTitanic ? 1.8 : a.def.isHuge ? 1.15 : 0.4;
+        const mountExtraBack = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 8.2 : 5.6) : 2.8;
+
+        const backDist = mountExtraBack + tierIdx * (3.2 + sizePad * 0.65) + (sideSign === 0 ? 0.6 : 0.0) + sizePad;
+        const sideSpread = sideSign * (2.6 + tierIdx * 1.15 + sizePad * 0.9);
+
+        const gx = hero.x + backX * backDist + rightX * sideSpread;
+        const gz = hero.z + backZ * backDist + rightZ * sideSpread;
         const dx = gx - a.x, dz = gz - a.z;
         const d = Math.hypot(dx, dz);
         if (d > 0.35) {
-          const followSpd = Math.max(18, hero.speed * 1.25);
+          const followSpd = Math.max(20, hero.speed * 1.38);
           a.x += (dx / d) * Math.min(d, followSpd * dt);
           a.z += (dz / d) * Math.min(d, followSpd * dt);
           a.yaw = Math.atan2(dx, dz);
+        } else {
+          // Gently face the same direction as the hero when resting behind you
+          let diff = hero.yaw - a.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          a.yaw += diff * Math.min(1, dt * 6);
         }
       }
     });
@@ -1077,16 +1132,16 @@ window.PetSim99 = (function () {
       if (p.life <= 0) particles.splice(i, 1);
     }
 
-    // 6. BEGIN 3D WEBGL FRAME — Smooth Follow Camera across entire 1900-unit connected world!
+    // 6. BEGIN 3D WEBGL FRAME — Smooth Follow Camera (wider framing for colossal MEGA TITANIC!)
     const focusX = hero.x * 0.55;
     const focusZ = hero.z;
-    const camDist = mountTitanic ? 29.0 : activeHb ? 26.0 : 24.5;
+    const camDist = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 36.5 : 30.5) : activeHb ? 26.0 : 24.5;
     const eye = [
       focusX + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-      Math.max(4.5, 2.4 + Math.sin(camPitch) * camDist),
+      Math.max(4.5, (mountTitanic && mountTitanic.def.isMegaTitanic ? 4.2 : 2.4) + Math.sin(camPitch) * camDist),
       focusZ + Math.cos(camYaw) * Math.cos(camPitch) * camDist
     ];
-    const targetPt = [focusX, mountTitanic ? 2.5 : 1.7, focusZ - 1.2];
+    const targetPt = [focusX, mountTitanic ? (mountTitanic.def.isMegaTitanic ? 4.2 : 2.6) : 1.7, focusZ - 1.2];
     renderer.beginFrame(eye, targetPt, timeSec);
 
     // Draw Ocean & Sky Floor anchored under Hero
@@ -1117,16 +1172,17 @@ window.PetSim99 = (function () {
       }
     }
 
-    // Draw 3D Breakables in Active Zone
+    // Draw 3D Breakables in Active Zone (with smooth pop-in scale animation on 5s/10s respawn!)
     const shadowMesh = hostApi.getShadowMesh();
     breakables.forEach(br => {
       if (Math.abs(br.z - hero.z) > 105) return;
       const jx = br.shake > 0 ? Math.sin(timeSec * 72) * 0.22 : 0;
-      const sc = br.shake > 0 ? 1.0 + br.shake * 0.32 : 1.0;
+      const popSc = br.spawnAnim > 0 ? Math.max(0.15, 1.0 - br.spawnAnim * 0.85) : 1.0;
+      const sc = (br.shake > 0 ? 1.0 + br.shake * 0.32 : 1.0) * popSc;
       const ry = br.kind === 'coins' || br.kind === 'diamonds' ? br.rotY + timeSec * 0.9 : br.rotY;
 
       if (shadowMesh) {
-        const shS = br.kind === 'boss' ? 3.2 : 1.3;
+        const shS = (br.kind === 'boss' ? 3.2 : 1.3) * popSc;
         Mat4.fromTRS(matTemp, br.x, 0.25, br.z, 0, 0, 0, shS, 1, shS);
         renderer.drawMesh(shadowMesh, matTemp);
       }
@@ -1137,8 +1193,9 @@ window.PetSim99 = (function () {
         renderer.drawMesh(breakableMeshes.targetRing, matTemp);
       }
 
+      const mesh = breakableMeshes[br.kind] || breakableMeshes.coins;
       Mat4.fromTRS(matTemp, br.x + jx, br.y, br.z, 0, ry, 0, sc, sc, sc);
-      renderer.drawMesh(breakableMeshes[br.kind], matTemp, br.kind === 'boss' ? 2 : 0, '#E879F9');
+      renderer.drawMesh(mesh, matTemp, br.kind === 'boss' ? 2 : 0, '#E879F9');
     });
 
     function drawPetActor(rig, px, py, pz, pitch, yaw, hopPhase, sc) {
@@ -1171,7 +1228,7 @@ window.PetSim99 = (function () {
       if (isMount) mountDrawn = true;
       const hop = isMount
         ? (hero.speed > 0.6 ? Math.abs(Math.sin(hero.walkCycle)) * 0.35 : Math.sin(timeSec * 3.0) * 0.14)
-        : Math.abs(Math.sin(a.hopPhase)) * (a.def.isTitanic ? 0.42 : a.def.isHuge ? 0.52 : 0.46);
+        : Math.abs(Math.sin(a.hopPhase)) * (a.def.isMegaTitanic ? 0.5 : a.def.isTitanic ? 0.42 : a.def.isHuge ? 0.52 : 0.46);
       drawPetActor(rig, a.x, a.y + hop, a.z, a.lunge * 0.35, a.yaw, a.hopPhase, rig.scale);
     });
 
@@ -1193,10 +1250,10 @@ window.PetSim99 = (function () {
       renderer.drawMesh(getHoverboardMesh(activeHb), matTemp, activeHb.neonMode, activeHb.accent);
     }
 
-    // Draw Player's Customized 3D Hero Avatar
+    // Draw Player's Customized 3D Hero Avatar (perched cleanly atop giant TITANIC or colossal MEGA TITANIC!)
     const heroMeshes = hostApi.getHeroMeshes();
     if (heroMeshes && heroMeshes.heroMesh) {
-      const mountLift = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 4.35 : 3.45) : (activeHb ? (hbHoverY + 0.34) : 0);
+      const mountLift = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 6.65 : 3.75) : (activeHb ? (hbHoverY + 0.34) : 0);
       const mountBob = mountTitanic ? (hero.speed > 0.6 ? Math.abs(Math.sin(hero.walkCycle)) * 0.35 : Math.sin(timeSec * 3.0) * 0.14) : 0;
       const swing = (!mountTitanic && !activeHb && hero.speed > 0.5) ? Math.sin(hero.walkCycle) * 0.55 : 0;
       if (shadowMesh && !mountTitanic && !activeHb) {
@@ -1303,7 +1360,21 @@ window.PetSim99 = (function () {
       }
     }
 
-    // 3. Breakables HP Bars & Boss Chest Label
+    // 3. Breakables HP Bars & Boss Chest Label / Respawn Countdown
+    const bossRespawn = pendingRespawns.find(pr => pr.isBoss && pr.zoneId === activeBreakableZoneId);
+    if (bossRespawn) {
+      const bp = renderer.projectToScreen(0, 3.2, curCz);
+      if (bp.visible) {
+        ctx.font = '700 12px Russo One, sans-serif';
+        ctx.textAlign = 'center';
+        const txt = 'БОСС-СУНДУК ЧЕРЕЗ ' + Math.ceil(bossRespawn.timer) + 'с';
+        ctx.fillStyle = '#0F172A';
+        ctx.fillText(txt, bp.x + 1, bp.y + 1);
+        ctx.fillStyle = '#E879F9';
+        ctx.fillText(txt, bp.x, bp.y);
+      }
+    }
+
     breakables.forEach(br => {
       if (br.hp >= br.maxHp && br.kind !== 'boss' && br.id !== tapTargetId) return;
       const p = renderer.projectToScreen(br.x, br.barY, br.z);
@@ -1421,9 +1492,7 @@ window.PetSim99 = (function () {
 
     const zoneRow = $('ps99ZonePills');
     if (zoneRow) {
-      zoneRow.innerHTML =
-        `<button class="ps99-zone-pill ${curSpace === 0 ? 'active' : ''}" data-ps-walk="0">50 Яиц</button>` +
-        `<span class="ps99-seamless-hint">Открыто ${ps.maxZone}/50 • Иди вперёд через барьеры!</span>`;
+      zoneRow.innerHTML = `<button class="ps99-zone-pill ${curSpace === 0 ? 'active' : ''}" data-ps-walk="0">50 Яиц</button>`;
       const plazaBtn = zoneRow.querySelector('[data-ps-walk="0"]');
       if (plazaBtn) plazaBtn.addEventListener('click', () => teleportOrUnlockZone(0));
     }
@@ -1986,6 +2055,11 @@ window.PetSim99 = (function () {
     $('btnPs99OpenMachine').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('machine'); });
     $('btnPs99OpenUpgrades').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('upgrades'); });
     $('btnPs99OpenOnline').addEventListener('click', () => { window.GameAudio.playClick(); hostApi.openOnlineModal(); });
+    const hudCfgBtn = $('btnPs99HudSettings');
+    if (hudCfgBtn) hudCfgBtn.addEventListener('click', () => {
+      window.GameAudio.playClick();
+      if (window.HudEditor) window.HudEditor.openEditor('ps99');
+    });
     $('btnPs99SubClose').addEventListener('click', () => { window.GameAudio.playClick(); closeSubModal(); });
     $('ps99SubBackdrop').addEventListener('click', e => { if (e.target === $('ps99SubBackdrop')) closeSubModal(); });
 
