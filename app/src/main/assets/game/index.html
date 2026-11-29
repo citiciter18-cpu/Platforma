@@ -58,7 +58,7 @@
           <p class="hub-subtitle">Играй онлайн через Supabase с другими игроками, чатом и таблицей лидеров!</p>
         </div>
 
-        <div class="hub-grid hub-grid-two">
+        <div class="hub-grid hub-grid-three">
           <button id="btnLaunchDragonRealm" class="hub-card hub-card-featured">
             <span class="btn-shine"></span>
             <div class="hub-card-badge">3D МИР • ADOPT ME</div>
@@ -88,6 +88,22 @@
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
               <span>Играть 3D PS99</span>
+            </div>
+          </button>
+
+          <button id="btnLaunchGorilla" class="hub-card hub-card-gorilla">
+            <span class="btn-shine"></span>
+            <div class="hub-card-badge">НОВИНКА • ПАРКУР 3D</div>
+            <div class="hub-card-icon-wrap hub-ic-gorilla">
+              <span class="svg-ic ic-lg" data-icon="gorilla"></span>
+            </div>
+            <div class="hub-card-info">
+              <h2>Горилла 3D</h2>
+              <p>Огромная 3D карта с лазаньем по стенам и деревьям, 10 скинов и 8 шапок, онлайн-догонялки и подбор ботов через 30с!</p>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>Играть Горилла 3D</span>
             </div>
           </button>
         </div>
@@ -179,6 +195,83 @@
             </button>
           </div>
           <div id="ps99SubBody" class="ps99-sub-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GORILLA 3D (WALL-CLIMBING PARKOUR & TAG) FULLSCREEN HUD ==================== -->
+    <section id="gorillaScreen" class="gorilla-screen hidden" aria-label="Горилла 3D">
+      <div id="gorillaTouchLayer" class="ps99-touch-layer" aria-label="Поворот камеры Горилла 3D"></div>
+      <canvas id="gorillaOverlayCanvas" class="ps99-overlay-canvas"></canvas>
+
+      <div class="gorilla-top-bar">
+        <div class="ps99-top-left">
+          <button id="btnGorillaBack" class="hud-rect-btn" aria-label="Назад к играм">
+            <span class="svg-ic ic-sm" data-icon="back"></span>
+          </button>
+          <div id="gorillaRoleBadge" class="gorilla-role-badge">ТЫ: ВЫЖИВШИЙ</div>
+          <button id="btnGorillaCamToggle" class="ps99-mini-btn">3-е лицо</button>
+          <button id="btnGorillaSkins" class="ps99-mini-btn gorilla-skins-btn">Скины</button>
+        </div>
+        <div class="ps99-top-right">
+          <div class="curr-pill curr-coin">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="gorillaCoins">0</span>
+          </div>
+          <div class="curr-pill curr-banana">
+            <span class="svg-ic ic-sm" data-icon="banana"></span>
+            <span id="gorillaBananas">0</span>
+          </div>
+          <button id="btnGorillaOpenOnline" class="curr-pill curr-online" aria-label="Онлайн">
+            <span class="svg-ic ic-sm" data-icon="globe"></span>
+            <span id="gorillaOnlineCount">Онлайн</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="gorilla-match-strip">
+        <div id="gorillaMatchStatus" class="gorilla-match-pill">Ждём игроков: 30с...</div>
+        <button id="btnGorillaSpawnBots" class="gorilla-bot-btn" disabled>Боты через 30с</button>
+      </div>
+
+      <div id="gorillaWallHint" class="gorilla-wall-hint hidden">СТЕНА! Зажми ЛАЗАТЬ или ПРЫЖОК</div>
+
+      <div class="gorilla-bottom-dock">
+        <div id="gorillaJoystickZone" class="joystick-zone gorilla-joy-zone" aria-label="Движение Гориллы">
+          <div class="joystick-base gorilla-joy-base">
+            <div id="gorillaJoystickKnob" class="joystick-knob gorilla-joy-knob"></div>
+          </div>
+        </div>
+
+        <div class="gorilla-action-pad">
+          <button id="btnGorillaBoost" class="action-orb orb-boost" aria-label="Рывок">
+            <span class="svg-ic ic-sm" data-icon="boost"></span>
+            <span class="orb-txt">Рывок</span>
+          </button>
+          <button id="btnGorillaClimb" class="action-orb gorilla-orb-climb" aria-label="Лазать по стене">
+            <span class="svg-ic ic-md" data-icon="climb"></span>
+            <span class="orb-txt">Лазать</span>
+          </button>
+          <button id="btnGorillaJump" class="action-orb gorilla-orb-jump" aria-label="Прыжок / Оттолкнуться">
+            <span class="svg-ic ic-md" data-icon="chevronUp"></span>
+            <span class="orb-txt">Прыжок</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Gorilla Skins & Hats Wardrobe Modal -->
+      <div id="gorillaSubBackdrop" class="modal-backdrop hidden">
+        <div class="fantasy-modal ps99-sub-modal">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="svg-ic ic-md" data-icon="gorilla"></span>
+              <h2>Скины и Шапки Гориллы 3D</h2>
+            </div>
+            <button id="btnGorillaSubClose" class="modal-close" aria-label="Закрыть">
+              <span class="svg-ic ic-sm" data-icon="close"></span>
+            </button>
+          </div>
+          <div id="gorillaSubBody" class="ps99-sub-body"></div>
         </div>
       </div>
     </section>
@@ -768,6 +861,8 @@
   <script src="js/online.js"></script>
   <script src="js/ps99_world3d.js"></script>
   <script src="js/ps99.js"></script>
+  <script src="js/gorilla_world3d.js"></script>
+  <script src="js/gorilla.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/game.js"></script>
 </body>

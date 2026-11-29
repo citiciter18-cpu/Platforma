@@ -7,12 +7,13 @@
   const UI = window.GameUI;
   const Online = window.SupabaseOnline;
   const PS99 = window.PetSim99;
+  const Gorilla = window.GorillaGame;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const SHOWCASE_IDS = ['starter_cat', 'starter_dog', 'moss_spirit', 'jelly_wisp', 'moss_stag', 'cosmic_dragon', 'astral_crown_dragon'];
 
   let state = Data.createDefaultState();
-  let mode = 'hub'; // 'hub' | 'ps99' | 'menu' | 'play'
+  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'menu' | 'play'
   let showcaseIndex = 0;
 
   let renderer = null;
@@ -303,6 +304,7 @@
     returnToHub() {
       mode = 'hub';
       if (PS99) PS99.stop();
+      if (Gorilla) Gorilla.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -316,8 +318,20 @@
 
     enterPs99() {
       mode = 'ps99';
+      if (Gorilla) Gorilla.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
+      if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    enterGorilla() {
+      mode = 'gorilla';
+      if (PS99) PS99.stop();
+      UI.setMode('gorilla');
+      if (Gorilla) Gorilla.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -1233,6 +1247,8 @@
     const timeSec = ts / 1000;
     if (mode === 'ps99' && PS99) {
       PS99.updateAndRender(dt, timeSec);
+    } else if (mode === 'gorilla' && Gorilla) {
+      Gorilla.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(timeSec);
@@ -1256,6 +1272,10 @@
       } else if (mode === 'ps99') {
         if (PS99 && PS99.handleBack()) return;
         if (PS99) PS99.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'gorilla') {
+        if (Gorilla && Gorilla.handleBack()) return;
+        if (Gorilla) Gorilla.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -1288,8 +1308,39 @@
           openOnlineModal: gameApi.openOnlineModal
         });
       }
+      if (Gorilla) {
+        Gorilla.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          getShadowMesh: () => props && props.shadowMesh,
+          scheduleSave,
+          addBonusCoins: gameApi.addBonusCoins,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub,
+          openOnlineModal: gameApi.openOnlineModal
+        });
+      }
       if (Online) {
         Online.startLoop(() => {
+          if (mode === 'gorilla' && Gorilla) {
+            const gp = Gorilla.getOnlineSyncPayload();
+            return {
+              playerId: state.playerId,
+              nickname: state.nickname || 'Игрок',
+              gameMode: 'hub',
+              x: gp.x,
+              y: gp.y,
+              z: gp.z,
+              yaw: gp.yaw,
+              petId: gp.petId,
+              petNeon: gp.petNeon,
+              heroOutfit: gp.heroOutfit,
+              heroHat: gp.heroHat,
+              coins: Math.floor(state.coins || 0),
+              ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
+              ps99Zone: gp.ps99Zone
+            };
+          }
           const activeEntry = getActivePetEntry();
           return {
             playerId: state.playerId,

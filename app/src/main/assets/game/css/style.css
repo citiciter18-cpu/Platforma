@@ -111,15 +111,15 @@ html, body, #app {
 .hub-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  max-width: 760px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  max-width: 960px;
 }
 
 .hub-card {
   position: relative; overflow: hidden;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
-  padding: 18px; border-radius: 20px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 9px;
+  padding: 15px; border-radius: 20px;
   background: linear-gradient(160deg, rgba(24, 42, 92, 0.92), rgba(13, 21, 52, 0.96));
   border: 2px solid rgba(125, 211, 252, 0.45);
   color: #fff; text-align: left; cursor: pointer;
@@ -138,6 +138,11 @@ html, body, #app {
   border-color: #38BDF8;
   box-shadow: 0 14px 32px rgba(56, 189, 248, 0.36);
 }
+.hub-card-gorilla {
+  background: linear-gradient(155deg, rgba(21, 128, 61, 0.92), rgba(17, 36, 62, 0.96));
+  border-color: #4ADE80;
+  box-shadow: 0 14px 32px rgba(34, 197, 94, 0.38);
+}
 
 .hub-card-badge {
   font-family: 'Russo One', sans-serif; font-size: 10px; letter-spacing: 0.6px;
@@ -146,41 +151,43 @@ html, body, #app {
 }
 
 .hub-card-icon-wrap {
-  width: 54px; height: 54px; border-radius: 15px;
+  width: 50px; height: 50px; border-radius: 15px;
   display: flex; align-items: center; justify-content: center;
   border: 1.5px solid rgba(255, 255, 255, 0.45);
 }
 .hub-ic-dragon { background: linear-gradient(135deg, #D946EF, #7E22CE); }
 .hub-ic-ps99 { background: linear-gradient(135deg, #FACC15, #EA580C); }
+.hub-ic-gorilla { background: linear-gradient(135deg, #4ADE80, #15803D); }
 
-.hub-card-info { flex: 1; display: flex; flex-direction: column; gap: 5px; }
-.hub-card-info h2 { font-family: 'Russo One', sans-serif; font-size: 19px; color: #FFFFFF; }
-.hub-card-info p { font-size: 12.5px; color: #CBD5E1; line-height: 1.38; }
+.hub-card-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.hub-card-info h2 { font-family: 'Russo One', sans-serif; font-size: 17px; color: #FFFFFF; }
+.hub-card-info p { font-size: 11.8px; color: #CBD5E1; line-height: 1.35; }
 
 .hub-card-cta {
-  width: 100%; min-height: 42px; border-radius: 12px; margin-top: 4px;
+  width: 100%; min-height: 40px; border-radius: 12px; margin-top: 4px;
   background: linear-gradient(180deg, #38BDF8, #2563EB);
   display: flex; align-items: center; justify-content: center; gap: 7px;
-  font-family: 'Russo One', sans-serif; font-size: 14px; color: #fff;
+  font-family: 'Russo One', sans-serif; font-size: 13px; color: #fff;
 }
 .hub-card-featured .hub-card-cta { background: linear-gradient(180deg, #D946EF, #9333EA); }
 .hub-card-ps99 .hub-card-cta { background: linear-gradient(180deg, #FBBF24, #D97706); color: #1E1B4B; }
+.hub-card-gorilla .hub-card-cta { background: linear-gradient(180deg, #4ADE80, #16A34A); color: #052E16; }
 
 .hub-footer { text-align: center; font-size: 11px; color: #94A3B8; flex-shrink: 0; }
 .curr-online { border-color: rgba(56, 189, 248, 0.8); background: rgba(14, 48, 86, 0.9); }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .hub-grid { grid-template-columns: 1fr; }
 }
 @media (max-height: 460px) {
   .game-hub-screen { gap: 6px; padding-top: calc(var(--safe-top) + 6px); }
   .hub-hero-copy { display: none; }
-  .hub-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .hub-card { padding: 12px; gap: 6px; }
-  .hub-card-icon-wrap { width: 40px; height: 40px; }
-  .hub-card-info h2 { font-size: 15px; }
-  .hub-card-info p { font-size: 11px; }
-  .hub-card-cta { min-height: 36px; font-size: 12px; }
+  .hub-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hub-card { padding: 10px; gap: 5px; }
+  .hub-card-icon-wrap { width: 36px; height: 36px; }
+  .hub-card-info h2 { font-size: 13.5px; }
+  .hub-card-info p { font-size: 10px; }
+  .hub-card-cta { min-height: 34px; font-size: 11px; }
 }
 
 /* ==================== PET SIMULATOR 99 3D SCREEN ==================== */
@@ -297,6 +304,104 @@ html, body, #app {
 }
 .ps99-rebirth-card strong { font-family: 'Russo One', sans-serif; font-size: 14px; color: #FEF08A; }
 .ps99-rebirth-card p { font-size: 11.5px; color: #E2E8F0; margin-top: 3px; }
+
+/* ==================== GORILLA 3D FULLSCREEN HUD ==================== */
+.gorilla-screen {
+  position: fixed; inset: 0; z-index: 25;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 10px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 10px);
+  background: transparent;
+  pointer-events: none;
+}
+.gorilla-top-bar {
+  position: relative; z-index: 5; pointer-events: auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+}
+.gorilla-role-badge {
+  padding: 6px 11px; border-radius: 11px;
+  background: rgba(15, 68, 42, 0.9); border: 1.5px solid #4ADE80;
+  color: #DCFCE7; font-family: 'Russo One', sans-serif; font-size: 11.5px;
+  backdrop-filter: blur(6px);
+}
+.gorilla-role-badge.is-lava {
+  background: rgba(154, 24, 12, 0.94); border-color: #FACC15; color: #FEF08A;
+  box-shadow: 0 0 16px rgba(255, 69, 0, 0.7);
+}
+.gorilla-skins-btn {
+  background: linear-gradient(180deg, #E879F9, #9333EA); border-color: #F5D0FE;
+}
+.curr-banana { border-color: rgba(250, 204, 21, 0.85); }
+
+.gorilla-match-strip {
+  position: relative; z-index: 5; pointer-events: auto;
+  margin-bottom: auto;
+  display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+}
+.gorilla-match-pill {
+  padding: 5px 12px; border-radius: 10px;
+  background: rgba(10, 18, 44, 0.84); border: 1.5px solid rgba(125, 211, 252, 0.55);
+  color: #E0F2FE; font-family: 'Russo One', sans-serif; font-size: 11.5px;
+  backdrop-filter: blur(6px);
+}
+.gorilla-bot-btn {
+  padding: 6px 14px; border-radius: 10px; border: 1.5px solid rgba(148, 163, 184, 0.5);
+  background: rgba(30, 41, 59, 0.85); color: #CBD5E1;
+  font-family: 'Russo One', sans-serif; font-size: 11.5px; cursor: not-allowed;
+}
+.gorilla-bot-btn.bots-ready {
+  background: linear-gradient(180deg, #4ADE80, #16A34A); border-color: #FEF08A;
+  color: #052E16; cursor: pointer;
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.78);
+  animation: botPulse 1.4s ease-in-out infinite;
+}
+@keyframes botPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+.gorilla-wall-hint {
+  position: relative; z-index: 5; align-self: center; pointer-events: none;
+  padding: 5px 14px; border-radius: 10px;
+  background: rgba(20, 83, 45, 0.9); border: 2px solid #4ADE80;
+  color: #DCFCE7; font-family: 'Russo One', sans-serif; font-size: 12px;
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.65);
+}
+
+.gorilla-bottom-dock {
+  position: relative; z-index: 5; pointer-events: none;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+}
+.gorilla-joy-zone { width: 92px; height: 92px; }
+.gorilla-joy-base { width: 84px; height: 84px; }
+.gorilla-joy-knob { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+
+.gorilla-action-pad {
+  pointer-events: auto; display: flex; align-items: flex-end; gap: 8px;
+}
+.gorilla-orb-climb {
+  width: 62px; height: 62px;
+  background: linear-gradient(180deg, #4ADE80, #15803D);
+}
+.gorilla-orb-jump {
+  width: 66px; height: 66px;
+  background: linear-gradient(180deg, #38BDF8, #1D4ED8);
+}
+.action-orb.on-cd { opacity: 0.5; filter: grayscale(0.6); }
+
+#gorillaSubBackdrop { pointer-events: auto; z-index: 45; }
+.gorilla-skins-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 9px;
+}
+.gorilla-skin-card {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+  padding: 11px 9px; border-radius: 14px; background: rgba(12, 22, 54, 0.9);
+  border: 1.5px solid rgba(125, 211, 252, 0.4); color: #fff;
+}
+.gorilla-skin-card.equipped { border-color: #4ADE80; box-shadow: 0 0 16px rgba(74, 222, 128, 0.4); }
+.gorilla-skin-swatch {
+  width: 48px; height: 48px; border-radius: 14px;
+  border: 2.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.gorilla-skin-name { font-family: 'Russo One', sans-serif; font-size: 12px; }
+.gorilla-skin-rar { font-size: 10px; color: #BAE6FD; }
 
 /* ==================== SUPABASE ONLINE MODAL ==================== */
 .modal-online { max-width: 720px; }

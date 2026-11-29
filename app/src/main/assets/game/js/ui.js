@@ -109,9 +109,11 @@ window.GameUI = (function () {
     const hubEl = $('hubOnlineLabel');
     const hudEl = $('hudOnlineCount');
     const psEl = $('ps99OnlineCount');
+    const gorEl = $('gorillaOnlineCount');
     if (hubEl) hubEl.textContent = label;
     if (hudEl) hudEl.textContent = label;
     if (psEl) psEl.textContent = label;
+    if (gorEl) gorEl.textContent = label;
   }
 
   function renderOnlineModal() {
@@ -288,6 +290,14 @@ window.GameUI = (function () {
       window.GameAudio.playClick();
       gameApi.enterPs99();
     });
+    const btnLaunchGorilla = $('btnLaunchGorilla');
+    if (btnLaunchGorilla) {
+      btnLaunchGorilla.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        gameApi.enterGorilla();
+      });
+    }
     $('btnHubOnline').addEventListener('click', () => {
       window.GameAudio.unlock();
       window.GameAudio.playClick();
@@ -576,7 +586,7 @@ window.GameUI = (function () {
       vig.classList.remove('hidden-fade');
       hud.classList.add('hidden');
       $('petOverheadTag').classList.add('hidden');
-    } else if (mode === 'ps99') {
+    } else if (mode === 'ps99' || mode === 'gorilla') {
       hub.classList.add('hidden');
       menu.classList.add('hidden');
       vig.classList.add('hidden-fade');

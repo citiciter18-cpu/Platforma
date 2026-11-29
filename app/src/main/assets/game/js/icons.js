@@ -254,6 +254,31 @@ window.GameIcons = (function () {
 
     bolt: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M18 3L7 17h8l-2 12 12-15h-8l1-11z" fill="#FDE047" stroke="#FEF9C3" stroke-width="1.6" stroke-linejoin="round"/>
+    </svg>`,
+
+    gorilla: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="7" cy="14" r="3.4" fill="#A16207" stroke="#FEF08A" stroke-width="1.3"/>
+      <circle cx="25" cy="14" r="3.4" fill="#A16207" stroke="#FEF08A" stroke-width="1.3"/>
+      <path d="M8 14c0-5.4 3.6-9 8-9s8 3.6 8 9v4c0 5-3.4 9-8 9s-8-4-8-9v-4z" fill="#3B2F2F" stroke="#86EFAC" stroke-width="1.6"/>
+      <rect x="9.5" y="11" width="13" height="3.2" rx="1.6" fill="#231919"/>
+      <ellipse cx="16" cy="20.2" rx="6" ry="4.5" fill="#D6A984"/>
+      <circle cx="12.6" cy="15.2" r="1.8" fill="#FFFFFF"/>
+      <circle cx="19.4" cy="15.2" r="1.8" fill="#FFFFFF"/>
+      <circle cx="12.8" cy="15.2" r="0.9" fill="#0F172A"/>
+      <circle cx="19.2" cy="15.2" r="0.9" fill="#0F172A"/>
+      <circle cx="14.3" cy="19.4" r="0.85" fill="#3B2F2F"/>
+      <circle cx="17.7" cy="19.4" r="0.85" fill="#3B2F2F"/>
+      <path d="M13 22.3c1.6 1.2 4.4 1.2 6 0" stroke="#3B2F2F" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+
+    climb: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 15V9a2 2 0 014 0v4M12 13V7a2 2 0 014 0v6M16 13V8a2 2 0 014 0v5M20 14v-3a2 2 0 014 0v8c0 5-3.4 8-8 8h-2c-4.4 0-7-2.6-7-7v-5a2 2 0 013-1.7z" fill="#4ADE80" stroke="#DCFCE7" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M16 2v3" stroke="#FEF08A" stroke-width="2" stroke-linecap="round"/>
+    </svg>`,
+
+    banana: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M23 6c2 7.5-1.5 16.5-11.5 19.5-3.2 1-6.5.2-7.2-1.4-.5-1.2 1.2-2.2 3.2-2.7 6.5-1.6 11.2-6.8 11.8-13.6.2-1.6 2.8-2.6 3.7-1.8z" fill="#FACC15" stroke="#FEF9C3" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M21 5l2.5-1.5 1 2.2" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
     </svg>`
   };
 
