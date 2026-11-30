@@ -429,6 +429,60 @@ window.GameIcons = (function () {
     relic: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <polygon points="16,3 27,16 16,29 5,16" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="1.8"/>
       <circle cx="16" cy="16" r="4.5" fill="#FDE047"/>
+    </svg>`,
+
+    food: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="16" cy="19" rx="11" ry="6.5" fill="#D97706" stroke="#FEF3C7" stroke-width="1.8"/>
+      <path d="M8 17c2-5 14-5 16 0" fill="#EF4444" stroke="#FCA5A5" stroke-width="1.4"/>
+      <circle cx="13" cy="15" r="2.2" fill="#FACC15"/>
+      <circle cx="19" cy="16" r="2.1" fill="#4ADE80"/>
+      <path d="M11 8c0-2 2-3 2-5M16 7c0-2 2-3 2-5M21 8c0-2 2-3 2-5" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`,
+
+    enchant: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="16,3 25,11 22,27 10,27 7,11" fill="#7C3AED" stroke="#F5D0FE" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M12 13l4-4 4 4-4 9-4-9z" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.2"/>
+      <circle cx="7" cy="7" r="2" fill="#FACC15"/>
+      <circle cx="25" cy="7" r="1.7" fill="#4ADE80"/>
+    </svg>`,
+
+    dungeon: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M5 27V15a11 11 0 0122 0v12H5z" fill="#334155" stroke="#CBD5E1" stroke-width="1.8"/>
+      <path d="M10 27V16a6 6 0 0112 0v11H10z" fill="#0F172A" stroke="#4ADE80" stroke-width="1.8"/>
+      <circle cx="16" cy="18" r="3" fill="#22C55E"/>
+      <path d="M16 12v12M12 18h8" stroke="#86EFAC" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`,
+
+    destiny: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="16" cy="16" r="12" fill="#1E293B" stroke="#FACC15" stroke-width="2"/>
+      <circle cx="16" cy="16" r="4" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.4"/>
+      <path d="M16 4v8M16 20v8M4 16h8M20 16h8" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="16" cy="6" r="2.2" fill="#FDE047"/>
+      <circle cx="16" cy="26" r="2.2" fill="#FDE047"/>
+      <circle cx="6" cy="16" r="2.2" fill="#FDE047"/>
+      <circle cx="26" cy="16" r="2.2" fill="#FDE047"/>
+    </svg>`,
+
+    pveLeaf: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19 4C11 4 5 10 5 18c4 1 9-1 12-5 2-3 2-6 2-9z" fill="#22C55E" stroke="#DCFCE7" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M5 19L15 9" stroke="#DCFCE7" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`,
+
+    pvpSkull: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 3a7.5 7.5 0 00-7.5 7.5c0 2.7 1.4 5 3.5 6.2V19a1.5 1.5 0 001.5 1.5h5A1.5 1.5 0 0016 19v-2.3c2.1-1.2 3.5-3.5 3.5-6.2A7.5 7.5 0 0012 3z" fill="#EF4444" stroke="#FECACA" stroke-width="1.5"/>
+      <circle cx="9.2" cy="11" r="1.7" fill="#0F172A"/>
+      <circle cx="14.8" cy="11" r="1.7" fill="#0F172A"/>
+      <path d="M10.5 18v2.5M13.5 18v2.5" stroke="#0F172A" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`,
+
+    cityShield: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2.5L20 6v6c0 5-3.4 8.4-8 9.8-4.6-1.4-8-4.8-8-9.8V6l8-3.5z" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="1.6"/>
+      <path d="M9 11l3-3 3 3v4H9v-4z" fill="#FFFFFF"/>
+    </svg>`,
+
+    rune: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="16,3 26,10 23,27 9,27 6,10" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+      <path d="M16 8v15M16 11l5 4-5 4" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`
   };
 
