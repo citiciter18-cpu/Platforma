@@ -150,6 +150,66 @@ class GameWebViewBridge(
         }
     }
 
+    @JavascriptInterface
+    fun supabaseCheckNicknameAvailable(playerId: String, nickname: String) {
+        netExecutor.execute {
+            val res = supabaseClient.checkNicknameAvailable(playerId, nickname)
+            dispatchOnlineEvent("nickCheck", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseFetchFriends(playerId: String) {
+        netExecutor.execute {
+            val res = supabaseClient.fetchFriends(playerId)
+            dispatchOnlineEvent("friends", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseSendFriendRequest(requesterId: String, requesterNick: String, query: String) {
+        netExecutor.execute {
+            val res = supabaseClient.sendFriendRequest(requesterId, requesterNick, query)
+            dispatchOnlineEvent("friendAction", res)
+            if (res.contains("\"ok\":true")) {
+                val frRes = supabaseClient.fetchFriends(requesterId)
+                dispatchOnlineEvent("friends", frRes)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseRespondFriendRequest(requestId: Long, playerId: String, accept: Boolean) {
+        netExecutor.execute {
+            val res = supabaseClient.respondFriendRequest(requestId, playerId, accept)
+            dispatchOnlineEvent("friendAction", res)
+            if (res.contains("\"ok\":true")) {
+                val frRes = supabaseClient.fetchFriends(playerId)
+                dispatchOnlineEvent("friends", frRes)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseFetchPrivateMessages(playerId: String, friendId: String) {
+        netExecutor.execute {
+            val res = supabaseClient.fetchPrivateMessages(playerId, friendId)
+            dispatchOnlineEvent("dmMessages", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseSendPrivateMessage(senderId: String, senderNick: String, receiverId: String, message: String) {
+        netExecutor.execute {
+            val res = supabaseClient.sendPrivateMessage(senderId, senderNick, receiverId, message)
+            dispatchOnlineEvent("dmSent", res)
+            if (res.contains("\"ok\":true")) {
+                val dmRes = supabaseClient.fetchPrivateMessages(senderId, receiverId)
+                dispatchOnlineEvent("dmMessages", dmRes)
+            }
+        }
+    }
+
     private fun dispatchOnlineEvent(eventType: String, payloadJson: String) {
         val safeType = JSONObject.quote(eventType)
         val safeJson = JSONObject.quote(payloadJson)

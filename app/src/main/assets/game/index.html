@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Мега Драйв 3D</title>
-  <link rel="stylesheet" href="css/style.css?v=23" />
+  <link rel="stylesheet" href="css/style.css?v=24" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -55,6 +55,11 @@
           </div>
         </div>
         <div class="menu-currencies">
+          <button id="btnHubFriends" class="curr-pill curr-friends" aria-label="Друзья и личные сообщения">
+            <span class="svg-ic ic-sm" data-icon="friends"></span>
+            <span>Друзья</span>
+            <span id="hubFriendsBadge" class="hub-friends-badge hidden">0</span>
+          </button>
           <button id="btnHubOnline" class="curr-pill curr-online" aria-label="Онлайн Supabase">
             <span class="svg-ic ic-sm" data-icon="globe"></span>
             <span id="hubOnlineLabel">Онлайн</span>
@@ -75,7 +80,7 @@
           <p class="hub-subtitle">Играй онлайн через Supabase с другими игроками, чатом и таблицей лидеров!</p>
         </div>
 
-        <div class="hub-grid hub-grid-four">
+        <div class="hub-grid hub-grid-five">
           <button id="btnLaunchDragonRealm" class="hub-card hub-card-featured">
             <span class="btn-shine"></span>
             <div class="hub-card-badge">3D МИР • ADOPT ME</div>
@@ -139,6 +144,22 @@
               <span>Сесть за руль</span>
             </div>
           </button>
+
+          <button id="btnLaunchMmorpg" class="hub-card hub-card-mmorpg">
+            <span class="btn-shine"></span>
+            <div class="hub-card-badge">580 ПРЕДМЕТОВ • LVL 1000</div>
+            <div class="hub-card-icon-wrap hub-ic-mmorpg">
+              <span class="svg-ic ic-lg" data-icon="sword"></span>
+            </div>
+            <div class="hub-card-info">
+              <h2>MMORPG 3D</h2>
+              <p>Большой мир из 10 биомов, 580 уникальных предметов, 23 вида оружия, 15 маунтов и прокачка до 1000 уровня!</p>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>Войти в мир</span>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -192,7 +213,6 @@
       <div id="ps99QuickDock" class="ps99-quick-dock" aria-label="Быстрые действия PS99">
         <span id="ps99BoostStrip" class="ps99-boost-strip hidden"></span>
         <button id="btnPs99Hoverboard" class="ps99-dock-btn ps99-hb-btn">Ховерборд</button>
-        <button id="btnPs99RideTitanic" class="ps99-dock-btn ps99-ride-btn hidden">Верхом на TITANIC</button>
         <button id="btnPs99AutoFarm" class="ps99-dock-btn active-toggle">Авто-Фарм: ВКЛ</button>
         <button id="btnPs99UnlockZone" class="ps99-dock-btn ps99-unlock-btn">Барьер #2 (900)</button>
       </div>
@@ -529,6 +549,139 @@
             </button>
           </div>
           <div id="driveSubBody" class="ps99-sub-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MMORPG 3D (580 ITEMS • 23 WEAPONS • 15 MOUNTS • MAX LV 1000) FULLSCREEN HUD ==================== -->
+    <section id="mmorpgScreen" class="mmorpg-screen hidden" aria-label="MMORPG 3D">
+      <div id="mmorpgTouchLayer" class="ps99-touch-layer" aria-label="3D Мир MMORPG"></div>
+      <canvas id="mmorpgOverlayCanvas" class="ps99-overlay-canvas"></canvas>
+
+      <div class="mmo-top-bar">
+        <div id="mmoTopLeftGroup" class="mmo-top-left">
+          <button id="btnMmoBack" class="hud-rect-btn" aria-label="Назад к играм">
+            <span class="svg-ic ic-sm" data-icon="back"></span>
+          </button>
+          <div class="mmo-hero-plate">
+            <div class="mmo-hero-head">
+              <strong id="mmoHeroLevel">Ур. 1 / 1000</strong>
+              <span id="mmoZoneName" class="mmo-zone-pill">Светлая Цитадель (1–55)</span>
+            </div>
+            <div class="mmo-bars-col">
+              <div class="mmo-bar-track mmo-hp-track">
+                <div id="mmoHpFill" class="mmo-hp-fill" style="width:100%"></div>
+                <span id="mmoHpText" class="mmo-bar-txt">130 / 130</span>
+              </div>
+              <div class="mmo-bar-track mmo-mp-track">
+                <div id="mmoMpFill" class="mmo-mp-fill" style="width:100%"></div>
+                <span id="mmoMpText" class="mmo-bar-txt">100 / 100</span>
+              </div>
+              <div class="mmo-xp-track" title="Опыт уровня">
+                <div id="mmoXpFill" class="mmo-xp-fill" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mmo-top-right">
+          <div class="curr-pill curr-aisik" title="Айсики">
+            <span class="svg-ic ic-sm" data-icon="aisik"></span>
+            <span id="mmoAisiki">0</span>
+          </div>
+          <div class="curr-pill curr-coin" title="Золото MMORPG">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="mmoGoldVal">250</span>
+          </div>
+          <button id="btnMmoOpenOnline" class="curr-pill curr-online" aria-label="Онлайн">
+            <span class="svg-ic ic-sm" data-icon="globe"></span>
+            <span id="mmoOnlineCount">Онлайн</span>
+          </button>
+          <button id="btnMmoHudSettings" class="hud-rect-btn hud-gear-btn" aria-label="Настроить кнопки HUD">
+            <span class="svg-ic ic-sm" data-icon="settings"></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="mmoTargetBar" class="mmo-target-bar hidden">
+        <div id="mmoTargetName" class="mmo-target-name">Враг</div>
+        <div class="mmo-bar-track mmo-target-track">
+          <div id="mmoTargetHpFill" class="mmo-hp-fill" style="width:100%"></div>
+          <span id="mmoTargetHpText" class="mmo-bar-txt">100 / 100</span>
+        </div>
+      </div>
+
+      <div class="mmo-bottom-dock">
+        <div id="mmoJoystickZone" class="joystick-zone mmo-joy-zone" aria-label="Ходьба в MMORPG 3D">
+          <div class="joystick-base mmo-joy-base">
+            <div id="mmoJoystickKnob" class="joystick-knob mmo-joy-knob"></div>
+          </div>
+        </div>
+
+        <div id="mmoBottomBar" class="mmo-bottom-bar">
+          <button id="btnMmoOpenItems" class="ps99-nav-btn mmo-nav-items">
+            <span class="svg-ic ic-sm" data-icon="chest"></span>
+            <span>Предметы 580</span>
+          </button>
+          <button id="btnMmoOpenWeapons" class="ps99-nav-btn mmo-nav-weapons">
+            <span class="svg-ic ic-sm" data-icon="sword"></span>
+            <span id="mmoWeaponLabel">Меч</span>
+          </button>
+          <button id="btnMmoOpenMounts" class="ps99-nav-btn mmo-nav-mounts">
+            <span class="svg-ic ic-sm" data-icon="saddle"></span>
+            <span>15 Маунтов</span>
+          </button>
+          <button id="btnMmoOpenMap" class="ps99-nav-btn mmo-nav-map">
+            <span class="svg-ic ic-sm" data-icon="map"></span>
+            <span>Карта 10</span>
+          </button>
+        </div>
+
+        <div id="mmoSkillPad" class="mmo-skill-pad">
+          <div class="mmo-skill-row">
+            <button id="btnMmoDash" class="mmo-orb mmo-orb-sm mmo-orb-dash" aria-label="Рывок">
+              <span class="svg-ic ic-xs" data-icon="boost"></span>
+              <span>Рывок</span>
+            </button>
+            <button id="btnMmoMount" class="mmo-orb mmo-orb-sm mmo-orb-mount" aria-label="Призвать маунта">
+              <span class="svg-ic ic-xs" data-icon="saddle"></span>
+              <span id="mmoMountLabel">Маунт</span>
+            </button>
+            <button id="btnMmoHeal" class="mmo-orb mmo-orb-sm mmo-orb-heal" aria-label="Зелье лечения">
+              <span class="svg-ic ic-xs" data-icon="potion"></span>
+              <span>Зелье <b id="mmoPotionCount">5</b></span>
+            </button>
+          </div>
+          <div class="mmo-skill-row">
+            <button id="btnMmoSkill1" class="mmo-orb mmo-orb-md mmo-orb-sk1" aria-label="Умение Вихрь">
+              <span class="svg-ic ic-sm" data-icon="neon"></span>
+              <span id="mmoSkill1Cd">Вихрь</span>
+            </button>
+            <button id="btnMmoSkill2" class="mmo-orb mmo-orb-md mmo-orb-sk2" aria-label="Умение Метеор">
+              <span class="svg-ic ic-sm" data-icon="bolt"></span>
+              <span id="mmoSkill2Cd">Метеор</span>
+            </button>
+            <button id="btnMmoAttack" class="mmo-orb mmo-orb-lg mmo-orb-atk" aria-label="Атака оружием">
+              <span class="svg-ic ic-md" data-icon="sword"></span>
+              <span>УДАР</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MMORPG 3D Catalog, 23 Weapons, 15 Mounts & Large Map Modal -->
+      <div id="mmorpgSubBackdrop" class="modal-backdrop hidden">
+        <div class="fantasy-modal ps99-sub-modal mmo-sub-modal">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="svg-ic ic-md" data-icon="sword"></span>
+              <h2 id="mmorpgSubTitle">MMORPG 3D</h2>
+            </div>
+            <button id="btnMmoSubClose" class="modal-close" aria-label="Закрыть">
+              <span class="svg-ic ic-sm" data-icon="close"></span>
+            </button>
+          </div>
+          <div id="mmorpgSubBody" class="ps99-sub-body"></div>
         </div>
       </div>
     </section>
@@ -882,6 +1035,50 @@
         </div>
       </div>
 
+      <!-- 0C. FRIENDS & PRIVATE DIRECT MESSAGES (ЛС) MODAL -->
+      <div id="modalFriends" class="fantasy-modal modal-friends hidden" role="dialog" aria-label="Друзья и Личные сообщения">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="friends"></span>
+            <h2>Друзья и Личные сообщения</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="friends-body">
+          <div class="friends-add-bar">
+            <input id="friendAddInput" type="text" maxlength="48" placeholder="Введи ID игрока или точный ник..." aria-label="ID или никнейм друга" />
+            <button id="btnAddFriendByQuery" class="btn-game btn-green">Добавить</button>
+          </div>
+
+          <div class="friends-layout">
+            <div class="friends-sidebar">
+              <div id="friendsIncomingSection" class="friends-section hidden">
+                <div class="friends-sec-title">Входящие заявки</div>
+                <div id="friendsIncomingList" class="friends-list"></div>
+              </div>
+              <div class="friends-section">
+                <div class="friends-sec-title">Мои друзья</div>
+                <div id="friendsList" class="friends-list"></div>
+              </div>
+            </div>
+
+            <div id="friendDmPane" class="friend-dm-pane">
+              <div id="friendDmTitle" class="friend-dm-header">Выбери друга для переписки в ЛС</div>
+              <div id="friendDmMessages" class="friend-dm-messages"></div>
+              <div class="online-chat-input-row">
+                <input id="friendDmInput" type="text" maxlength="240" placeholder="Написать личное сообщение..." aria-label="Личное сообщение" />
+                <button id="btnSendDm" class="btn-game btn-blue">
+                  <span class="svg-ic ic-xs" data-icon="send"></span>
+                  <span>Отправить</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 1. BIG INTERACTIVE WORLD MAP MODAL -->
       <div id="modalBigMap" class="fantasy-modal modal-bigmap hidden" role="dialog" aria-label="Большая карта острова">
         <div class="modal-header">
@@ -1150,6 +1347,7 @@
               <button id="btnHubEditHudGorilla" class="btn-game btn-green">HUD: Горилла 3D</button>
               <button id="btnHubEditHudDrive" class="btn-game btn-gold">HUD: Авто 3D</button>
               <button id="btnHubEditHudAdopt" class="btn-game btn-purple">HUD: Драконий Край</button>
+              <button id="btnHubEditHudMmorpg" class="btn-game btn-blue">HUD: MMORPG 3D</button>
             </div>
           </div>
 
@@ -1205,21 +1403,24 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=23"></script>
-  <script src="js/data.js?v=23"></script>
-  <script src="js/audio.js?v=23"></script>
-  <script src="js/engine3d.js?v=23"></script>
-  <script src="js/world3d.js?v=23"></script>
-  <script src="js/online.js?v=23"></script>
-  <script src="js/ps99_data.js?v=23"></script>
-  <script src="js/ps99_world3d.js?v=23"></script>
-  <script src="js/ps99.js?v=23"></script>
-  <script src="js/gorilla_world3d.js?v=23"></script>
-  <script src="js/gorilla.js?v=23"></script>
-  <script src="js/drive_world3d.js?v=23"></script>
-  <script src="js/drive.js?v=23"></script>
-  <script src="js/hud_editor.js?v=23"></script>
-  <script src="js/ui.js?v=23"></script>
-  <script src="js/game.js?v=23"></script>
+  <script src="js/icons.js?v=24"></script>
+  <script src="js/data.js?v=24"></script>
+  <script src="js/audio.js?v=24"></script>
+  <script src="js/engine3d.js?v=24"></script>
+  <script src="js/world3d.js?v=24"></script>
+  <script src="js/online.js?v=24"></script>
+  <script src="js/ps99_data.js?v=24"></script>
+  <script src="js/ps99_world3d.js?v=24"></script>
+  <script src="js/ps99.js?v=24"></script>
+  <script src="js/gorilla_world3d.js?v=24"></script>
+  <script src="js/gorilla.js?v=24"></script>
+  <script src="js/drive_world3d.js?v=24"></script>
+  <script src="js/drive.js?v=24"></script>
+  <script src="js/mmorpg_data.js?v=24"></script>
+  <script src="js/mmorpg_world3d.js?v=24"></script>
+  <script src="js/mmorpg.js?v=24"></script>
+  <script src="js/hud_editor.js?v=24"></script>
+  <script src="js/ui.js?v=24"></script>
+  <script src="js/game.js?v=24"></script>
 </body>
 </html>

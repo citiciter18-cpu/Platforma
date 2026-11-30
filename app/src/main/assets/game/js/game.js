@@ -9,13 +9,15 @@
   const PS99 = window.PetSim99;
   const Gorilla = window.GorillaGame;
   const Drive = window.DriveGame;
+  const MMORPG = window.MmorpgGame;
+  const MMORPGData = window.MMORPGData;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const LS_PERM_ID = 'dr_permanent_player_id_v1';
   const SHOWCASE_IDS = ['starter_cat', 'starter_dog', 'moss_spirit', 'jelly_wisp', 'moss_stag', 'cosmic_dragon', 'astral_crown_dragon'];
 
   let state = Data.createDefaultState();
-  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'drive' | 'menu' | 'play'
+  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'drive' | 'mmorpg' | 'menu' | 'play'
   let showcaseIndex = 0;
 
   let renderer = null;
@@ -151,10 +153,25 @@
         }
       }
     }
+    const defMmo = MMORPGData ? MMORPGData.createDefaultMmorpgState() : null;
+    if (defMmo) {
+      if (!state.mmorpg || typeof state.mmorpg !== 'object') {
+        state.mmorpg = defMmo;
+      } else {
+        state.mmorpg = Object.assign({}, defMmo, state.mmorpg);
+        state.mmorpg.equippedSlots = Object.assign({}, defMmo.equippedSlots, state.mmorpg.equippedSlots || {});
+        if (!Array.isArray(state.mmorpg.ownedItemIds) || state.mmorpg.ownedItemIds.length === 0) {
+          state.mmorpg.ownedItemIds = ['mm_item_001'];
+        }
+        if (!Array.isArray(state.mmorpg.ownedMounts) || state.mmorpg.ownedMounts.length === 0) {
+          state.mmorpg.ownedMounts = ['m_horse'];
+        }
+      }
+    }
     if (!state.hudLayouts || typeof state.hudLayouts !== 'object') {
-      state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {} };
+      state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {} };
     } else {
-      ['ps99', 'gorilla', 'drive', 'adopt'].forEach(k => {
+      ['ps99', 'gorilla', 'drive', 'adopt', 'mmorpg'].forEach(k => {
         if (!state.hudLayouts[k] || typeof state.hudLayouts[k] !== 'object') state.hudLayouts[k] = {};
       });
     }
@@ -405,6 +422,7 @@
       if (PS99) PS99.stop();
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
+      if (MMORPG) MMORPG.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -420,6 +438,7 @@
       mode = 'ps99';
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
+      if (MMORPG) MMORPG.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
       if (Online) Online.syncNow();
@@ -436,6 +455,7 @@
       mode = 'gorilla';
       if (PS99) PS99.stop();
       if (Drive) Drive.stop();
+      if (MMORPG) MMORPG.stop();
       UI.setMode('gorilla');
       Gorilla.start();
       if (Online) Online.syncNow();
@@ -452,8 +472,26 @@
       mode = 'drive';
       if (PS99) PS99.stop();
       if (Gorilla) Gorilla.stop();
+      if (MMORPG) MMORPG.stop();
       UI.setMode('drive');
       Drive.start();
+      if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    enterMmorpg() {
+      if (!MMORPG) {
+        UI.showToast('Модуль MMORPG 3D не загрузился — обнови страницу!', 'violet');
+        return;
+      }
+      mode = 'mmorpg';
+      if (PS99) PS99.stop();
+      if (Gorilla) Gorilla.stop();
+      if (Drive) Drive.stop();
+      UI.setMode('mmorpg');
+      MMORPG.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -475,9 +513,35 @@
       return { ok: true, msg: 'Никнейм обновлён: ' + cleaned };
     },
 
+    async setNicknameAsync(rawNick) {
+      const cleaned = String(rawNick || '').replace(/[^\p{L}\p{N}_\- ]/gu, '').trim().slice(0, 20);
+      if (cleaned.length < 2) {
+        return { ok: false, msg: 'Никнейм должен быть от 2 до 20 символов' };
+      }
+      if (cleaned.toLowerCase() === String(state.nickname || '').trim().toLowerCase()) {
+        state.nickname = cleaned;
+        saveNow();
+        if (Online) Online.syncNow();
+        return { ok: true, msg: 'Никнейм обновлён: ' + cleaned };
+      }
+      if (Online && Online.isConfigured && Online.isConfigured() && Online.checkNicknameAvailable) {
+        const res = await Online.checkNicknameAvailable(state.playerId, cleaned);
+        if (res && res.ok === true && res.available === false) {
+          return { ok: false, msg: 'Этот никнейм уже занят другим игроком!' };
+        }
+        if (res && res.ok === false && res.configured) {
+          return { ok: false, msg: 'Не удалось проверить ник в Supabase — проверь интернет' };
+        }
+      }
+      state.nickname = cleaned;
+      saveNow();
+      if (Online) Online.syncNow();
+      return { ok: true, msg: 'Никнейм обновлён: ' + cleaned };
+    },
+
     sendOnlineChat(msg) {
       if (!Online) return { ok: false, msg: 'Онлайн модуль не загружен' };
-      const gm = mode === 'play' ? 'adopt' : mode === 'ps99' ? 'ps99' : 'hub';
+      const gm = mode === 'play' ? 'adopt' : mode === 'ps99' ? 'ps99' : mode === 'mmorpg' ? 'mmorpg' : 'hub';
       return Online.sendChat(state.playerId, state.nickname || 'Игрок', gm, msg);
     },
 
@@ -504,6 +568,7 @@
       if (PS99 && PS99.updateHud) PS99.updateHud();
       if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
       if (Drive && Drive.updateHud) Drive.updateHud();
+      if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
       return state.aisiki;
     },
 
@@ -516,6 +581,7 @@
       if (PS99 && PS99.updateHud) PS99.updateHud();
       if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
       if (Drive && Drive.updateHud) Drive.updateHud();
+      if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
       return true;
     },
 
@@ -538,6 +604,7 @@
         if (PS99 && PS99.updateHud) PS99.updateHud();
         if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
         if (Drive && Drive.updateHud) Drive.updateHud();
+        if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
         return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' Айсиков!' };
       }
       if (cmd === 'adopt_coins') {
@@ -1063,7 +1130,7 @@
     joyZone.addEventListener('pointercancel', endJoy);
 
     canvas.addEventListener('pointerdown', e => {
-      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive') return;
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg') return;
       Audio.unlock();
       camDrag.active = true;
       camDrag.id = e.pointerId;
@@ -1106,7 +1173,7 @@
 
   /* ==================== SIMULATION UPDATE ==================== */
   function updateSimulation(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg') return;
     if (mode === 'hub' || mode === 'menu') {
       if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
       if (mode === 'menu' && Math.random() < dt * 10) {
@@ -1366,7 +1433,7 @@
   }
 
   function renderScene(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
       const pivot = [0, 3.4, 15];
@@ -1568,6 +1635,8 @@
       Gorilla.updateAndRender(dt, timeSec);
     } else if (mode === 'drive' && Drive) {
       Drive.updateAndRender(dt, timeSec);
+    } else if (mode === 'mmorpg' && MMORPG) {
+      MMORPG.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(dt, timeSec);
@@ -1603,6 +1672,10 @@
       } else if (mode === 'drive') {
         if (Drive && Drive.handleBack()) return;
         if (Drive) Drive.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'mmorpg') {
+        if (MMORPG && MMORPG.handleBack()) return;
+        if (MMORPG) MMORPG.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -1671,6 +1744,25 @@
           openOnlineModal: gameApi.openOnlineModal
         });
       }
+      if (MMORPG) {
+        MMORPG.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          getHeroMeshes: () => props,
+          getShadowMesh: () => props && props.shadowMesh,
+          getRemoteHeroRig,
+          getAisiki: gameApi.getAisiki,
+          addAisiki: gameApi.addAisiki,
+          spendAisiki: gameApi.spendAisiki,
+          scheduleSave,
+          saveNow,
+          refreshAll: UI.refreshAll,
+          addBonusCoins: gameApi.addBonusCoins,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub,
+          openOnlineModal: gameApi.openOnlineModal
+        });
+      }
       if (window.HudEditor) {
         window.HudEditor.init({
           getState: () => state,
@@ -1683,11 +1775,14 @@
               gameApi.enterGorilla();
             } else if (gameKey === 'drive' && mode !== 'drive') {
               gameApi.enterDrive();
+            } else if (gameKey === 'mmorpg' && mode !== 'mmorpg') {
+              gameApi.enterMmorpg();
             } else if (gameKey === 'adopt' && mode !== 'play') {
               mode = 'play';
               if (PS99) PS99.stop();
               if (Gorilla) Gorilla.stop();
               if (Drive) Drive.stop();
+              if (MMORPG) MMORPG.stop();
               UI.setMode('play');
             }
           },
@@ -1697,6 +1792,7 @@
             else if (prevMode === 'ps99' && mode !== 'ps99') gameApi.enterPs99();
             else if (prevMode === 'gorilla' && mode !== 'gorilla') gameApi.enterGorilla();
             else if (prevMode === 'drive' && mode !== 'drive') gameApi.enterDrive();
+            else if (prevMode === 'mmorpg' && mode !== 'mmorpg') gameApi.enterMmorpg();
             else if (prevMode === 'play' && mode !== 'play') gameApi.enterWorld();
           }
         });
@@ -1759,6 +1855,25 @@
               coins: Math.floor(state.coins || 0),
               ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
               ps99Zone: dp.ps99Zone || 1
+            };
+          }
+          if (mode === 'mmorpg' && MMORPG) {
+            const mp = MMORPG.getOnlineSyncPayload();
+            return {
+              playerId: state.playerId,
+              nickname: state.nickname || 'Игрок',
+              gameMode: 'mmorpg',
+              x: mp.x,
+              y: mp.y,
+              z: mp.z,
+              yaw: mp.yaw,
+              petId: mp.petId,
+              petNeon: mp.petNeon,
+              heroOutfit: mp.heroOutfit,
+              heroHat: mp.heroHat,
+              coins: Math.floor(state.coins || 0),
+              ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
+              ps99Zone: mp.ps99Zone || 1
             };
           }
           const activeEntry = getActivePetEntry();

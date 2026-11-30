@@ -15,13 +15,22 @@ window.SupabaseOnline = (function () {
     chatSent: [],
     cloudSave: [],
     grants: [],
-    grantSent: []
+    grantSent: [],
+    nickCheck: [],
+    friends: [],
+    friendAction: [],
+    dmMessages: [],
+    dmSent: []
   };
 
   let remotePlayers = [];
   let allPlayers = [];
   let leaderboard = [];
   let chatMessages = [];
+  let friendsList = [];
+  let recentIncomingDms = [];
+  let dmByFriend = {};
+  let pendingNickResolver = null;
   let lastConnected = false;
   let lastError = null;
   let syncTimer = null;
@@ -263,6 +272,42 @@ window.SupabaseOnline = (function () {
       emit('grants', { ok: !!data.ok, configured: !!data.configured, grants: Array.isArray(data.grants) ? data.grants : [], error: data.error || null });
     } else if (eventType === 'grantSent') {
       emit('grantSent', data);
+    } else if (eventType === 'nickCheck') {
+      if (pendingNickResolver) {
+        const fn = pendingNickResolver;
+        pendingNickResolver = null;
+        try { fn(data); } catch (e) {}
+      }
+      emit('nickCheck', data);
+    } else if (eventType === 'friends') {
+      if (data.ok && Array.isArray(data.friends)) {
+        friendsList = data.friends;
+      }
+      if (data.ok && Array.isArray(data.recentIncomingDms)) {
+        recentIncomingDms = data.recentIncomingDms;
+      }
+      emit('friends', {
+        ok: !!data.ok,
+        configured: !!data.configured,
+        friends: friendsList,
+        recentIncomingDms: recentIncomingDms,
+        error: data.error || null
+      });
+    } else if (eventType === 'friendAction') {
+      emit('friendAction', data);
+    } else if (eventType === 'dmMessages') {
+      if (data.ok && data.friendId && Array.isArray(data.messages)) {
+        dmByFriend[data.friendId] = data.messages.slice().reverse();
+      }
+      emit('dmMessages', {
+        ok: !!data.ok,
+        configured: !!data.configured,
+        friendId: data.friendId || '',
+        messages: data.friendId ? (dmByFriend[data.friendId] || []) : [],
+        error: data.error || null
+      });
+    } else if (eventType === 'dmSent') {
+      emit('dmSent', data);
     }
   }
 
@@ -298,16 +343,16 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('presence', { configured: false, ok: false, players: [] });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1 };
     const hexRe = /^#[0-9A-Fa-f]{6}$/;
     const round2 = v => Math.round(v * 100) / 100;
     const body = {
       player_id: String(payload.playerId || '').trim().slice(0, 48),
       nickname: sanitizeText(payload.nickname, 20, 'Игрок'),
       game_mode: allowedModes[payload.gameMode] ? payload.gameMode : 'hub',
-      x: Number.isFinite(payload.x) ? round2(Math.max(-220, Math.min(220, payload.x))) : 0,
-      y: Number.isFinite(payload.y) ? round2(Math.max(-10, Math.min(120, payload.y))) : 0.25,
-      z: Number.isFinite(payload.z) ? round2(Math.max(-220, Math.min(220, payload.z))) : 22,
+      x: Number.isFinite(payload.x) ? round2(Math.max(-340, Math.min(340, payload.x))) : 0,
+      y: Number.isFinite(payload.y) ? round2(Math.max(-10, Math.min(140, payload.y))) : 0.25,
+      z: Number.isFinite(payload.z) ? round2(Math.max(-340, Math.min(340, payload.z))) : 22,
       yaw: Number.isFinite(payload.yaw) ? Math.round(payload.yaw * 1000) / 1000 : 0,
       pet_id: sanitizeText(payload.petId, 32, 'starter_cat'),
       pet_neon: Math.max(0, Math.min(2, Number(payload.petNeon) || 0)),
@@ -398,7 +443,7 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('chatSent', { configured: false, ok: false, error: 'not_configured' });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1 };
     const body = {
       player_id: String(playerId || '').trim().slice(0, 48),
       nickname: sanitizeText(nickname, 20, 'Игрок'),
@@ -530,6 +575,271 @@ window.SupabaseOnline = (function () {
       }),
       body: JSON.stringify({ claimed: true })
     }).catch(() => {});
+  }
+
+  function sanitizeId(raw) {
+    const clean = String(raw || '').trim();
+    return /^[a-zA-Z0-9_-]{6,48}$/.test(clean) ? clean : '';
+  }
+
+  function browserCheckNicknameAvailable(playerId, nickname) {
+    const cfg = readBrowserConfig();
+    const cleanNick = sanitizeText(nickname, 20, '');
+    if (cleanNick.length < 2) {
+      _onNativeEvent('nickCheck', { configured: !!cfg.url, ok: false, available: false, error: 'nick_too_short', nickname: cleanNick });
+      return;
+    }
+    if (!cfg.url || !cfg.key || typeof fetch !== 'function') {
+      _onNativeEvent('nickCheck', { configured: false, ok: false, available: false, error: 'not_configured', nickname: cleanNick });
+      return;
+    }
+    const filterNick = cleanNick.replace(/[%*]/g, '');
+    const url = cfg.url + '/rest/v1/online_players?select=player_id,nickname&nickname=ilike.' + encodeURIComponent(filterNick) + '&limit=25';
+    fetchWithTimeout(url, { headers: buildBrowserHeaders(cfg.key) }, 5000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(arr => {
+        const lowerTarget = cleanNick.toLowerCase();
+        let conflictPlayerId = '';
+        if (Array.isArray(arr)) {
+          for (let i = 0; i < arr.length; i++) {
+            const r = arr[i];
+            if (!r) continue;
+            const rn = String(r.nickname || '').trim().toLowerCase();
+            if (rn === lowerTarget && r.player_id && r.player_id !== playerId) {
+              conflictPlayerId = r.player_id;
+              break;
+            }
+          }
+        }
+        _onNativeEvent('nickCheck', {
+          configured: true,
+          ok: true,
+          available: !conflictPlayerId,
+          conflictPlayerId: conflictPlayerId,
+          nickname: cleanNick
+        });
+      })
+      .catch(err => {
+        _onNativeEvent('nickCheck', { configured: true, ok: false, available: false, error: (err && err.message) || 'network_error', nickname: cleanNick });
+      });
+  }
+
+  function browserFetchFriends(playerId) {
+    const cfg = readBrowserConfig();
+    const pid = sanitizeId(playerId);
+    if (!cfg.url || !cfg.key || !pid || typeof fetch !== 'function') {
+      _onNativeEvent('friends', { configured: false, ok: false, friends: [] });
+      return;
+    }
+    const fUrl = cfg.url + '/rest/v1/player_friends?select=id,requester_id,target_id,requester_nick,target_nick,status,created_at,updated_at&or=' +
+      encodeURIComponent(`(requester_id.eq.${pid},target_id.eq.${pid})`) + '&order=updated_at.desc&limit=100';
+    const dUrl = cfg.url + '/rest/v1/private_messages?select=id,sender_id,sender_nick,created_at&receiver_id=eq.' +
+      encodeURIComponent(pid) + '&order=created_at.desc&limit=30';
+
+    Promise.all([
+      fetchWithTimeout(fUrl, { headers: buildBrowserHeaders(cfg.key) }, 5000).then(r => { if (!r.ok) throw new Error('http_' + r.status); return r.json(); }),
+      fetchWithTimeout(dUrl, { headers: buildBrowserHeaders(cfg.key) }, 5000).then(r => r.ok ? r.json() : []).catch(() => [])
+    ])
+      .then(([friends, recent]) => {
+        _onNativeEvent('friends', {
+          configured: true,
+          ok: true,
+          friends: Array.isArray(friends) ? friends : [],
+          recentIncomingDms: Array.isArray(recent) ? recent : []
+        });
+      })
+      .catch(err => {
+        _onNativeEvent('friends', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  async function browserSendFriendRequest(requesterId, requesterNick, queryRaw) {
+    const cfg = readBrowserConfig();
+    const reqId = sanitizeId(requesterId);
+    if (!cfg.url || !cfg.key || !reqId || typeof fetch !== 'function') {
+      _onNativeEvent('friendAction', { configured: false, ok: false, error: 'not_configured' });
+      return;
+    }
+    const reqNick = sanitizeText(requesterNick, 20, 'Игрок');
+    const query = sanitizeText(queryRaw, 48, '');
+    if (query.length < 2) {
+      _onNativeEvent('friendAction', { configured: true, ok: false, error: 'empty_query' });
+      return;
+    }
+    try {
+      let targetId = '';
+      let targetNick = '';
+      const maybeId = sanitizeId(query);
+      if (maybeId) {
+        const idUrl = cfg.url + '/rest/v1/online_players?select=player_id,nickname&player_id=eq.' + encodeURIComponent(maybeId) + '&limit=1';
+        const r = await fetchWithTimeout(idUrl, { headers: buildBrowserHeaders(cfg.key) }, 5000);
+        if (r.ok) {
+          const arr = await r.json();
+          if (Array.isArray(arr) && arr.length > 0) {
+            targetId = arr[0].player_id || '';
+            targetNick = arr[0].nickname || 'Игрок';
+          }
+        }
+      }
+      if (!targetId) {
+        const cleanNick = query.slice(0, 20).replace(/[%*]/g, '');
+        const nUrl = cfg.url + '/rest/v1/online_players?select=player_id,nickname&nickname=ilike.' + encodeURIComponent(cleanNick) + '&limit=20';
+        const r = await fetchWithTimeout(nUrl, { headers: buildBrowserHeaders(cfg.key) }, 5000);
+        if (!r.ok) throw new Error('http_' + r.status);
+        const arr = await r.json();
+        const lowerQ = cleanNick.toLowerCase();
+        if (Array.isArray(arr)) {
+          for (let i = 0; i < arr.length; i++) {
+            const rn = String(arr[i].nickname || '').trim();
+            if (rn.toLowerCase() === lowerQ) {
+              targetId = arr[i].player_id || '';
+              targetNick = rn;
+              break;
+            }
+          }
+        }
+      }
+      if (!targetId) {
+        _onNativeEvent('friendAction', { configured: true, ok: false, error: 'player_not_found' });
+        return;
+      }
+      if (targetId === reqId) {
+        _onNativeEvent('friendAction', { configured: true, ok: false, error: 'self_friend' });
+        return;
+      }
+
+      const chkUrl = cfg.url + '/rest/v1/player_friends?select=id,requester_id,target_id,status&or=' +
+        encodeURIComponent(`(and(requester_id.eq.${reqId},target_id.eq.${targetId}),and(requester_id.eq.${targetId},target_id.eq.${reqId}))`) + '&limit=2';
+      const chkResp = await fetchWithTimeout(chkUrl, { headers: buildBrowserHeaders(cfg.key) }, 5000);
+      if (!chkResp.ok) throw new Error('http_' + chkResp.status);
+      const existing = await chkResp.json();
+      if (Array.isArray(existing) && existing.length > 0) {
+        const rel = existing[0];
+        if (rel.status === 'accepted') {
+          _onNativeEvent('friendAction', { configured: true, ok: false, error: 'already_friends' });
+          return;
+        }
+        if (rel.requester_id === reqId) {
+          _onNativeEvent('friendAction', { configured: true, ok: false, error: 'already_sent' });
+          return;
+        }
+        const pResp = await fetchWithTimeout(cfg.url + '/rest/v1/player_friends?id=eq.' + encodeURIComponent(String(rel.id)), {
+          method: 'PATCH',
+          headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+          body: JSON.stringify({ status: 'accepted', updated_at: new Date().toISOString() })
+        }, 5000);
+        if (!pResp.ok) throw new Error('http_' + pResp.status);
+        _onNativeEvent('friendAction', { configured: true, ok: true, action: 'accepted', targetId, targetNick });
+        browserFetchFriends(reqId);
+        return;
+      }
+
+      const insResp = await fetchWithTimeout(cfg.url + '/rest/v1/player_friends', {
+        method: 'POST',
+        headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify({
+          requester_id: reqId,
+          target_id: targetId,
+          requester_nick: reqNick,
+          target_nick: targetNick || 'Игрок',
+          status: 'pending',
+          updated_at: new Date().toISOString()
+        })
+      }, 5000);
+      if (!insResp.ok) throw new Error('http_' + insResp.status);
+      _onNativeEvent('friendAction', { configured: true, ok: true, action: 'sent', targetId, targetNick });
+      browserFetchFriends(reqId);
+    } catch (err) {
+      _onNativeEvent('friendAction', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
+    }
+  }
+
+  function browserRespondFriendRequest(requestId, playerId, accept) {
+    const cfg = readBrowserConfig();
+    const pid = sanitizeId(playerId);
+    const rid = Number(requestId);
+    if (!cfg.url || !cfg.key || !pid || !rid || typeof fetch !== 'function') {
+      _onNativeEvent('friendAction', { configured: false, ok: false, error: 'invalid_request' });
+      return;
+    }
+    const url = cfg.url + '/rest/v1/player_friends?id=eq.' + encodeURIComponent(String(rid)) +
+      '&or=' + encodeURIComponent(`(requester_id.eq.${pid},target_id.eq.${pid})`);
+    const opts = accept
+      ? {
+          method: 'PATCH',
+          headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+          body: JSON.stringify({ status: 'accepted', updated_at: new Date().toISOString() })
+        }
+      : {
+          method: 'DELETE',
+          headers: buildBrowserHeaders(cfg.key, { Prefer: 'return=minimal' })
+        };
+    fetchWithTimeout(url, opts, 5000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        _onNativeEvent('friendAction', { configured: true, ok: true, action: accept ? 'accepted' : 'removed', requestId: rid });
+        browserFetchFriends(pid);
+      })
+      .catch(err => {
+        _onNativeEvent('friendAction', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserFetchPrivateMessages(playerId, friendId) {
+    const cfg = readBrowserConfig();
+    const pid = sanitizeId(playerId);
+    const fid = sanitizeId(friendId);
+    if (!cfg.url || !cfg.key || !pid || !fid || typeof fetch !== 'function') {
+      _onNativeEvent('dmMessages', { configured: false, ok: false, friendId: fid || '', messages: [] });
+      return;
+    }
+    const url = cfg.url + '/rest/v1/private_messages?select=id,sender_id,receiver_id,sender_nick,message,created_at&or=' +
+      encodeURIComponent(`(and(sender_id.eq.${pid},receiver_id.eq.${fid}),and(sender_id.eq.${fid},receiver_id.eq.${pid}))`) +
+      '&order=created_at.desc&limit=60';
+    fetchWithTimeout(url, { headers: buildBrowserHeaders(cfg.key) }, 5000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(arr => {
+        _onNativeEvent('dmMessages', { configured: true, ok: true, friendId: fid, messages: Array.isArray(arr) ? arr : [] });
+      })
+      .catch(err => {
+        _onNativeEvent('dmMessages', { configured: true, ok: false, friendId: fid, error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserSendPrivateMessage(senderId, senderNick, receiverId, message) {
+    const cfg = readBrowserConfig();
+    const sid = sanitizeId(senderId);
+    const rid = sanitizeId(receiverId);
+    const msg = sanitizeText(message, 200, '');
+    if (!cfg.url || !cfg.key || !sid || !rid || !msg || typeof fetch !== 'function') {
+      _onNativeEvent('dmSent', { configured: !!cfg.url, ok: false, error: msg ? 'not_configured' : 'empty_message' });
+      return;
+    }
+    const body = {
+      sender_id: sid,
+      receiver_id: rid,
+      sender_nick: sanitizeText(senderNick, 20, 'Игрок'),
+      message: msg
+    };
+    fetchWithTimeout(cfg.url + '/rest/v1/private_messages', {
+      method: 'POST',
+      headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify(body)
+    }, 5000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        _onNativeEvent('dmSent', { configured: true, ok: true, friendId: rid });
+        browserFetchPrivateMessages(sid, rid);
+      })
+      .catch(err => {
+        _onNativeEvent('dmSent', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
+      });
   }
 
   function computeSyncDelayMs() {
@@ -701,6 +1011,100 @@ window.SupabaseOnline = (function () {
     } catch (e) {}
   }
 
+  function checkNicknameAvailable(playerId, nickname) {
+    return new Promise(resolve => {
+      if (!isConfigured()) {
+        resolve({ configured: false, ok: false, available: false, error: 'not_configured', nickname });
+        return;
+      }
+      pendingNickResolver = resolve;
+      setTimeout(() => {
+        if (pendingNickResolver === resolve) {
+          pendingNickResolver = null;
+          resolve({ configured: true, ok: false, available: false, error: 'timeout', nickname });
+        }
+      }, 6500);
+      try {
+        if (useBridge() && typeof window.AndroidBridge.supabaseCheckNicknameAvailable === 'function') {
+          window.AndroidBridge.supabaseCheckNicknameAvailable(String(playerId || ''), String(nickname || ''));
+        } else {
+          browserCheckNicknameAvailable(playerId, nickname);
+        }
+      } catch (e) {
+        if (pendingNickResolver === resolve) pendingNickResolver = null;
+        resolve({ configured: true, ok: false, available: false, error: 'error', nickname });
+      }
+    });
+  }
+
+  function fetchFriends(playerId) {
+    if (!isConfigured() || !playerId) {
+      emit('friends', { ok: false, configured: false, friends: [] });
+      return;
+    }
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseFetchFriends === 'function') {
+        window.AndroidBridge.supabaseFetchFriends(String(playerId));
+      } else {
+        browserFetchFriends(playerId);
+      }
+    } catch (e) {}
+  }
+
+  function sendFriendRequest(requesterId, requesterNick, targetIdOrNick) {
+    const q = String(targetIdOrNick || '').trim();
+    if (q.length < 2) return { ok: false, msg: 'Введи ID игрока или его никнейм!' };
+    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseSendFriendRequest === 'function') {
+        window.AndroidBridge.supabaseSendFriendRequest(String(requesterId || ''), String(requesterNick || 'Игрок'), q);
+      } else {
+        browserSendFriendRequest(requesterId, requesterNick, q);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: 'Ошибка отправки заявки' };
+    }
+  }
+
+  function respondFriendRequest(requestId, playerId, accept) {
+    if (!isConfigured() || !requestId || !playerId) return;
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseRespondFriendRequest === 'function') {
+        window.AndroidBridge.supabaseRespondFriendRequest(Number(requestId), String(playerId), !!accept);
+      } else {
+        browserRespondFriendRequest(requestId, playerId, !!accept);
+      }
+    } catch (e) {}
+  }
+
+  function fetchPrivateMessages(playerId, friendId) {
+    if (!isConfigured() || !playerId || !friendId) return;
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseFetchPrivateMessages === 'function') {
+        window.AndroidBridge.supabaseFetchPrivateMessages(String(playerId), String(friendId));
+      } else {
+        browserFetchPrivateMessages(playerId, friendId);
+      }
+    } catch (e) {}
+  }
+
+  function sendPrivateMessage(senderId, senderNick, receiverId, message) {
+    const clean = String(message || '').trim().slice(0, 200);
+    if (!clean) return { ok: false, msg: 'Введи сообщение!' };
+    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseSendPrivateMessage === 'function') {
+        window.AndroidBridge.supabaseSendPrivateMessage(String(senderId || ''), String(senderNick || 'Игрок'), String(receiverId || ''), clean);
+      } else {
+        browserSendPrivateMessage(senderId, senderNick, receiverId, clean);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: 'Ошибка отправки ЛС' };
+    }
+  }
+
   function startLoop(getPayloadFn) {
     payloadProvider = getPayloadFn;
     if (syncTimer) clearTimeout(syncTimer);
@@ -714,7 +1118,10 @@ window.SupabaseOnline = (function () {
     fetchChat();
     try {
       const initPayload = payloadProvider();
-      if (initPayload && initPayload.playerId) fetchPendingGrants(initPayload.playerId);
+      if (initPayload && initPayload.playerId) {
+        fetchPendingGrants(initPayload.playerId);
+        fetchFriends(initPayload.playerId);
+      }
     } catch (e) {}
 
     chatTimer = setInterval(() => {
@@ -722,9 +1129,12 @@ window.SupabaseOnline = (function () {
       fetchChat();
       try {
         const p = payloadProvider ? payloadProvider() : null;
-        if (p && p.playerId) fetchPendingGrants(p.playerId);
+        if (p && p.playerId) {
+          fetchPendingGrants(p.playerId);
+          fetchFriends(p.playerId);
+        }
       } catch (e) {}
-    }, 5500);
+    }, 6500);
 
     leaderboardTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -884,6 +1294,15 @@ window.SupabaseOnline = (function () {
     sendAdminGrant,
     fetchPendingGrants,
     markGrantClaimed,
+    checkNicknameAvailable,
+    fetchFriends,
+    sendFriendRequest,
+    respondFriendRequest,
+    fetchPrivateMessages,
+    sendPrivateMessage,
+    getFriends: () => friendsList,
+    getRecentIncomingDms: () => recentIncomingDms,
+    getDirectMessages: friendId => (friendId ? (dmByFriend[friendId] || []) : []),
     getRemotePlayers,
     getAllPlayers: () => allPlayers,
     getOnlineCount,

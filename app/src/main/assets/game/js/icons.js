@@ -338,6 +338,24 @@ window.GameIcons = (function () {
     copy: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect x="8" y="8" width="11" height="12" rx="2" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="1.7"/>
       <path d="M5 16H4a1 1 0 01-1-1V5a2 2 0 012-2h9a1 1 0 011 1v1" stroke="#BAE6FD" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`,
+
+    friends: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="11" r="4.4" fill="#FDE047" stroke="#FEF9C3" stroke-width="1.4"/>
+      <path d="M4.5 25c0-4.2 3.3-6.8 7.5-6.8s7.5 2.6 7.5 6.8" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="22.5" cy="12" r="3.4" fill="#F472B6" stroke="#FCE7F3" stroke-width="1.3"/>
+      <path d="M18.5 25c.5-3.2 2.4-5.2 5.2-5.2 2.4 0 4.3 1.7 4.8 5.2" fill="#A855F7" stroke="#F5D0FE" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`,
+
+    sword: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M26 4l-3 9-9 9-4-4 9-9 7-5z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M7 18l7 7M5 27l4-4" stroke="#FACC15" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="5.5" cy="26.5" r="2" fill="#FDE047"/>
+    </svg>`,
+
+    send: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3 11.5L21 4l-6.2 17-3.4-6.4L3 11.5z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M21 4l-9.6 10.6" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
     </svg>`
   };
 

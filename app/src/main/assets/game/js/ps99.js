@@ -256,17 +256,33 @@ window.PetSim99 = (function () {
     return baseLuck * potionMul * passMul;
   }
 
+  function isRideableTitanicDef(def) {
+    return !!(def && (def.isTitanic || def.isMegaTitanic));
+  }
+
   function findBestRideableTitanic(ps) {
     let best = null;
     let bestScore = -1;
     (ps.pets || []).forEach(entry => {
       const def = getPetDef(entry.petId);
-      if (def.isTitanic || def.isMegaTitanic) {
+      if (isRideableTitanicDef(def)) {
         const sc = (def.isMegaTitanic ? 1000 : 100) + (entry.variant || 0) * 10;
         if (sc > bestScore) { bestScore = sc; best = { entry, def }; }
       }
     });
     return best;
+  }
+
+  function findMountedTitanic(ps) {
+    if (!ps || !ps.ridingTitanic) return null;
+    if (ps.mountedTitanicUid) {
+      const entry = (ps.pets || []).find(p => p.uid === ps.mountedTitanicUid);
+      if (entry) {
+        const def = getPetDef(entry.petId);
+        if (isRideableTitanicDef(def)) return { entry, def };
+      }
+    }
+    return findBestRideableTitanic(ps);
   }
 
   function variantLabel(v) {
@@ -1101,8 +1117,11 @@ window.PetSim99 = (function () {
       }
     }
 
-    const mountTitanic = ps.ridingTitanic ? findBestRideableTitanic(ps) : null;
-    if (ps.ridingTitanic && !mountTitanic) ps.ridingTitanic = false;
+    const mountTitanic = findMountedTitanic(ps);
+    if (ps.ridingTitanic && !mountTitanic) {
+      ps.ridingTitanic = false;
+      ps.mountedTitanicUid = null;
+    }
     const activeHb = (!mountTitanic && ps.hoverboardActive && ps.equippedHoverboard) ? getHoverboardDef(ps.equippedHoverboard) : null;
 
     // 1. Seamless Walkable 3D Hero Movement across Egg Plaza (+117) -> Zone 1 -> ... -> Barrier!
@@ -1188,8 +1207,19 @@ window.PetSim99 = (function () {
     const rightX = Math.cos(hero.yaw);
     const rightZ = -Math.sin(hero.yaw);
 
-    // Pre-rank non-mounted followers so Huges & pets fan out smoothly behind you (not in a stiff line!)
-    const followers = squadActors.filter(a => !(mountTitanic && a.uid === mountTitanic.entry.uid));
+    // Pre-rank non-mounted followers strictly SMALLEST IN FRONT -> LARGEST IN BACK!
+    const followers = squadActors
+      .filter(a => !(mountTitanic && a.uid === mountTitanic.entry.uid))
+      .slice()
+      .sort((a, b) => {
+        const ta = a.def.isMegaTitanic ? 3 : a.def.isTitanic ? 2 : a.def.isHuge ? 1 : 0;
+        const tb = b.def.isMegaTitanic ? 3 : b.def.isTitanic ? 2 : b.def.isHuge ? 1 : 0;
+        if (ta !== tb) return ta - tb;
+        const pa = getPetPower(a.entry, ps);
+        const pb = getPetPower(b.entry, ps);
+        if (pa !== pb) return pa - pb;
+        return String(a.uid).localeCompare(String(b.uid));
+      });
     const followerRank = new Map();
     followers.forEach((f, i) => followerRank.set(f.uid, i));
 
@@ -1243,17 +1273,18 @@ window.PetSim99 = (function () {
           }
         }
       } else {
-        // Curved semi-circular escort pack BEHIND hero's facing direction!
-        // When mounted on TITANIC / MEGA TITANIC, Huges step well behind the giant mount!
+        // Strict ordered escort pack BEHIND hero: smallest in front -> Huges -> Titanics -> Mega Titanics at the very back!
         const rank = followerRank.get(a.uid) || 0;
-        const tierIdx = Math.floor(rank / 3);
-        const slotInTier = rank % 3; // 0 = center-back, 1 = back-left, 2 = back-right
-        const sideSign = slotInTier === 0 ? 0 : (slotInTier === 1 ? -1 : 1);
-        const sizePad = a.def.isMegaTitanic ? 2.6 : a.def.isTitanic ? 1.8 : a.def.isHuge ? 1.15 : 0.4;
-        const mountExtraBack = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 8.2 : 5.6) : 2.8;
+        const rowIdx = Math.floor(rank / 3);
+        const slotInRow = rank % 3; // 0 = center, 1 = left, 2 = right
+        const sideSign = slotInRow === 0 ? 0 : (slotInRow === 1 ? -1 : 1);
+        const sizeTier = a.def.isMegaTitanic ? 3 : a.def.isTitanic ? 2 : a.def.isHuge ? 1 : 0;
+        const sizePad = sizeTier === 3 ? 4.4 : sizeTier === 2 ? 2.9 : sizeTier === 1 ? 1.5 : 0.0;
+        const mountExtraBack = mountTitanic ? (mountTitanic.def.isMegaTitanic ? 9.0 : 6.0) : 2.8;
 
-        const backDist = mountExtraBack + tierIdx * (3.2 + sizePad * 0.65) + (sideSign === 0 ? 0.6 : 0.0) + sizePad;
-        const sideSpread = sideSign * (2.6 + tierIdx * 1.15 + sizePad * 0.9);
+        const backDist = mountExtraBack + rowIdx * 3.8 + sizeTier * 3.2 + sizePad + slotInRow * 0.15;
+        const spreadUnit = sizeTier === 3 ? 5.0 : sizeTier === 2 ? 3.8 : sizeTier === 1 ? 2.8 : 2.1;
+        const sideSpread = sideSign * (spreadUnit + Math.min(2, rowIdx) * 0.65);
 
         const gx = hero.x + backX * backDist + rightX * sideSpread;
         const gz = hero.z + backZ * backDist + rightZ * sideSpread;
@@ -1633,14 +1664,6 @@ window.PetSim99 = (function () {
       hbBtn.textContent = hb ? (ps.hoverboardActive ? 'Борд: ВКЛ' : 'Борд: ВЫКЛ') : 'Ховерборд';
     }
 
-    const rideBtn = $('btnPs99RideTitanic');
-    if (rideBtn) {
-      const hasTit = !!findBestRideableTitanic(ps);
-      rideBtn.classList.toggle('hidden', !hasTit);
-      rideBtn.classList.toggle('active-toggle', !!ps.ridingTitanic);
-      rideBtn.textContent = ps.ridingTitanic ? 'Верхом: ВКЛ' : 'Верхом на TITANIC';
-    }
-
     const boostStrip = $('ps99BoostStrip');
     if (boostStrip) {
       const tags = [];
@@ -1855,9 +1878,8 @@ window.PetSim99 = (function () {
             <div class="ps99-toolbar-btns">
               <button id="btnPsAutoBest" class="btn-game btn-green">Надеть лучших</button>
               <button id="btnPsDelWeak" class="btn-game btn-locked">Удалить слабых</button>
-              ${hasTitanic ? `<button id="btnPsRideModal" class="btn-game ${ps.ridingTitanic ? 'btn-gold' : 'btn-purple'}">${ps.ridingTitanic ? 'Слезть с TITANIC' : 'Сесть на TITANIC'}</button>` : ''}
             </div>
-            <span class="ps99-toolbar-info">Экипировано: <b>${ps.equippedUids.length}/${maxSlots}</b> • Сила: <b>${fmt(getTotalSquadPower())}</b></span>
+            <span class="ps99-toolbar-info">Экипировано: <b>${ps.equippedUids.length}/${maxSlots}</b> • Сила: <b>${fmt(getTotalSquadPower())}</b>${hasTitanic ? ' • Нажми на TITANIC в 3D мире, чтобы сесть верхом!' : ''}</span>
           </div>
           <div class="ps99-pets-grid">
             ${sorted.map(entry => {
@@ -1878,15 +1900,6 @@ window.PetSim99 = (function () {
 
         $('btnPsAutoBest').addEventListener('click', () => { window.GameAudio.playClick(); autoEquipBest(false); renderSubModal(); });
         $('btnPsDelWeak').addEventListener('click', () => { window.GameAudio.playClick(); deleteWeakPets(); renderSubModal(); });
-        const rmBtn = $('btnPsRideModal');
-        if (rmBtn) {
-          rmBtn.addEventListener('click', () => {
-            window.GameAudio.playClick();
-            ps.ridingTitanic = !ps.ridingTitanic;
-            if (ps.ridingTitanic) ps.hoverboardActive = false;
-            hostApi.scheduleSave(); updateHud(); renderSubModal();
-          });
-        }
         body.querySelectorAll('[data-ps-toggle]').forEach(btn => btn.addEventListener('click', () => {
           window.GameAudio.playClick();
           const uid = btn.dataset.psToggle;
@@ -2190,6 +2203,24 @@ window.PetSim99 = (function () {
     return best;
   }
 
+  function pick3DPetAt(clientX, clientY) {
+    const renderer = hostApi.getRenderer();
+    if (!renderer || squadActors.length === 0) return null;
+    let best = null, bestDist = 140;
+    for (const a of squadActors) {
+      const midH = a.def.isMegaTitanic ? 2.8 : a.def.isTitanic ? 1.7 : a.def.isHuge ? 1.15 : 0.7;
+      const p = renderer.projectToScreen(a.x, a.y + midH, a.z);
+      if (!p.visible) continue;
+      const d = Math.hypot(clientX - p.x, clientY - p.y);
+      const hitLimit = a.def.isMegaTitanic ? 132 : a.def.isTitanic ? 90 : a.def.isHuge ? 56 : 36;
+      if (d < hitLimit && d < bestDist) {
+        bestDist = d;
+        best = a;
+      }
+    }
+    return best;
+  }
+
   function init(api) {
     hostApi = api;
 
@@ -2202,21 +2233,6 @@ window.PetSim99 = (function () {
     const hbBtn = $('btnPs99Hoverboard');
     if (hbBtn) hbBtn.addEventListener('click', () => { window.GameAudio.playClick(); toggleHoverboard(); });
 
-    const rideBtn = $('btnPs99RideTitanic');
-    if (rideBtn) {
-      rideBtn.addEventListener('click', () => {
-        window.GameAudio.playClick();
-        const ps = getPsState();
-        if (!findBestRideableTitanic(ps)) {
-          hostApi.showToast('Выбей TITANIC или MEGA TITANIC, чтобы кататься верхом!', 'violet');
-          return;
-        }
-        ps.ridingTitanic = !ps.ridingTitanic;
-        if (ps.ridingTitanic) ps.hoverboardActive = false;
-        hostApi.showToast(ps.ridingTitanic ? 'Ты верхом на TITANIC!' : 'Ты спешился с TITANIC', 'gold');
-        updateHud(); hostApi.scheduleSave();
-      });
-    }
     $('btnPs99UnlockZone').addEventListener('click', () => unlockNextBarrier());
 
     const breakBtn = $('btnPs99BreakBarrier');
@@ -2306,11 +2322,35 @@ window.PetSim99 = (function () {
         const wasTap = touchDrag.moved < 12;
         touchDrag.active = false;
         if (wasTap && running && !activeSubModal && !hatchAnimActive) {
+          const ps = getPsState();
+          const hitPet = pick3DPetAt(e.clientX, e.clientY);
+          if (hitPet && isRideableTitanicDef(hitPet.def)) {
+            const curMount = findMountedTitanic(ps);
+            if (ps.ridingTitanic && curMount && curMount.entry.uid === hitPet.uid) {
+              ps.ridingTitanic = false;
+              ps.mountedTitanicUid = null;
+              window.GameAudio.playClick();
+              hostApi.showToast('Ты слез с ' + hitPet.def.name, 'violet');
+            } else {
+              ps.mountedTitanicUid = hitPet.uid;
+              ps.ridingTitanic = true;
+              ps.hoverboardActive = false;
+              window.GameAudio.playHatch(false);
+              spawnParticles3D(hitPet.x, 2.2, hitPet.z, hitPet.def.isMegaTitanic ? '#E879F9' : '#00F5FF', 16);
+              hostApi.showToast('Ты верхом на ' + hitPet.def.name + '! Нажми на него снова, чтобы слезть', 'gold');
+            }
+            updateHud();
+            hostApi.scheduleSave();
+            return;
+          }
           const hit = pick3DBreakableAt(e.clientX, e.clientY);
           if (hit) {
             tapTargetId = hit.id;
             window.GameAudio.playClick();
-            damageBreakable(hit, getTapDamage(getPsState()), true, false);
+            damageBreakable(hit, getTapDamage(ps), true, false);
+          } else if (hitPet && hitPet.def.isHuge && !isRideableTitanicDef(hitPet.def)) {
+            window.GameAudio.playClick();
+            hostApi.showToast('На HUGE кататься нельзя! Нажми на TITANIC или MEGA TITANIC.', 'violet');
           }
         }
       };

@@ -25,7 +25,7 @@ class SupabaseOnlineClient {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val playerIdRegex = Regex("^[a-zA-Z0-9_-]{6,48}$")
     private val hexColorRegex = Regex("^#[0-9A-Fa-f]{6}$")
-    private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive")
+    private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive", "mmorpg")
 
     private fun stripQuotesAndSpaces(raw: String): String {
         return raw.trim().trim('"', '\'', ' ').trim()
@@ -117,9 +117,9 @@ class SupabaseOnlineClient {
 
         val nickname = sanitizeText(input.optString("nickname", "Игрок"), 20, "Игрок")
         val gameMode = input.optString("gameMode", "hub").let { if (it in allowedModes) it else "hub" }
-        val x = input.optDouble("x", 0.0).let { if (it.isFinite()) it.coerceIn(-220.0, 220.0) else 0.0 }
-        val y = input.optDouble("y", 0.25).let { if (it.isFinite()) it.coerceIn(-10.0, 120.0) else 0.25 }
-        val z = input.optDouble("z", 22.0).let { if (it.isFinite()) it.coerceIn(-220.0, 220.0) else 22.0 }
+        val x = input.optDouble("x", 0.0).let { if (it.isFinite()) it.coerceIn(-340.0, 340.0) else 0.0 }
+        val y = input.optDouble("y", 0.25).let { if (it.isFinite()) it.coerceIn(-10.0, 140.0) else 0.25 }
+        val z = input.optDouble("z", 22.0).let { if (it.isFinite()) it.coerceIn(-340.0, 340.0) else 22.0 }
         val yaw = input.optDouble("yaw", 0.0).let { if (it.isFinite()) it else 0.0 }
         val petId = sanitizeText(input.optString("petId", "starter_cat"), 32, "starter_cat")
         val petNeon = input.optInt("petNeon", 0).coerceIn(0, 2)
@@ -449,6 +449,369 @@ class SupabaseOnlineClient {
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return errorResult("http_${resp.code}")
                 JSONObject().put("configured", true).put("ok", true).put("id", grantId).toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Checks case-insensitively whether a nickname is free (not claimed by another player_id).
+     */
+    fun checkNicknameAvailable(playerIdRaw: String, nicknameRaw: String): String {
+        val playerId = sanitizePlayerId(playerIdRaw)
+        val cleanNick = sanitizeText(nicknameRaw, 20, "")
+        if (cleanNick.length < 2) {
+            return JSONObject()
+                .put("configured", isConfigured())
+                .put("ok", false)
+                .put("available", false)
+                .put("error", "nick_too_short")
+                .put("nickname", cleanNick)
+                .toString()
+        }
+        if (!isConfigured()) {
+            return JSONObject()
+                .put("configured", false)
+                .put("ok", false)
+                .put("available", false)
+                .put("error", "not_configured")
+                .put("nickname", cleanNick)
+                .toString()
+        }
+        val base = normalizedBaseUrl()
+        val filterNick = cleanNick.replace("%", "").replace("*", "")
+        return try {
+            val url = "$base/rest/v1/online_players".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", "player_id,nickname")
+                ?.addQueryParameter("nickname", "ilike.$filterNick")
+                ?.addQueryParameter("limit", "25")
+                ?.build() ?: return errorResult("bad_url")
+
+            val req = buildBaseRequest(url).get().build()
+            client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                val lowerTarget = cleanNick.lowercase(Locale.ROOT)
+                var conflictId = ""
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val rowPid = obj.optString("player_id", "")
+                    val rowNick = obj.optString("nickname", "").trim().lowercase(Locale.ROOT)
+                    if (rowNick == lowerTarget && rowPid.isNotEmpty() && rowPid != playerId) {
+                        conflictId = rowPid
+                        break
+                    }
+                }
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("available", conflictId.isEmpty())
+                    .put("conflictPlayerId", conflictId)
+                    .put("nickname", cleanNick)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Fetches accepted friends & pending requests for the player, plus latest incoming DM senders.
+     */
+    fun fetchFriends(playerIdRaw: String): String {
+        if (!isConfigured()) {
+            return JSONObject().put("configured", false).put("ok", false).put("friends", JSONArray()).toString()
+        }
+        val playerId = sanitizePlayerId(playerIdRaw)
+        if (playerId.isEmpty()) return errorResult("invalid_player_id")
+        val base = normalizedBaseUrl()
+        return try {
+            val url = "$base/rest/v1/player_friends".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", "id,requester_id,target_id,requester_nick,target_nick,status,created_at,updated_at")
+                ?.addQueryParameter("or", "(requester_id.eq.$playerId,target_id.eq.$playerId)")
+                ?.addQueryParameter("order", "updated_at.desc")
+                ?.addQueryParameter("limit", "100")
+                ?.build() ?: return errorResult("bad_url")
+
+            val req = buildBaseRequest(url).get().build()
+            val arr = client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+            }
+
+            // Also fetch latest incoming DMs to compute recent senders / badges
+            val dmUrl = "$base/rest/v1/private_messages".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", "id,sender_id,sender_nick,created_at")
+                ?.addQueryParameter("receiver_id", "eq.$playerId")
+                ?.addQueryParameter("order", "created_at.desc")
+                ?.addQueryParameter("limit", "30")
+                ?.build()
+            val recentIncoming = if (dmUrl != null) {
+                runCatching {
+                    client.newCall(buildBaseRequest(dmUrl).get().build()).execute().use { r ->
+                        if (r.isSuccessful) JSONArray(r.body?.string().orEmpty()) else JSONArray()
+                    }
+                }.getOrDefault(JSONArray())
+            } else JSONArray()
+
+            JSONObject()
+                .put("configured", true)
+                .put("ok", true)
+                .put("friends", arr)
+                .put("recentIncomingDms", recentIncoming)
+                .toString()
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Resolves target by ID or exact Nickname in online_players and creates/accepts friend request.
+     */
+    fun sendFriendRequest(requesterIdRaw: String, requesterNickRaw: String, queryRaw: String): String {
+        if (!isConfigured()) return errorResult("not_configured")
+        val reqId = sanitizePlayerId(requesterIdRaw)
+        if (reqId.isEmpty()) return errorResult("invalid_player_id")
+        val reqNick = sanitizeText(requesterNickRaw, 20, "Игрок")
+        val query = sanitizeText(queryRaw, 48, "")
+        if (query.length < 2) return errorResult("empty_query")
+        val base = normalizedBaseUrl()
+
+        return try {
+            var targetId = ""
+            var targetNick = ""
+
+            val maybeId = sanitizePlayerId(query)
+            if (maybeId.isNotEmpty()) {
+                val idUrl = "$base/rest/v1/online_players".toHttpUrlOrNull()
+                    ?.newBuilder()
+                    ?.addQueryParameter("select", "player_id,nickname")
+                    ?.addQueryParameter("player_id", "eq.$maybeId")
+                    ?.addQueryParameter("limit", "1")
+                    ?.build() ?: return errorResult("bad_url")
+                client.newCall(buildBaseRequest(idUrl).get().build()).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val arr = runCatching { JSONArray(resp.body?.string().orEmpty()) }.getOrDefault(JSONArray())
+                        if (arr.length() > 0) {
+                            val obj = arr.optJSONObject(0)
+                            targetId = obj?.optString("player_id", "").orEmpty()
+                            targetNick = obj?.optString("nickname", "Игрок").orEmpty()
+                        }
+                    }
+                }
+            }
+
+            if (targetId.isEmpty()) {
+                val cleanNick = query.take(20).replace("%", "").replace("*", "")
+                val nickUrl = "$base/rest/v1/online_players".toHttpUrlOrNull()
+                    ?.newBuilder()
+                    ?.addQueryParameter("select", "player_id,nickname")
+                    ?.addQueryParameter("nickname", "ilike.$cleanNick")
+                    ?.addQueryParameter("limit", "20")
+                    ?.build() ?: return errorResult("bad_url")
+                client.newCall(buildBaseRequest(nickUrl).get().build()).execute().use { resp ->
+                    if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                    val arr = runCatching { JSONArray(resp.body?.string().orEmpty()) }.getOrDefault(JSONArray())
+                    val lowerQ = cleanNick.lowercase(Locale.ROOT)
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val rn = obj.optString("nickname", "").trim()
+                        if (rn.lowercase(Locale.ROOT) == lowerQ) {
+                            targetId = obj.optString("player_id", "")
+                            targetNick = rn
+                            break
+                        }
+                    }
+                }
+            }
+
+            if (targetId.isEmpty()) return errorResult("player_not_found")
+            if (targetId == reqId) return errorResult("self_friend")
+
+            val checkUrl = "$base/rest/v1/player_friends".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", "id,requester_id,target_id,status")
+                ?.addQueryParameter("or", "(and(requester_id.eq.$reqId,target_id.eq.$targetId),and(requester_id.eq.$targetId,target_id.eq.$reqId))")
+                ?.addQueryParameter("limit", "2")
+                ?.build() ?: return errorResult("bad_url")
+
+            val existing = client.newCall(buildBaseRequest(checkUrl).get().build()).execute().use { resp ->
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                runCatching { JSONArray(resp.body?.string().orEmpty()) }.getOrDefault(JSONArray())
+            }
+
+            if (existing.length() > 0) {
+                val rel = existing.optJSONObject(0)
+                val status = rel?.optString("status", "")
+                val relId = rel?.optLong("id", 0L) ?: 0L
+                val relReq = rel?.optString("requester_id", "")
+                if (status == "accepted") return errorResult("already_friends")
+                if (relReq == reqId) return errorResult("already_sent")
+                if (relId > 0L && relReq == targetId) {
+                    val patchUrl = "$base/rest/v1/player_friends".toHttpUrlOrNull()
+                        ?.newBuilder()
+                        ?.addQueryParameter("id", "eq.$relId")
+                        ?.build() ?: return errorResult("bad_url")
+                    val patchBody = JSONObject().put("status", "accepted").put("updated_at", isoNow())
+                    client.newCall(
+                        buildBaseRequest(patchUrl)
+                            .header("Prefer", "return=minimal")
+                            .patch(patchBody.toString().toRequestBody(jsonMediaType))
+                            .build()
+                    ).execute().use { pr ->
+                        if (!pr.isSuccessful) return errorResult("http_${pr.code}")
+                    }
+                    return JSONObject()
+                        .put("configured", true)
+                        .put("ok", true)
+                        .put("action", "accepted")
+                        .put("targetId", targetId)
+                        .put("targetNick", targetNick)
+                        .toString()
+                }
+            }
+
+            val insUrl = "$base/rest/v1/player_friends".toHttpUrlOrNull() ?: return errorResult("bad_url")
+            val insBody = JSONObject()
+                .put("requester_id", reqId)
+                .put("target_id", targetId)
+                .put("requester_nick", reqNick)
+                .put("target_nick", targetNick.ifEmpty { "Игрок" })
+                .put("status", "pending")
+                .put("updated_at", isoNow())
+
+            client.newCall(
+                buildBaseRequest(insUrl)
+                    .header("Prefer", "return=minimal")
+                    .post(insBody.toString().toRequestBody(jsonMediaType))
+                    .build()
+            ).execute().use { resp ->
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("action", "sent")
+                    .put("targetId", targetId)
+                    .put("targetNick", targetNick)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Accepts a pending friend request or deletes/removes a friend/request row.
+     */
+    fun respondFriendRequest(requestId: Long, playerIdRaw: String, accept: Boolean): String {
+        if (!isConfigured() || requestId <= 0L) return errorResult("invalid_request")
+        val playerId = sanitizePlayerId(playerIdRaw)
+        if (playerId.isEmpty()) return errorResult("invalid_player_id")
+        val base = normalizedBaseUrl()
+        return try {
+            val urlBuilder = "$base/rest/v1/player_friends".toHttpUrlOrNull()?.newBuilder()
+                ?.addQueryParameter("id", "eq.$requestId")
+                ?.addQueryParameter("or", "(requester_id.eq.$playerId,target_id.eq.$playerId)")
+            val url = urlBuilder?.build() ?: return errorResult("bad_url")
+
+            val req = if (accept) {
+                val body = JSONObject().put("status", "accepted").put("updated_at", isoNow())
+                buildBaseRequest(url)
+                    .header("Prefer", "return=minimal")
+                    .patch(body.toString().toRequestBody(jsonMediaType))
+                    .build()
+            } else {
+                buildBaseRequest(url)
+                    .header("Prefer", "return=minimal")
+                    .delete()
+                    .build()
+            }
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("action", if (accept) "accepted" else "removed")
+                    .put("requestId", requestId)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Fetches 1-on-1 private direct messages between playerId and friendId.
+     */
+    fun fetchPrivateMessages(playerIdRaw: String, friendIdRaw: String): String {
+        if (!isConfigured()) {
+            return JSONObject().put("configured", false).put("ok", false).put("messages", JSONArray()).toString()
+        }
+        val playerId = sanitizePlayerId(playerIdRaw)
+        val friendId = sanitizePlayerId(friendIdRaw)
+        if (playerId.isEmpty() || friendId.isEmpty()) return errorResult("invalid_player_id")
+        val base = normalizedBaseUrl()
+        return try {
+            val url = "$base/rest/v1/private_messages".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", "id,sender_id,receiver_id,sender_nick,message,created_at")
+                ?.addQueryParameter("or", "(and(sender_id.eq.$playerId,receiver_id.eq.$friendId),and(sender_id.eq.$friendId,receiver_id.eq.$playerId))")
+                ?.addQueryParameter("order", "created_at.desc")
+                ?.addQueryParameter("limit", "60")
+                ?.build() ?: return errorResult("bad_url")
+            client.newCall(buildBaseRequest(url).get().build()).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("friendId", friendId)
+                    .put("messages", arr)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Sends a 1-on-1 private message to an accepted friend.
+     */
+    fun sendPrivateMessage(senderIdRaw: String, senderNickRaw: String, receiverIdRaw: String, messageRaw: String): String {
+        if (!isConfigured()) return errorResult("not_configured")
+        val senderId = sanitizePlayerId(senderIdRaw)
+        val receiverId = sanitizePlayerId(receiverIdRaw)
+        if (senderId.isEmpty() || receiverId.isEmpty()) return errorResult("invalid_player_id")
+        val senderNick = sanitizeText(senderNickRaw, 20, "Игрок")
+        val msg = sanitizeText(messageRaw, 200, "")
+        if (msg.isEmpty()) return errorResult("empty_message")
+        val base = normalizedBaseUrl()
+        val body = JSONObject()
+            .put("sender_id", senderId)
+            .put("receiver_id", receiverId)
+            .put("sender_nick", senderNick)
+            .put("message", msg)
+
+        return try {
+            val url = "$base/rest/v1/private_messages".toHttpUrlOrNull() ?: return errorResult("bad_url")
+            val req = buildBaseRequest(url)
+                .header("Prefer", "return=minimal")
+                .post(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("friendId", receiverId)
+                    .toString()
             }
         } catch (_: Exception) {
             errorResult("network_error")
