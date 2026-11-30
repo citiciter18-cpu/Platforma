@@ -1,4 +1,4 @@
-/* Mega Drive 3D — Arcade 3D Driving Physics, Earnings Engine, Speedometer HUD & Garage */
+/* Mega Drive 3D — 24 Cars, Hard Progression Economy, Lively City AI Traffic, Vast Plains & Garage */
 window.DriveGame = (function () {
   const { Mat4 } = window.Engine3D;
   const World = window.DriveWorld3D;
@@ -16,17 +16,18 @@ window.DriveGame = (function () {
 
   let active = false;
   let subModalOpen = null; // null | 'garage' | 'maps'
+  let garageClassFilter = 'ALL';
   let camMode = 0; // 0 = Динамическая, 1 = Дальняя, 2 = Капот
   let camYawOffset = 0;
   let camPitch = 0.24;
 
   // Vehicle physics state
   const car = {
-    x: 0, y: 0.15, z: 108,
+    x: 0, y: 0.15, z: 126,
     vx: 0, vy: 0, vz: 0,
     yaw: Math.PI * 0.5,
-    speed: 0,       // world units/sec (signed along forward)
-    steerAngle: 0,  // -1..1
+    speed: 0,
+    steerAngle: 0,
     wheelSpin: 0,
     roll: 0,
     pitch: 0,
@@ -40,16 +41,13 @@ window.DriveGame = (function () {
     grounded: true
   };
 
-  // Session earning trackers
   let sessionEarned = 0;
   let earnFraction = 0;
   let hudSaveAccum = 0;
   let hudTickAccum = 0;
   let radarTickAccum = 0;
-  let lastHudSyncAt = 0;
   let cachedRadarCtx = null;
 
-  // Controls
   const ctrl = {
     gas: false,
     brake: false,
@@ -145,7 +143,7 @@ window.DriveGame = (function () {
   function resetCarPosition() {
     car.x = 0;
     car.y = 0.15;
-    car.z = 108;
+    car.z = 126;
     car.vx = 0;
     car.vy = 0;
     car.vz = 0;
@@ -184,6 +182,13 @@ window.DriveGame = (function () {
     cashPopupTimer = setTimeout(() => pop.classList.add('hidden'), 1100);
   }
 
+  function getCurrentAreaName() {
+    const r = Math.hypot(car.x, car.z);
+    if (r < 166) return 'Город';
+    if (r < 275) return 'Шоссе';
+    return 'Равнины';
+  }
+
   function updateHud() {
     if (!hostApi) return;
     const st = hostApi.getState();
@@ -194,13 +199,12 @@ window.DriveGame = (function () {
     if ($('driveCoins')) $('driveCoins').textContent = fmt(st.coins || 0);
     if ($('driveAisiki')) $('driveAisiki').textContent = fmt(st.aisiki || 0);
     if ($('driveEarnedVal')) $('driveEarnedVal').textContent = '+' + fmt(sessionEarned);
-    if ($('driveMapBadge')) $('driveMapBadge').textContent = mapDef.short;
-    if ($('driveCarBadge')) $('driveCarBadge').textContent = carDef.name;
+    if ($('driveMapBadge')) $('driveMapBadge').textContent = `${mapDef.short} • ${getCurrentAreaName()}`;
+    if ($('driveCarBadge')) $('driveCarBadge').textContent = `${carDef.name} [${carDef.cls}]`;
 
     const kmh = Math.round(Math.abs(car.speed) * 4.2);
     if ($('driveSpeedVal')) $('driveSpeedVal').textContent = String(kmh);
 
-    // Speedometer arc progress (dash length = 220)
     const maxKmh = Math.max(140, carDef.maxSpeed);
     const pct = Math.min(1, kmh / maxKmh);
     const arc = $('driveSpeedArc');
@@ -209,7 +213,6 @@ window.DriveGame = (function () {
       arc.style.stroke = car.nitroActive ? '#22D3EE' : pct > 0.8 ? '#F97316' : '#4ADE80';
     }
 
-    // Automatic 6-speed gear readout
     const gearEl = $('driveGearBadge');
     if (gearEl) {
       let gear = 'N';
@@ -219,7 +222,6 @@ window.DriveGame = (function () {
       gearEl.classList.toggle('is-reverse', gear === 'R');
     }
 
-    // Nitro bar
     const nitroFill = $('driveNitroFill');
     if (nitroFill) {
       nitroFill.style.width = Math.max(0, Math.min(100, Math.round(car.nitro))) + '%';
@@ -227,30 +229,26 @@ window.DriveGame = (function () {
     const nitroBtn = $('btnDriveNitro');
     if (nitroBtn) nitroBtn.classList.toggle('nitro-burning', car.nitroActive);
 
-    // Drift combo pill
     const driftPill = $('driveDriftBanner');
     if (driftPill) {
-      const showDrift = car.driftBank >= 8;
+      const showDrift = car.driftBank >= 6;
       driftPill.classList.toggle('hidden', !showDrift);
       if (showDrift) {
         driftPill.textContent = `ДРИФТ x${car.driftMult.toFixed(1)} • +${fmt(car.driftBank)}`;
       }
     }
 
-    // Rotating steering wheel visual indicator
     const wheelVis = $('driveWheelVisual');
     if (wheelVis) {
       wheelVis.style.transform = `rotate(${Math.round(car.steerAngle * 46)}deg)`;
     }
 
-    // Cam toggle label
     const camBtn = $('btnDriveCam');
     if (camBtn) {
       const camNames = ['Камера: Авто', 'Камера: Даль', 'Камера: Капот'];
       camBtn.textContent = camNames[camMode % 3];
     }
 
-    // Online badge
     if (window.SupabaseOnline && $('driveOnlineCount')) {
       const s = window.SupabaseOnline.getStatus();
       $('driveOnlineCount').textContent = s.connected
@@ -266,32 +264,57 @@ window.DriveGame = (function () {
     const ctx = cachedRadarCtx;
     const w = c.width, h = c.height;
     const cx = w * 0.5, cy = h * 0.5;
-    const sc = (w * 0.44) / World.WORLD_RADIUS;
+    const sc = (w * 0.45) / World.WORLD_RADIUS;
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#0B132B';
+    ctx.fillStyle = '#064E3B';
     ctx.fillRect(0, 0, w, h);
 
-    // Ring road
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 5;
+    // Urban Core
     ctx.beginPath();
-    ctx.arc(cx, cy, 108 * sc, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 166 * sc, 0, Math.PI * 2);
+    ctx.fillStyle = '#0F172A';
+    ctx.fill();
+
+    // Plains Rally Loop
+    ctx.strokeStyle = '#92400E';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 345 * sc, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Outer Highway & City Rings
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2.4;
+    [64, 126, 256].forEach(rad => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad * sc, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
     // Cross avenues
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cx - 108 * sc, cy); ctx.lineTo(cx + 108 * sc, cy);
-    ctx.moveTo(cx, cy - 108 * sc); ctx.lineTo(cx, cy + 108 * sc);
+    ctx.moveTo(cx - 265 * sc, cy); ctx.lineTo(cx + 265 * sc, cy);
+    ctx.moveTo(cx, cy - 265 * sc); ctx.lineTo(cx, cy + 265 * sc);
     ctx.stroke();
+
+    // AI Traffic dots
+    if (Array.isArray(worldData.trafficRoutes)) {
+      ctx.fillStyle = '#7DD3FC';
+      for (const tr of worldData.trafficRoutes) {
+        const tx = Math.cos(tr.angle) * tr.radius;
+        const tz = Math.sin(tr.angle) * tr.radius;
+        ctx.fillRect(cx + tx * sc - 1, cy + tz * sc - 1, 2, 2);
+      }
+    }
 
     // Gold coin rings
     ctx.fillStyle = '#FACC15';
     for (const r of worldData.coinRings) {
       if (r.cooldown > 0) continue;
       ctx.beginPath();
-      ctx.arc(cx + r.x * sc, cy + r.z * sc, 2.2, 0, Math.PI * 2);
+      ctx.arc(cx + r.x * sc, cy + r.z * sc, 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -302,7 +325,7 @@ window.DriveGame = (function () {
       const rx = Number(rp.x) || 0;
       const rz = Number(rp.z) || 0;
       ctx.beginPath();
-      ctx.arc(cx + rx * sc, cy + rz * sc, 3.0, 0, Math.PI * 2);
+      ctx.arc(cx + rx * sc, cy + rz * sc, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -312,9 +335,9 @@ window.DriveGame = (function () {
     ctx.rotate(-car.yaw + Math.PI);
     ctx.fillStyle = '#38BDF8';
     ctx.beginPath();
-    ctx.moveTo(0, -5);
-    ctx.lineTo(4, 4);
-    ctx.lineTo(-4, 4);
+    ctx.moveTo(0, -4.5);
+    ctx.lineTo(3.5, 3.5);
+    ctx.lineTo(-3.5, 3.5);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -326,6 +349,7 @@ window.DriveGame = (function () {
     const acc = carDef.accentColor || '#E0F2FE';
     const shape = carDef.shape || 'hatch';
     let bodySvg = '';
+    const isOffroad = shape === 'pickup' || shape === 'suv' || shape === 'buggy';
 
     if (shape === 'f1') {
       bodySvg = `
@@ -333,48 +357,71 @@ window.DriveGame = (function () {
         <path d="M58 23 Q74 14 90 22" fill="none" stroke="#CBD5E1" stroke-width="2.6" stroke-linecap="round"/>
         <circle cx="76" cy="21" r="4.5" fill="${acc}"/>
         <path d="M8 38 L22 38 L20 43 L6 43 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>
-        <path d="M124 22 L144 20 L146 27 L126 30 Z" fill="#0F172A" stroke="${col}" stroke-width="1.2"/>
-        <rect x="130" y="29" width="6" height="10" fill="#1E293B"/>`;
-    } else if (shape === 'hyper') {
+        <path d="M124 22 L144 20 L146 27 L126 30 Z" fill="#0F172A" stroke="${col}" stroke-width="1.2"/>`;
+    } else if (shape === 'lemans') {
+      bodySvg = `
+        <path d="M12 41 L24 31 L56 22 L90 20 L122 28 L142 36 L140 42 L12 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M56 23 L84 21 L98 28 L48 28 Z" fill="#091124" stroke="${acc}" stroke-width="1.2"/>
+        <path d="M88 21 L122 15 L126 28 Z" fill="${acc}" stroke="#0F172A" stroke-width="1"/>
+        <path d="M126 22 L144 18 L143 26 L124 27 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>`;
+    } else if (shape === 'buggy') {
+      bodySvg = `
+        <path d="M22 39 L30 29 L56 26 L72 15 L102 15 L124 27 L136 33 L134 40 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M58 26 L72 16 L102 16 L116 27" fill="none" stroke="${acc}" stroke-width="2.6"/>
+        <rect x="76" y="12" width="14" height="4" rx="1.5" fill="#FEF08A"/>`;
+    } else if (shape === 'pickup') {
+      bodySvg = `
+        <path d="M14 39 L18 27 L52 25 L62 14 L96 14 L104 25 L140 25 L142 39 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M62 16 L93 16 L100 25 L54 25 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
+        <path d="M98 25 L104 14 L112 25" fill="none" stroke="#1E293B" stroke-width="2.4"/>
+        <rect x="96" y="11" width="12" height="4" rx="1" fill="#FEF08A"/>`;
+    } else if (shape === 'suv') {
+      bodySvg = `
+        <path d="M14 39 L20 26 L48 25 L58 14 L122 14 L136 25 L140 39 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M58 16 L116 16 L126 24 L50 24 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
+        <rect x="64" y="11" width="46" height="3" rx="1" fill="${acc}"/>
+        <circle cx="139" cy="29" r="6" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>`;
+    } else if (shape === 'roadster') {
+      bodySvg = `
+        <path d="M14 40 L26 30 L56 26 L72 20 L86 25 L124 27 L140 35 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M52 27 L66 19 L72 27 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1.1"/>
+        <circle cx="94" cy="23" r="4" fill="#F8FAFC"/>`;
+    } else if (shape === 'rally') {
+      bodySvg = `
+        <path d="M14 40 L24 29 L52 26 L62 17 L100 17 L122 27 L138 33 L138 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M62 19 L96 19 L110 27 L54 27 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
+        <rect x="30" y="23" width="10" height="5" rx="1.5" fill="#FEF08A"/>
+        <path d="M124 24 L142 18 L140 26 L122 28 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>`;
+    } else if (shape === 'hyper' || shape === 'super') {
       bodySvg = `
         <path d="M14 40 L26 31 L56 20 L92 19 L126 27 L142 35 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
         <path d="M54 22 L88 21 L106 29 L46 29 Z" fill="#091124" stroke="${acc}" stroke-width="1.2"/>
-        <path d="M92 19 L106 11 L114 21 Z" fill="#FDE047"/>
-        <path d="M128 24 L146 18 L144 26 L126 28 Z" fill="#0F172A" stroke="#00F5FF" stroke-width="1.2"/>
-        <path d="M22 36 L44 35 L40 39 L18 39 Z" fill="#7DD3FC" opacity="0.9"/>`;
-    } else if (shape === 'super') {
-      bodySvg = `
-        <path d="M14 40 L28 30 L56 21 L92 21 L126 28 L142 36 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
-        <path d="M54 23 L88 23 L105 30 L47 30 Z" fill="#0B132B" stroke="#7DD3FC" stroke-width="1.1"/>
-        <path d="M126 26 L143 22 L141 29 L124 30 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>
-        <path d="M68 33 L98 31 L95 37 L66 37 Z" fill="#091124" opacity="0.85"/>`;
+        ${shape === 'hyper' ? `<path d="M92 19 L106 11 L114 21 Z" fill="#FDE047"/>` : ''}
+        <path d="M128 24 L146 18 L144 26 L126 28 Z" fill="#0F172A" stroke="${acc}" stroke-width="1.2"/>`;
     } else if (shape === 'muscle') {
       bodySvg = `
         <path d="M14 40 L20 29 L56 28 L66 19 L102 19 L122 27 L140 30 L142 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
         <path d="M64 21 L98 21 L112 28 L56 28 Z" fill="#0B132B"/>
         <rect x="34" y="21" width="16" height="7" rx="2" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
-        <circle cx="38" cy="21" r="2.2" fill="#EF4444"/><circle cx="46" cy="21" r="2.2" fill="#EF4444"/>
         <rect x="14" y="34" width="128" height="3" fill="${acc}" opacity="0.85"/>`;
-    } else if (shape === 'coupe') {
+    } else if (shape === 'coupe' || shape === 'sedan') {
       bodySvg = `
-        <path d="M14 40 L24 30 L52 21 L92 20 L124 28 L140 34 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
-        <path d="M52 23 L88 22 L106 29 L46 29 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
-        <path d="M124 26 L142 22 L140 28 L122 29 Z" fill="#0F172A" stroke="${col}" stroke-width="1.1"/>
-        <path d="M18 35 L42 35 L38 38 L16 38 Z" fill="#FEF08A"/>`;
+        <path d="M14 40 L24 30 L52 21 L94 20 L124 28 L140 34 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M52 23 L90 22 L106 29 L46 29 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
+        <path d="M124 26 L142 22 L140 28 L122 29 Z" fill="#0F172A" stroke="${col}" stroke-width="1.1"/>`;
     } else {
       bodySvg = `
         <path d="M16 40 L24 29 L50 28 L60 18 L106 18 L126 28 L138 33 L138 42 L16 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
         <path d="M60 20 L102 20 L114 28 L52 28 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
-        <rect x="122" y="18" width="11" height="4" rx="1.5" fill="#0F172A"/>
-        <path d="M20 34 L34 34 L31 37 L18 37 Z" fill="#FEF08A"/>`;
+        <rect x="122" y="18" width="11" height="4" rx="1.5" fill="#0F172A"/>`;
     }
 
+    const rWheel = isOffroad ? 11.8 : 10.5;
     const wheelSvg = cx => `
-      <circle cx="${cx}" cy="43" r="10.5" fill="#090D16" stroke="#334155" stroke-width="1.5"/>
-      <circle cx="${cx}" cy="43" r="6.8" fill="#CBD5E1"/>
-      <circle cx="${cx}" cy="43" r="3.8" fill="#0F172A"/>
-      <path d="M${cx - 5.5} 43 L${cx + 5.5} 43 M${cx} 37.5 L${cx} 48.5" stroke="#475569" stroke-width="1.6"/>
-      <circle cx="${cx}" cy="43" r="2.2" fill="${col}"/>`;
+      <circle cx="${cx}" cy="42" r="${rWheel}" fill="#090D16" stroke="#334155" stroke-width="1.5"/>
+      <circle cx="${cx}" cy="42" r="${rWheel * 0.62}" fill="#CBD5E1"/>
+      <circle cx="${cx}" cy="42" r="${rWheel * 0.34}" fill="#0F172A"/>
+      <circle cx="${cx}" cy="42" r="2.2" fill="${col}"/>`;
 
     return `
       <svg viewBox="0 0 156 58" aria-hidden="true">
@@ -411,7 +458,7 @@ window.DriveGame = (function () {
     const tabsHtml = `
       <div class="drive-garage-tabs">
         <button class="boutique-tab ${activeTab === 'garage' ? 'active' : ''}" data-drv-tab="garage">
-          <span class="svg-ic ic-xs">${Icons.get('car')}</span><span>Автосалон и Тюнинг</span>
+          <span class="svg-ic ic-xs">${Icons.get('car')}</span><span>Автосалон (${World.CARS.length} авто)</span>
         </button>
         <button class="boutique-tab ${activeTab === 'maps' ? 'active' : ''}" data-drv-tab="maps">
           <span class="svg-ic ic-xs">${Icons.get('map')}</span><span>Трассы и Рекорды</span>
@@ -422,32 +469,46 @@ window.DriveGame = (function () {
       const paintBar = `
         <div class="drive-paint-box">
           <div class="drive-paint-head">
-            <div class="drive-paint-title">Покраска кузова</div>
+            <div class="drive-paint-title">Покраска кузова (${ds.ownedCars.length}/${World.CARS.length} в гараже)</div>
             <span class="drive-paint-hint">Меняет цвет выбранного авто в 3D</span>
           </div>
           <div class="drive-paint-row">
             ${World.PAINTS.map(p => {
               const owned = ds.ownedPaints.includes(p.id);
               const eq = (ds.paintHex || '').toUpperCase() === p.hex.toUpperCase();
-              return `<button class="drive-paint-btn ${eq ? 'active' : ''}" data-drv-paint="${p.id}" style="background:${p.hex}" title="${p.name}${owned ? '' : ' (' + p.cost + ' мон.)'}">
+              return `<button class="drive-paint-btn ${eq ? 'active' : ''}" data-drv-paint="${p.id}" style="background:${p.hex}" title="${p.name}${owned ? '' : ' (' + fmt(p.cost) + ' мон.)'}">
                 ${owned ? (eq ? '<b>✓</b>' : '') : '<span class="paint-lock"></span>'}
               </button>`;
             }).join('')}
           </div>
         </div>`;
 
-      const carsHtml = World.CARS.map(c => {
+      const classes = ['ALL', 'D', 'C', 'B', 'A', 'S', 'S+'];
+      const filterBar = `
+        <div class="drive-class-filters">
+          ${classes.map(cl => `
+            <button class="filter-tab ${garageClassFilter === cl ? 'active' : ''}" data-drv-cls="${cl}">
+              ${cl === 'ALL' ? `Все (${World.CARS.length})` : `Класс ${cl}`}
+            </button>
+          `).join('')}
+        </div>`;
+
+      const visibleCars = garageClassFilter === 'ALL'
+        ? World.CARS
+        : World.CARS.filter(c => c.cls === garageClassFilter);
+
+      const carsHtml = visibleCars.map(c => {
         const owned = ds.ownedCars.includes(c.id);
         const equipped = ds.carId === c.id;
         const previewCol = equipped ? (ds.paintHex || c.defaultColor) : c.defaultColor;
-        const spdPct = Math.min(100, Math.round((c.maxSpeed / 345) * 100));
-        const accPct = Math.min(100, Math.round((c.accel / 76) * 100));
-        const earnPct = Math.min(100, Math.round((c.earnMul / 5.0) * 100));
+        const spdPct = Math.min(100, Math.round((c.maxSpeed / 395) * 100));
+        const accPct = Math.min(100, Math.round((c.accel / 88) * 100));
+        const earnPct = Math.min(100, Math.round((c.earnMul / 4.25) * 100));
         return `
           <div class="drive-car-card ${equipped ? 'equipped' : ''}" style="--car-col:${previewCol}">
             <div class="drive-car-head">
               <span class="drive-car-tag">${c.tag}</span>
-              <span class="drive-car-earn">Доход x${c.earnMul.toFixed(1)}</span>
+              <span class="drive-car-earn">Доход x${c.earnMul.toFixed(2)}</span>
             </div>
             <div class="drive-car-stage">
               ${getCarPreviewSvg(c, previewCol)}
@@ -473,11 +534,11 @@ window.DriveGame = (function () {
           </div>`;
       }).join('');
 
-      body.innerHTML = tabsHtml + paintBar + `<div class="drive-cars-grid">${carsHtml}</div>`;
+      body.innerHTML = tabsHtml + paintBar + filterBar + `<div class="drive-cars-grid">${carsHtml}</div>`;
     } else {
       const mapsHtml = World.MAPS.map(m => {
         const current = ds.mapId === m.id;
-        const bannerCls = m.id === 'sunny_coast' ? 'is-coast' : 'is-neon';
+        const bannerCls = m.id === 'sunny_coast' ? 'is-coast' : m.id === 'emerald_plains' ? 'is-plains' : 'is-neon';
         return `
           <div class="drive-map-card ${current ? 'equipped' : ''}">
             <div class="drive-map-banner ${bannerCls}">
@@ -511,6 +572,13 @@ window.DriveGame = (function () {
       b.addEventListener('click', () => {
         Audio.playClick();
         subModalOpen = b.dataset.drvTab;
+        renderSubModal(true);
+      });
+    });
+    body.querySelectorAll('[data-drv-cls]').forEach(b => {
+      b.addEventListener('click', () => {
+        Audio.playClick();
+        garageClassFilter = b.dataset.drvCls;
         renderSubModal(true);
       });
     });
@@ -559,7 +627,7 @@ window.DriveGame = (function () {
         ds.carId = def.id;
         ds.paintHex = def.defaultColor;
         Audio.playHatch(true);
-        hostApi.showToast('Куплен новый спорткар: ' + def.name + '!', 'gold');
+        hostApi.showToast('Куплена новая машина: ' + def.name + '!', 'gold');
         hostApi.scheduleSave();
         hostApi.refreshAll();
         updateHud();
@@ -760,13 +828,11 @@ window.DriveGame = (function () {
     const maxRevSpeed = -18;
     const accelForce = carDef.accel * (boostActive ? 1.48 : 1.0);
 
-    // Steering target
     let targetSteer = 0;
     if (leftOn) targetSteer += 1;
     if (rightOn) targetSteer -= 1;
     car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * 11);
 
-    // Longitudinal acceleration & braking
     if (gasOn && !brakeOn) {
       car.speed += accelForce * dt;
     } else if (brakeOn) {
@@ -776,7 +842,6 @@ window.DriveGame = (function () {
         car.speed -= (accelForce * 0.72) * dt;
       }
     } else {
-      // Natural rolling resistance
       car.speed *= Math.max(0, 1 - dt * 1.15);
       if (Math.abs(car.speed) < 0.2) car.speed = 0;
     }
@@ -786,7 +851,6 @@ window.DriveGame = (function () {
     }
     if (car.speed < maxRevSpeed) car.speed = maxRevSpeed;
 
-    // Steering turn rate & Drift physics
     const speedFactor = Math.min(1, Math.abs(car.speed) / 9);
     const revSign = car.speed >= -0.5 ? 1 : -1;
     const isDriftingNow = driftOn && Math.abs(car.speed) > 16 && Math.abs(car.steerAngle) > 0.25 && car.grounded;
@@ -794,7 +858,6 @@ window.DriveGame = (function () {
     const turnRate = carDef.handling * (isDriftingNow ? 1.38 : 1.0) * speedFactor * revSign;
     car.yaw += car.steerAngle * turnRate * dt;
 
-    // Velocity vector with smooth lateral grip vs drift slip
     const fwdX = Math.sin(car.yaw);
     const fwdZ = Math.cos(car.yaw);
     const desiredVx = fwdX * car.speed;
@@ -808,7 +871,6 @@ window.DriveGame = (function () {
     car.z += car.vz * dt;
     const stepDist = Math.hypot(car.x - prevX, car.z - prevZ);
 
-    // Vertical gravity & ramp launch
     if (!car.grounded || car.vy > 0) {
       car.vy -= 30 * dt;
       car.y += car.vy * dt;
@@ -819,7 +881,28 @@ window.DriveGame = (function () {
       }
     }
 
-    // Check Ramps
+    // Update AI City & Highway Traffic Vehicles + Gentle Bump Collision
+    if (Array.isArray(wd.trafficRoutes)) {
+      for (const tr of wd.trafficRoutes) {
+        tr.angle += tr.dir * (tr.speed / tr.radius) * dt;
+        const tx = Math.cos(tr.angle) * tr.radius;
+        const tz = Math.sin(tr.angle) * tr.radius;
+        const dx = car.x - tx, dz = car.z - tz;
+        const d = Math.hypot(dx, dz);
+        if (d < 3.4 && d > 0.01 && car.y < 2.2) {
+          const nx = dx / d, nz = dz / d;
+          car.x = tx + nx * 3.5;
+          car.z = tz + nz * 3.5;
+          car.speed *= 0.62;
+          spawnSpark((car.x + tx) * 0.5, 0.8, (car.z + tz) * 0.5, '#FACC15', 4, 1.0);
+        }
+      }
+    }
+
+    // Check Ramps (with 10s per-ramp reward cooldown so economy stays balanced)
+    for (const rmp of wd.ramps) {
+      if (rmp.cooldown > 0) rmp.cooldown = Math.max(0, rmp.cooldown - dt);
+    }
     if (car.grounded && Math.abs(car.speed) > 14) {
       for (const rmp of wd.ramps) {
         if (Math.hypot(car.x - rmp.x, car.z - rmp.z) < rmp.radius) {
@@ -827,7 +910,10 @@ window.DriveGame = (function () {
           car.grounded = false;
           car.y = 0.8;
           Audio.playBoost();
-          awardCoins(Math.round(80 * carDef.earnMul * mapDef.earnBonus), 'Прыжок с трамплина!');
+          if (rmp.cooldown <= 0) {
+            rmp.cooldown = 10;
+            awardCoins(Math.round(40 * carDef.earnMul * mapDef.earnBonus), 'Прыжок с трамплина!');
+          }
           break;
         }
       }
@@ -844,18 +930,18 @@ window.DriveGame = (function () {
       }
     }
 
-    // Collect Coin Rings
+    // Collect Coin Rings (Balanced harder economy: 65 base, 22s cooldown)
     for (const ring of wd.coinRings) {
       if (ring.cooldown > 0) {
         ring.cooldown = Math.max(0, ring.cooldown - dt);
         continue;
       }
       if (Math.hypot(car.x - ring.x, car.y + 1.2 - ring.y, car.z - ring.z) < 4.5) {
-        ring.cooldown = 14;
-        car.nitro = Math.min(100, car.nitro + 35);
+        ring.cooldown = 22;
+        car.nitro = Math.min(100, car.nitro + 30);
         Audio.playRing();
         spawnSpark(ring.x, ring.y, ring.z, '#FACC15', 22, 1.4);
-        const ringCash = Math.round(160 * carDef.earnMul * mapDef.earnBonus);
+        const ringCash = Math.round(65 * carDef.earnMul * mapDef.earnBonus);
         awardCoins(ringCash, `Кольцо! +${fmt(ringCash)} монет`);
       }
     }
@@ -880,14 +966,12 @@ window.DriveGame = (function () {
       car.speed *= 0.65;
     }
 
-    // Wheel spin & suspension pitch/roll
     car.wheelSpin += car.speed * dt * 2.1;
     const targetRoll = -car.steerAngle * Math.min(1, Math.abs(car.speed) / 45) * 0.09;
     const targetPitch = !car.grounded ? -car.vy * 0.018 : (gasOn ? -0.03 : brakeOn ? 0.04 : 0);
     car.roll += (targetRoll - car.roll) * Math.min(1, dt * 10);
     car.pitch += (targetPitch - car.pitch) * Math.min(1, dt * 10);
 
-    // Exhaust nitro flame & drift smoke particles
     if ((car.nitroActive || car.padBoostTimer > 0) && Math.random() < dt * 44) {
       const exX = car.x - fwdX * 2.4;
       const exZ = car.z - fwdZ * 2.4;
@@ -899,29 +983,28 @@ window.DriveGame = (function () {
       spawnSpark(rx, car.y + 0.25, rz, '#F1F5F9', 2, 0.72);
     }
 
-    // Continuous Money Earning from Driving!
+    // Rebalanced Hard Progression Economy from Driving & Drifting
     const kmh = Math.abs(car.speed) * 4.2;
     if (kmh > ds.bestSpeed) ds.bestSpeed = Math.round(kmh);
     if (stepDist > 0.02) {
       ds.totalKm = (ds.totalKm || 0) + stepDist * 0.004;
-      const speedTier = kmh >= 210 ? 2.1 : kmh >= 120 ? 1.5 : 1.0;
-      earnFraction += stepDist * 0.65 * carDef.earnMul * mapDef.earnBonus * speedTier;
-      if (earnFraction >= 20) {
+      const speedTier = kmh >= 240 ? 1.45 : kmh >= 140 ? 1.2 : 1.0;
+      earnFraction += stepDist * 0.16 * carDef.earnMul * mapDef.earnBonus * speedTier;
+      if (earnFraction >= 25) {
         const pay = Math.floor(earnFraction);
         earnFraction -= pay;
         awardCoins(pay, null);
       }
     }
 
-    // Drift cash banking
     if (car.drifting) {
       car.driftIdleTimer = 0;
-      car.driftMult = Math.min(5.0, car.driftMult + dt * 0.45);
-      car.driftBank += dt * 42 * carDef.driftBonus * mapDef.earnBonus * car.driftMult;
+      car.driftMult = Math.min(3.0, car.driftMult + dt * 0.32);
+      car.driftBank += dt * 14 * carDef.driftBonus * mapDef.earnBonus * car.driftMult;
     } else if (car.driftBank > 0) {
       car.driftIdleTimer += dt;
       if (car.driftIdleTimer > 0.85) {
-        if (car.driftBank >= 12) {
+        if (car.driftBank >= 8) {
           const bonus = Math.round(car.driftBank);
           Audio.playCoin();
           awardCoins(bonus, `Дрифт комбо! +${fmt(bonus)} монет`);
@@ -932,7 +1015,6 @@ window.DriveGame = (function () {
       }
     }
 
-    // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
@@ -940,7 +1022,6 @@ window.DriveGame = (function () {
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // Smooth auto-follow camera yaw
     if (!touchDrag.active && Math.abs(car.speed) > 4) {
       camYawOffset *= Math.max(0, 1 - dt * 1.8);
     }
@@ -974,7 +1055,6 @@ window.DriveGame = (function () {
 
     let eye, target;
     if (camMode % 3 === 2) {
-      // Hood cam
       eye = [car.x + fwdX * 1.1, car.y + 1.55, car.z + fwdZ * 1.1];
       target = [car.x + fwdX * 22, car.y + 1.1, car.z + fwdZ * 22];
     } else {
@@ -990,25 +1070,46 @@ window.DriveGame = (function () {
 
     renderer.beginFrame(eye, target, timeSec);
 
-    // 1. Static track/city world
+    // 1. Static City & Plains World
     Mat4.identity(matWorld);
     renderer.drawMesh(wd.staticMesh, matWorld);
 
-    // 2. Boost pads
+    // 2. Spinning Plains Windmills
+    if (wd.windmillBladeMesh && Array.isArray(wd.windmills)) {
+      for (const wm of wd.windmills) {
+        Mat4.fromTRS(matTemp, wm.x, wm.y, wm.z, 0, wm.yaw, timeSec * 1.4 + wm.phase, 1, 1, 1);
+        renderer.drawMesh(wd.windmillBladeMesh, matTemp);
+      }
+    }
+
+    // 3. Animated AI City & Highway Traffic Cars
+    if (Array.isArray(wd.trafficMeshes) && Array.isArray(wd.trafficRoutes)) {
+      for (const tr of wd.trafficRoutes) {
+        const tx = Math.cos(tr.angle) * tr.radius;
+        const tz = Math.sin(tr.angle) * tr.radius;
+        if (Math.hypot(tx - car.x, tz - car.z) > 220) continue;
+        const tYaw = tr.dir > 0 ? Math.atan2(-Math.sin(tr.angle), Math.cos(tr.angle)) : Math.atan2(Math.sin(tr.angle), -Math.cos(tr.angle));
+        Mat4.fromTRS(matTemp, tx, 0.14, tz, 0, tYaw, 0, 1, 1, 1);
+        renderer.drawMesh(wd.trafficMeshes[tr.meshIdx % wd.trafficMeshes.length], matTemp);
+      }
+    }
+
+    // 4. Boost pads
     for (const pad of wd.boostPads) {
       Mat4.fromTRS(matTemp, pad.x, 0.06, pad.z, 0, Math.atan2(-pad.z, pad.x), 0, 1, 1, 1);
       renderer.drawMesh(wd.boostMesh, matTemp, 1, '#22D3EE');
     }
 
-    // 3. Collectible Spinning Gold Coin Rings
+    // 5. Collectible Spinning Gold Coin Rings
     for (const ring of wd.coinRings) {
       if (ring.cooldown > 0) continue;
+      if (Math.hypot(ring.x - car.x, ring.z - car.z) > 210) continue;
       const bob = Math.sin(timeSec * 3.2 + ring.id) * 0.35;
       Mat4.fromTRS(matTemp, ring.x, ring.y + bob, ring.z, 0, timeSec * 1.8 + ring.id, 0, 1, 1, 1);
       renderer.drawMesh(wd.ringMesh, matTemp);
     }
 
-    // 4. Player 3D Car Body + 4 Independent Steerable & Spinning Wheels (skip in hood cam to avoid clipping)
+    // 6. Player 3D Car Body + 4 Independent Steerable & Spinning Wheels
     if (camMode % 3 !== 2) {
       const neonMode = carDef.neonTier || 0;
       const neonCol = carDef.defaultColor;
@@ -1029,13 +1130,13 @@ window.DriveGame = (function () {
       }
     }
 
-    // 5. Remote Online Players' 3D Cars on the Same Track (Smooth Dead-Reckoning)
+    // 7. Remote Online Players' 3D Cars on the Same Track
     const Online = window.SupabaseOnline;
     const remotes = getRemoteDrivePlayers();
     if (Online && Online.stepRemoteInterp) {
       Online.stepRemoteInterp(remoteCarInterp, remotes, dt, {
-        minX: -210, maxX: 210, minY: 0.12, maxY: 30, minZ: -210, maxZ: 210,
-        maxSpeed: 95, teleportDist: 90, smoothRate: 11, yawRate: 12
+        minX: -435, maxX: 435, minY: 0.12, maxY: 30, minZ: -435, maxZ: 435,
+        maxSpeed: 105, teleportDist: 100, smoothRate: 11, yawRate: 12
       });
     }
     for (const rp of remotes) {
@@ -1116,7 +1217,9 @@ window.DriveGame = (function () {
   }
 
   function getMapRoomNum(mapId) {
-    return mapId === 'sunny_coast' ? 2 : 1;
+    if (mapId === 'sunny_coast') return 2;
+    if (mapId === 'emerald_plains') return 3;
+    return 1;
   }
 
   function getRemoteDrivePlayers() {

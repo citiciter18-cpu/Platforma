@@ -426,8 +426,8 @@
             <span class="svg-ic ic-sm" data-icon="back"></span>
           </button>
           <div class="drive-ride-badge">
-            <strong id="driveCarBadge">Стрит Турбо</strong>
-            <small><span id="driveMapBadge">Мегаполис</span> • Заезд: <b id="driveEarnedVal">+0</b></small>
+            <strong id="driveCarBadge">Стрит Турбо [D]</strong>
+            <small><span id="driveMapBadge">Мегаполис • Город</span> • Заезд: <b id="driveEarnedVal">+0</b></small>
           </div>
           <button id="btnDriveGarage" class="ps99-mini-btn drive-garage-btn">
             <span class="svg-ic ic-xs" data-icon="garage"></span>
@@ -559,47 +559,77 @@
       <canvas id="mmorpgOverlayCanvas" class="ps99-overlay-canvas"></canvas>
 
       <div class="mmo-top-bar">
-        <div id="mmoTopLeftGroup" class="mmo-top-left">
-          <button id="btnMmoBack" class="hud-rect-btn" aria-label="Назад к играм">
-            <span class="svg-ic ic-sm" data-icon="back"></span>
-          </button>
-          <div class="mmo-hero-plate">
-            <div class="mmo-hero-head">
-              <strong id="mmoHeroLevel">Ур. 1 / 1000</strong>
-              <span id="mmoZoneName" class="mmo-zone-pill">Светлая Цитадель (1–55)</span>
+        <div class="mmo-left-cluster">
+          <div id="mmoTopLeftGroup" class="mmo-top-left">
+            <button id="btnMmoBack" class="hud-rect-btn" aria-label="Назад к играм">
+              <span class="svg-ic ic-sm" data-icon="back"></span>
+            </button>
+            <div class="mmo-hero-plate">
+              <div id="mmoHeroPortrait" class="mmo-portrait-box" aria-hidden="true">
+                <span class="svg-ic" data-icon="heroPortrait"></span>
+              </div>
+              <div class="mmo-hero-meta">
+                <div class="mmo-hero-head">
+                  <strong id="mmoHeroName">Герой</strong>
+                  <span id="mmoHeroLevel" class="mmo-lv-badge">Ур. 1 / 1000</span>
+                </div>
+                <span id="mmoZoneName" class="mmo-zone-pill">Светлая Цитадель (1–55)</span>
+                <div class="mmo-bars-col">
+                  <div class="mmo-bar-track mmo-hp-track">
+                    <div id="mmoHpFill" class="mmo-hp-fill" style="width:100%"></div>
+                    <span id="mmoHpText" class="mmo-bar-txt">HP 150 / 150</span>
+                  </div>
+                  <div class="mmo-bar-track mmo-mp-track">
+                    <div id="mmoMpFill" class="mmo-mp-fill" style="width:100%"></div>
+                    <span id="mmoMpText" class="mmo-bar-txt">MP 100 / 100</span>
+                  </div>
+                  <div class="mmo-xp-track" title="Опыт уровня">
+                    <div id="mmoXpFill" class="mmo-xp-fill" style="width:0%"></div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="mmo-bars-col">
-              <div class="mmo-bar-track mmo-hp-track">
-                <div id="mmoHpFill" class="mmo-hp-fill" style="width:100%"></div>
-                <span id="mmoHpText" class="mmo-bar-txt">130 / 130</span>
-              </div>
-              <div class="mmo-bar-track mmo-mp-track">
-                <div id="mmoMpFill" class="mmo-mp-fill" style="width:100%"></div>
-                <span id="mmoMpText" class="mmo-bar-txt">100 / 100</span>
-              </div>
-              <div class="mmo-xp-track" title="Опыт уровня">
-                <div id="mmoXpFill" class="mmo-xp-fill" style="width:0%"></div>
-              </div>
-            </div>
+          </div>
+
+          <div class="mmo-side-rail" aria-label="Быстрое меню MMORPG">
+            <button id="btnMmoSideRank" class="mmo-rail-btn" aria-label="Рейтинг и Онлайн">
+              <span class="svg-ic ic-sm" data-icon="trophy"></span>
+            </button>
+            <button id="btnMmoSideInv" class="mmo-rail-btn" aria-label="Инвентарь и Экипировка">
+              <span class="svg-ic ic-sm" data-icon="chest"></span>
+            </button>
+            <button id="btnMmoSideMap" class="mmo-rail-btn" aria-label="Карта Мира">
+              <span class="svg-ic ic-sm" data-icon="map"></span>
+            </button>
           </div>
         </div>
 
-        <div class="mmo-top-right">
-          <div class="curr-pill curr-aisik" title="Айсики">
-            <span class="svg-ic ic-sm" data-icon="aisik"></span>
-            <span id="mmoAisiki">0</span>
+        <div class="mmo-right-cluster">
+          <div class="mmo-top-right">
+            <div class="curr-pill curr-aisik" title="Айсики">
+              <span class="svg-ic ic-sm" data-icon="aisik"></span>
+              <span id="mmoAisiki">0</span>
+            </div>
+            <div class="curr-pill curr-coin" title="Золото MMORPG">
+              <span class="svg-ic ic-sm" data-icon="coin"></span>
+              <span id="mmoGoldVal">250</span>
+            </div>
+            <button id="btnMmoOpenOnline" class="curr-pill curr-online" aria-label="Онлайн">
+              <span class="svg-ic ic-sm" data-icon="globe"></span>
+              <span id="mmoOnlineCount">Онлайн</span>
+            </button>
+            <button id="btnMmoHudSettings" class="hud-rect-btn hud-gear-btn" aria-label="Настроить кнопки HUD">
+              <span class="svg-ic ic-sm" data-icon="settings"></span>
+            </button>
           </div>
-          <div class="curr-pill curr-coin" title="Золото MMORPG">
-            <span class="svg-ic ic-sm" data-icon="coin"></span>
-            <span id="mmoGoldVal">250</span>
+
+          <div class="mmo-minimap-wrap" aria-label="Миникарта мира">
+            <canvas id="mmoMinimapCanvas" width="104" height="104" aria-label="Миникарта"></canvas>
+            <div class="mmo-minimap-tools">
+              <button id="btnMmoMapZoomIn" class="mmo-zoom-btn" type="button" aria-label="Приблизить карту">+</button>
+              <button id="btnMmoMapZoomOut" class="mmo-zoom-btn" type="button" aria-label="Отдалить карту">−</button>
+            </div>
           </div>
-          <button id="btnMmoOpenOnline" class="curr-pill curr-online" aria-label="Онлайн">
-            <span class="svg-ic ic-sm" data-icon="globe"></span>
-            <span id="mmoOnlineCount">Онлайн</span>
-          </button>
-          <button id="btnMmoHudSettings" class="hud-rect-btn hud-gear-btn" aria-label="Настроить кнопки HUD">
-            <span class="svg-ic ic-sm" data-icon="settings"></span>
-          </button>
         </div>
       </div>
 
@@ -618,27 +648,33 @@
           </div>
         </div>
 
-        <div id="mmoBottomBar" class="mmo-bottom-bar">
-          <button id="btnMmoOpenItems" class="ps99-nav-btn mmo-nav-items">
-            <span class="svg-ic ic-sm" data-icon="chest"></span>
-            <span>Предметы 580</span>
+        <div class="mmo-center-dock">
+          <button id="btnMmoQuickChat" type="button" class="mmo-quick-chat-btn" aria-label="Открыть общий чат">
+            <span class="svg-ic ic-xs" data-icon="chat"></span>
+            <span>Общий чат...</span>
           </button>
-          <button id="btnMmoOpenWeapons" class="ps99-nav-btn mmo-nav-weapons">
-            <span class="svg-ic ic-sm" data-icon="sword"></span>
-            <span id="mmoWeaponLabel">Меч</span>
-          </button>
-          <button id="btnMmoOpenMounts" class="ps99-nav-btn mmo-nav-mounts">
-            <span class="svg-ic ic-sm" data-icon="saddle"></span>
-            <span>15 Маунтов</span>
-          </button>
-          <button id="btnMmoOpenMap" class="ps99-nav-btn mmo-nav-map">
-            <span class="svg-ic ic-sm" data-icon="map"></span>
-            <span>Карта 10</span>
-          </button>
+          <div id="mmoBottomBar" class="mmo-bottom-bar">
+            <button id="btnMmoOpenItems" class="ps99-nav-btn mmo-nav-items">
+              <span class="svg-ic ic-sm" data-icon="chest"></span>
+              <span>Снаряжение</span>
+            </button>
+            <button id="btnMmoOpenWeapons" class="ps99-nav-btn mmo-nav-weapons">
+              <span class="svg-ic ic-sm" data-icon="sword"></span>
+              <span id="mmoWeaponLabel">Меч</span>
+            </button>
+            <button id="btnMmoOpenMounts" class="ps99-nav-btn mmo-nav-mounts">
+              <span class="svg-ic ic-sm" data-icon="saddle"></span>
+              <span>15 Маунтов</span>
+            </button>
+            <button id="btnMmoOpenMap" class="ps99-nav-btn mmo-nav-map">
+              <span class="svg-ic ic-sm" data-icon="map"></span>
+              <span>Карта 10</span>
+            </button>
+          </div>
         </div>
 
         <div id="mmoSkillPad" class="mmo-skill-pad">
-          <div class="mmo-skill-row">
+          <div class="mmo-skill-row mmo-skill-row-top">
             <button id="btnMmoDash" class="mmo-orb mmo-orb-sm mmo-orb-dash" aria-label="Рывок">
               <span class="svg-ic ic-xs" data-icon="boost"></span>
               <span>Рывок</span>
@@ -647,23 +683,27 @@
               <span class="svg-ic ic-xs" data-icon="saddle"></span>
               <span id="mmoMountLabel">Маунт</span>
             </button>
-            <button id="btnMmoHeal" class="mmo-orb mmo-orb-sm mmo-orb-heal" aria-label="Зелье лечения">
-              <span class="svg-ic ic-xs" data-icon="potion"></span>
-              <span>Зелье <b id="mmoPotionCount">5</b></span>
+            <button id="btnMmoHeal" class="mmo-orb mmo-orb-flask mmo-orb-heal" aria-label="Зелье здоровья">
+              <span class="svg-ic ic-sm" data-icon="hpPotion"></span>
+              <span class="mmo-flask-cnt" id="mmoPotionCount">5</span>
+            </button>
+            <button id="btnMmoMana" class="mmo-orb mmo-orb-flask mmo-orb-mana" aria-label="Зелье маны">
+              <span class="svg-ic ic-sm" data-icon="mpPotion"></span>
+              <span class="mmo-flask-cnt" id="mmoManaCount">5</span>
             </button>
           </div>
-          <div class="mmo-skill-row">
+          <div class="mmo-skill-row mmo-skill-row-main">
             <button id="btnMmoSkill1" class="mmo-orb mmo-orb-md mmo-orb-sk1" aria-label="Умение Вихрь">
-              <span class="svg-ic ic-sm" data-icon="neon"></span>
+              <span class="svg-ic ic-md" data-icon="whirlwind"></span>
               <span id="mmoSkill1Cd">Вихрь</span>
             </button>
             <button id="btnMmoSkill2" class="mmo-orb mmo-orb-md mmo-orb-sk2" aria-label="Умение Метеор">
-              <span class="svg-ic ic-sm" data-icon="bolt"></span>
+              <span class="svg-ic ic-md" data-icon="meteor"></span>
               <span id="mmoSkill2Cd">Метеор</span>
             </button>
             <button id="btnMmoAttack" class="mmo-orb mmo-orb-lg mmo-orb-atk" aria-label="Атака оружием">
-              <span class="svg-ic ic-md" data-icon="sword"></span>
-              <span>УДАР</span>
+              <span class="svg-ic ic-lg" data-icon="sword"></span>
+              <span>АТАКА</span>
             </button>
           </div>
         </div>

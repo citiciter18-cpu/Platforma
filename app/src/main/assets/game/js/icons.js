@@ -356,6 +356,79 @@ window.GameIcons = (function () {
     send: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M3 11.5L21 4l-6.2 17-3.4-6.4L3 11.5z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.6" stroke-linejoin="round"/>
       <path d="M21 4l-9.6 10.6" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`,
+
+    hpPotion: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="12.5" y="2.5" width="7" height="4" rx="1.4" fill="#D97706" stroke="#FEF3C7" stroke-width="1"/>
+      <rect x="11.5" y="6.5" width="9" height="4" rx="1.6" fill="#E2E8F0" stroke="#FFFFFF" stroke-width="1.2"/>
+      <path d="M12 10.5h8l4.2 5.2A7.5 7.5 0 0125.5 21c0 4.8-4 8.5-9.5 8.5S6.5 25.8 6.5 21a7.5 7.5 0 011.3-5.3L12 10.5z" fill="#1E293B" stroke="#E2E8F0" stroke-width="1.8"/>
+      <path d="M8.4 19.5c2.2-1.3 4.8 1.2 7.6 0s5.4-1.3 7.6 0a6.8 6.8 0 01-7.6 8 6.8 6.8 0 01-7.6-8z" fill="#EF4444"/>
+      <ellipse cx="12" cy="19" rx="1.8" ry="3.2" transform="rotate(-18 12 19)" fill="#FFFFFF" opacity="0.55"/>
+    </svg>`,
+
+    mpPotion: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="12.5" y="2.5" width="7" height="4" rx="1.4" fill="#D97706" stroke="#FEF3C7" stroke-width="1"/>
+      <rect x="11.5" y="6.5" width="9" height="4" rx="1.6" fill="#E2E8F0" stroke="#FFFFFF" stroke-width="1.2"/>
+      <path d="M12 10.5h8l4.2 5.2A7.5 7.5 0 0125.5 21c0 4.8-4 8.5-9.5 8.5S6.5 25.8 6.5 21a7.5 7.5 0 011.3-5.3L12 10.5z" fill="#1E293B" stroke="#E2E8F0" stroke-width="1.8"/>
+      <path d="M8.4 19.5c2.2-1.3 4.8 1.2 7.6 0s5.4-1.3 7.6 0a6.8 6.8 0 01-7.6 8 6.8 6.8 0 01-7.6-8z" fill="#0EA5E9"/>
+      <ellipse cx="12" cy="19" rx="1.8" ry="3.2" transform="rotate(-18 12 19)" fill="#FFFFFF" opacity="0.55"/>
+    </svg>`,
+
+    heroPortrait: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="2" width="44" height="44" rx="10" fill="#0F172A"/>
+      <path d="M10 44c1-9 6-14 14-14s13 5 14 14" fill="#1E3A8A" stroke="#38BDF8" stroke-width="2"/>
+      <path d="M16 32l8 6 8-6" fill="#0EA5E9" opacity="0.65"/>
+      <circle cx="24" cy="21" r="9.5" fill="#FDE1C3"/>
+      <path d="M13 20c0-8 5-13 11-13s11 5 11 13c-2-3-5-4-8-3-3-2-7-2-14 3z" fill="#0F172A" stroke="#38BDF8" stroke-width="1.2"/>
+      <path d="M12 19l4-8 4 4 4-6 4 6 5-4 3 8" fill="#1E293B"/>
+      <rect x="18" y="20" width="3.5" height="3.5" rx="1" fill="#38BDF8"/>
+      <rect x="26.5" y="20" width="3.5" height="3.5" rx="1" fill="#38BDF8"/>
+    </svg>`,
+
+    whirlwind: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M16 4c6 0 11 3.5 11 8.5 0 4.2-4 7-9 7-4 0-6.5-2-6.5-4.8 0-2.2 2-3.7 4.2-3.7 1.8 0 3 1 3 2.3" stroke="#E0F2FE" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M6 16c0 6.5 5 11.5 12 11.5 5 0 8.5-2.8 8.5-6.5" stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M16 3l3 4-3 2-3-2 3-4zM6 17l4-2 1 3-3 2-2-3z" fill="#7DD3FC"/>
+      <circle cx="16" cy="16" r="3" fill="#FFFFFF"/>
+    </svg>`,
+
+    meteor: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M26 5L14 17" stroke="#FDE047" stroke-width="4" stroke-linecap="round"/>
+      <path d="M22 4L12 14M28 10L18 20" stroke="#F472B6" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="12" cy="20" r="7" fill="#C084FC" stroke="#FFFFFF" stroke-width="1.8"/>
+      <circle cx="11" cy="21" r="3.6" fill="#FDE047"/>
+    </svg>`,
+
+    helmet: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M6 18c0-6.5 4.2-11.5 10-11.5S26 11.5 26 18v7l-4-2H10l-4 2v-7z" fill="#64748B" stroke="#E2E8F0" stroke-width="1.8"/>
+      <path d="M13 13h6v8l-3 2-3-2v-8z" fill="#0F172A" stroke="#38BDF8" stroke-width="1.2"/>
+      <path d="M16 3v5" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/>
+    </svg>`,
+
+    armor: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 6l4-2h8l4 2 4 6-4 3v12H8V15l-4-3 4-6z" fill="#2563EB" stroke="#BAE6FD" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M16 9v14M11 14h10" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
+    </svg>`,
+
+    boots: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 6h8v12l7 3v5H7V6z" fill="#92400E" stroke="#FDE68A" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M8 10h8" stroke="#FACC15" stroke-width="2.2"/>
+    </svg>`,
+
+    ring: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="16" cy="18" r="8.5" stroke="#FACC15" stroke-width="3.6"/>
+      <polygon points="16,4 21,9 16,13 11,9" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.4"/>
+    </svg>`,
+
+    amulet: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 5c0 6 4 10 8 10s8-4 8-10" stroke="#FACC15" stroke-width="2.2" fill="none"/>
+      <polygon points="16,13 23,20 16,28 9,20" fill="#FB7185" stroke="#FCE7F3" stroke-width="1.7"/>
+      <circle cx="16" cy="20" r="2.5" fill="#FEF08A"/>
+    </svg>`,
+
+    relic: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="16,3 27,16 16,29 5,16" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="1.8"/>
+      <circle cx="16" cy="16" r="4.5" fill="#FDE047"/>
     </svg>`
   };
 

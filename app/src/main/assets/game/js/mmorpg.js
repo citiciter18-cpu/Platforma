@@ -19,8 +19,12 @@ window.MmorpgGame = (function () {
   let itemPage = 0;
   const ITEMS_PER_PAGE = 40;
 
+  let minimapZoom = 1.0;
+  let minimapTick = 0;
+
   let worldMesh = null;
   let mobMeshes = null;
+  const heroRigCache = {};
   const weaponMeshCache = {};
   const mountRigCache = {};
   const remoteInterp = {};
@@ -45,7 +49,7 @@ window.MmorpgGame = (function () {
   };
 
   let camYaw = 0.25;
-  let camPitch = 0.42;
+  let camPitch = 0.44;
   const joy = { active: false, id: null, dx: 0, dy: 0 };
   const keys = {};
   const camDrag = { active: false, id: null, lastX: 0, lastY: 0, downX: 0, downY: 0, moved: false };
@@ -124,6 +128,33 @@ window.MmorpgGame = (function () {
     };
   }
 
+  function getPlayerGearConfig(mm, st) {
+    const slots = mm.equippedSlots || {};
+    const armorItem = slots.armor ? Data.getItemById(slots.armor) : null;
+    const helmItem = slots.helmet ? Data.getItemById(slots.helmet) : null;
+    const shieldItem = slots.shield ? Data.getItemById(slots.shield) : null;
+    const wepType = Data.getWeaponType(mm.equippedWeaponTypeId);
+    const baseOutfit = (st && st.heroStyle && st.heroStyle.outfit) || '#1D4ED8';
+    return {
+      armorColor: armorItem ? armorItem.color : baseOutfit,
+      trimColor: wepType ? wepType.color : '#38BDF8',
+      helmColor: helmItem ? helmItem.color : null,
+      shieldColor: shieldItem ? shieldItem.color : null
+    };
+  }
+
+  function getMmoHeroRig(gearConfig) {
+    const renderer = hostApi.getRenderer();
+    const cfg = gearConfig || {};
+    const key = [cfg.armorColor || '', cfg.trimColor || '', cfg.helmColor || '', cfg.shieldColor || ''].join('|');
+    if (!heroRigCache[key]) {
+      const ks = Object.keys(heroRigCache);
+      if (ks.length > 16) delete heroRigCache[ks[0]];
+      heroRigCache[key] = W3D.buildMmoHeroRig(renderer, cfg);
+    }
+    return heroRigCache[key];
+  }
+
   function getWeaponMesh(weaponTypeId) {
     const renderer = hostApi.getRenderer();
     if (!weaponMeshCache[weaponTypeId]) {
@@ -173,13 +204,14 @@ window.MmorpgGame = (function () {
     const maxHp = isBoss ? Math.round(hpScale * 4.4) : hpScale;
     const dmg = Math.max(5, Math.round((8 + lv * 3.1) * (isBoss ? 1.85 : 1.0)));
     const ang = (idx / 4) * Math.PI * 2 + zone.id * 0.9;
-    const rad = isBoss ? zone.r * 0.28 : zone.r * (0.34 + (idx % 2) * 0.22);
+    const rad = isBoss ? zone.r * 0.30 : zone.r * (0.36 + (idx % 2) * 0.22);
     const sx = zone.cx + Math.cos(ang) * rad;
     const sz = zone.cz + Math.sin(ang) * rad;
+    const kind = isBoss ? (zone.bossKind || zone.mobKind) : zone.mobKind;
     return {
       uid: 'mob_' + zone.id + '_' + (isBoss ? 'boss' : idx),
       zoneId: zone.id,
-      kind: isBoss && zone.id === 10 ? 'dragon_boss' : zone.mobKind,
+      kind,
       name: isBoss ? zone.bossName : zone.mobName,
       isBoss,
       level: lv,
@@ -196,7 +228,7 @@ window.MmorpgGame = (function () {
       hitFlash: 0,
       wanderAng: Math.random() * Math.PI * 2,
       wanderTimer: 1 + Math.random() * 2,
-      scale: isBoss ? (zone.mobKind === 'dragon_boss' ? 1.35 : 1.65) : 1.0
+      scale: isBoss ? (kind === 'dragon_boss' ? 1.35 : 1.55) : 1.0
     };
   }
 
@@ -243,6 +275,7 @@ window.MmorpgGame = (function () {
     spawnParticles(player.x, player.y + 1.5, player.z, z.accent, 22);
     hostApi.scheduleSave();
     updateHud();
+    drawMinimap();
     if (hostApi) hostApi.showToast('Телепорт: ' + z.name + ' (Ур. ' + z.minLv + '–' + z.maxLv + ')', 'gold');
   }
 
@@ -254,7 +287,6 @@ window.MmorpgGame = (function () {
     mm.xp += mob.xpReward;
     addPopup(mob.x, 3.6, mob.z, `+${fmt(mob.goldReward)} зол. • +${fmt(mob.xpReward)} XP`, '#FDE047');
 
-    // Item drop from 580-item catalog near mob level
     const dropChance = mob.isBoss ? 0.90 : 0.34;
     if (Math.random() < dropChance) {
       const candidates = Data.ITEMS_580.filter(it =>
@@ -275,7 +307,6 @@ window.MmorpgGame = (function () {
       }
     }
 
-    // Level up up to MAX_LEVEL (1000)
     let leveled = false;
     while (mm.level < Data.MAX_LEVEL) {
       const req = Data.xpForLevel(mm.level);
@@ -435,11 +466,34 @@ window.MmorpgGame = (function () {
       }
     }
     mm.potions -= 1;
-    player.hp = Math.min(stats.maxHp, player.hp + Math.round(stats.maxHp * 0.55));
-    player.mp = Math.min(stats.maxMp, player.mp + Math.round(stats.maxMp * 0.45));
+    player.hp = Math.min(stats.maxHp, player.hp + Math.round(stats.maxHp * 0.60));
+    player.mp = Math.min(stats.maxMp, player.mp + Math.round(stats.maxMp * 0.25));
     if (Audio.playPotion) Audio.playPotion();
-    spawnParticles(player.x, 1.8, player.z, '#4ADE80', 18);
-    addPopup(player.x, 3.0, player.z, '+ЗЕЛЬЕ HP/MP', '#4ADE80');
+    spawnParticles(player.x, 1.8, player.z, '#EF4444', 18);
+    addPopup(player.x, 3.0, player.z, '+ЗЕЛЬЕ HP', '#4ADE80');
+    hostApi.scheduleSave();
+    updateHud();
+  }
+
+  function triggerManaPotion() {
+    if (!active) return;
+    const mm = getMmoState();
+    const stats = computeStats();
+    if (mm.potions <= 0) {
+      if (mm.gold >= 50) {
+        mm.gold -= 50;
+        mm.potions = 1;
+      } else {
+        if (hostApi) hostApi.showToast('Нет зелий (нужно 50 золота или победить монстра)!', 'violet');
+        return;
+      }
+    }
+    mm.potions -= 1;
+    player.mp = Math.min(stats.maxMp, player.mp + Math.round(stats.maxMp * 0.70));
+    player.hp = Math.min(stats.maxHp, player.hp + Math.round(stats.maxHp * 0.20));
+    if (Audio.playPotion) Audio.playPotion();
+    spawnParticles(player.x, 1.8, player.z, '#0EA5E9', 18);
+    addPopup(player.x, 3.0, player.z, '+ЗЕЛЬЕ MP', '#38BDF8');
     hostApi.scheduleSave();
     updateHud();
   }
@@ -464,6 +518,119 @@ window.MmorpgGame = (function () {
     player.dashCd = 3.2;
     if (Audio.playBoost) Audio.playBoost();
     spawnParticles(player.x, 1.2, player.z, '#22D3EE', 14);
+  }
+
+  /* ==================== CUSTOM RPG SVG ARTWORK HELPERS ==================== */
+  function getWeaponSvg(wDef, colOverride) {
+    const c = colOverride || (wDef && wDef.color) || '#38BDF8';
+    const a = (wDef && wDef.accent) || '#FACC15';
+    const k = (wDef && wDef.modelKind) || 'sword';
+    let shape = '';
+    if (k === 'sword' || k === 'greatsword' || k === 'runeblade' || k === 'katana' || k === 'rapier') {
+      shape = `<path d="M10 38L16 32M13 29l6 6M16 32L37 11l3-5-5 3L14 30z" fill="${c}" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>
+               <circle cx="10" cy="38" r="2.4" fill="${a}"/><path d="M18 28L34 12" stroke="${a}" stroke-width="1.6"/>`;
+    } else if (k === 'dagger' || k === 'twin' || k === 'claws') {
+      shape = `<path d="M11 35l5-5 16-16 2 5-16 16z" fill="${c}" stroke="#FFFFFF" stroke-width="1.5"/>
+               <path d="M21 37l5-5 11-11 1 4-11 11z" fill="${a}" stroke="#FFFFFF" stroke-width="1.2"/>`;
+    } else if (k === 'axe' || k === 'battleaxe' || k === 'halberd') {
+      shape = `<path d="M10 38L34 14" stroke="#92400E" stroke-width="3.2" stroke-linecap="round"/>
+               <path d="M24 12c6-2 11 2 12 9-4 1-8 0-12-3z" fill="${c}" stroke="#FFFFFF" stroke-width="1.5"/>
+               ${k === 'battleaxe' ? `<path d="M26 24c2 6-2 11-9 12-1-4 0-8 3-12z" fill="${a}" stroke="#FFFFFF" stroke-width="1.3"/>` : ''}`;
+    } else if (k === 'hammer' || k === 'mace' || k === 'flail') {
+      shape = `<path d="M10 38L30 18" stroke="#92400E" stroke-width="3.2" stroke-linecap="round"/>
+               <rect x="23" y="8" width="15" height="11" rx="2.5" transform="rotate(45 30 14)" fill="${c}" stroke="#FFFFFF" stroke-width="1.6"/>
+               <circle cx="30" cy="14" r="3" fill="${a}"/>`;
+    } else if (k === 'spear' || k === 'trident') {
+      shape = `<path d="M9 39L32 16" stroke="#92400E" stroke-width="3" stroke-linecap="round"/>
+               <polygon points="30,12 40,8 36,18" fill="${c}" stroke="#FFFFFF" stroke-width="1.5"/>
+               ${k === 'trident' ? `<path d="M25 14l5-6M34 23l6-5" stroke="${a}" stroke-width="2" stroke-linecap="round"/>` : ''}`;
+    } else if (k === 'bow' || k === 'crossbow') {
+      shape = `<path d="M14 9c13 3 18 11 15 26" stroke="${c}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+               <path d="M14 9L29 35M11 27L35 13" stroke="${a}" stroke-width="1.8" stroke-linecap="round"/>
+               <polygon points="34,11 39,11 36,16" fill="#FFFFFF"/>`;
+    } else if (k === 'staff' || k === 'wand' || k === 'book') {
+      shape = `<path d="M10 38L29 19" stroke="#7E22CE" stroke-width="3" stroke-linecap="round"/>
+               <circle cx="32" cy="14" r="6.5" fill="${c}" stroke="#FFFFFF" stroke-width="1.6"/>
+               <circle cx="32" cy="14" r="3" fill="${a}"/>`;
+    } else if (k === 'scythe') {
+      shape = `<path d="M11 39L32 12" stroke="#312E81" stroke-width="3.2" stroke-linecap="round"/>
+               <path d="M32 12c-8-4-16-2-20 4 6 0 11 2 15 5z" fill="${a}" stroke="#FFFFFF" stroke-width="1.5"/>`;
+    } else {
+      shape = `<circle cx="24" cy="24" r="12" fill="none" stroke="${c}" stroke-width="4"/>
+               <circle cx="24" cy="24" r="5" fill="${a}"/>`;
+    }
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">${shape}</svg>`;
+  }
+
+  function getMmoItemSvg(item) {
+    if (!item) return '';
+    if (item.slot === 'weapon') {
+      return getWeaponSvg(Data.getWeaponType(item.weaponTypeId), item.color);
+    }
+    const c = item.color || '#38BDF8';
+    const svgMap = {
+      helmet: `<svg viewBox="0 0 48 48"><path d="M10 27c0-10 6-17 14-17s14 7 14 17v10l-6-3H16l-6 3V27z" fill="${c}" stroke="#FFFFFF" stroke-width="2"/><rect x="19" y="20" width="10" height="12" rx="2" fill="#0F172A" stroke="#38BDF8" stroke-width="1.4"/><path d="M24 5v6" stroke="#FACC15" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+      armor: `<svg viewBox="0 0 48 48"><path d="M12 10l6-3h12l6 3 6 9-6 4v17H12V23l-6-4 6-9z" fill="${c}" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/><path d="M24 14v20M17 21h14" stroke="#FACC15" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+      boots: `<svg viewBox="0 0 48 48"><path d="M13 10h12v18l11 4v8H11V10z" fill="${c}" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/><path d="M13 16h12" stroke="#FACC15" stroke-width="2.6"/></svg>`,
+      shield: `<svg viewBox="0 0 48 48"><path d="M24 6l16 6.5v12c0 9.5-7 15.5-16 18.5-9-3-16-9-16-18.5v-12L24 6z" fill="${c}" stroke="#FFFFFF" stroke-width="2"/><polygon points="24,14 28,22 24,31 20,22" fill="#FDE047"/></svg>`,
+      ring: `<svg viewBox="0 0 48 48"><circle cx="24" cy="28" r="11" fill="none" stroke="#FACC15" stroke-width="4.5"/><polygon points="24,7 31,14 24,21 17,14" fill="${c}" stroke="#FFFFFF" stroke-width="1.6"/></svg>`,
+      amulet: `<svg viewBox="0 0 48 48"><path d="M12 8c0 9 5.5 14 12 14s12-5 12-14" stroke="#FACC15" stroke-width="2.8" fill="none"/><polygon points="24,19 34,29 24,41 14,29" fill="${c}" stroke="#FFFFFF" stroke-width="2"/><circle cx="24" cy="29" r="3.5" fill="#FEF08A"/></svg>`,
+      relic: `<svg viewBox="0 0 48 48"><polygon points="24,5 40,24 24,43 8,24" fill="${c}" stroke="#FFFFFF" stroke-width="2"/><circle cx="24" cy="24" r="6" fill="#FDE047"/></svg>`
+    };
+    return svgMap[item.slot] || svgMap.relic;
+  }
+
+  function getMountSvg(mDef) {
+    const c = mDef.color || '#B45309';
+    const a = mDef.accent || '#FDE68A';
+    const bt = mDef.bodyType || 'horse';
+    const hasWings = bt === 'dragon' || bt === 'wyvern' || bt === 'gryphon' || bt === 'phoenix';
+    const hasHorn = bt === 'unicorn' || bt === 'phantom' || bt === 'stag';
+    return `
+      <svg viewBox="0 0 64 48" aria-hidden="true">
+        <ellipse cx="32" cy="43" rx="20" ry="3.5" fill="${a}" opacity="0.25"/>
+        ${hasWings ? `<path d="M24 22L10 9l8 15M29 20L18 6l9 14" fill="${a}" stroke="#FFFFFF" stroke-width="1.4" opacity="0.9"/>` : ''}
+        <path d="M15 28c0-6 6-9 16-9h10l6-9 6 3-3 8 3 4-4 3h-6v13h-4v-9H23v9h-4V28z" fill="${c}" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M15 26l-7-4 2 6z" fill="${a}"/>
+        ${hasHorn ? `<path d="M49 11l6-7-2 8z" fill="${a}" stroke="#FFFFFF" stroke-width="1.2"/>` : ''}
+        <circle cx="48" cy="16" r="1.8" fill="#FFFFFF"/>
+      </svg>`;
+  }
+
+  function getHeroPaperdollSvg(mm) {
+    const slots = mm.equippedSlots || {};
+    const armorCol = slots.armor ? Data.getItemById(slots.armor).color : '#1D4ED8';
+    const helmCol = slots.helmet ? Data.getItemById(slots.helmet).color : null;
+    const shieldCol = slots.shield ? Data.getItemById(slots.shield).color : null;
+    const wType = Data.getWeaponType(mm.equippedWeaponTypeId);
+    const wepCol = wType ? wType.color : '#38BDF8';
+    return `
+      <svg viewBox="0 0 110 130" aria-hidden="true">
+        <ellipse cx="55" cy="118" rx="34" ry="6" fill="#38BDF8" opacity="0.24"/>
+        <!-- Cape -->
+        <path d="M35 46l-8 54h56l-8-54z" fill="#1E3A8A" stroke="#38BDF8" stroke-width="1.4"/>
+        <!-- Legs & Boots -->
+        <rect x="40" y="82" width="11" height="28" rx="4" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+        <rect x="59" y="82" width="11" height="28" rx="4" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+        <!-- Armor Chest -->
+        <path d="M34 44h42l-4 40H38z" fill="${armorCol}" stroke="#BAE6FD" stroke-width="2" stroke-linejoin="round"/>
+        <polygon points="55,52 61,60 55,68 49,60" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.2"/>
+        <!-- Arms -->
+        <rect x="23" y="46" width="11" height="30" rx="5" fill="${armorCol}" stroke="#BAE6FD" stroke-width="1.5"/>
+        <rect x="76" y="46" width="11" height="30" rx="5" fill="${armorCol}" stroke="#BAE6FD" stroke-width="1.5"/>
+        <!-- Sword in Right Hand -->
+        <path d="M84 68l20-34 3-3-3 6-16 34z" fill="${wepCol}" stroke="#FFFFFF" stroke-width="1.8"/>
+        <path d="M77 65l12 7" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/>
+        <!-- Shield in Left Hand -->
+        ${shieldCol ? `<path d="M18 52l14 4v14c0 9-6 14-14 16-8-2-14-7-14-16V56l14-4z" fill="${shieldCol}" stroke="#FACC15" stroke-width="2"/>` : ''}
+        <!-- Head + Hair / Helmet -->
+        <circle cx="55" cy="28" r="14" fill="#FDE1C3"/>
+        ${helmCol
+          ? `<path d="M40 27c0-10 6-16 15-16s15 6 15 16v8l-6-3H46l-6 3v-8z" fill="${helmCol}" stroke="#FFFFFF" stroke-width="1.8"/><rect x="49" y="21" width="12" height="10" rx="2" fill="#0F172A"/><path d="M55 7v5" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/>`
+          : `<path d="M38 26c0-11 7-18 17-18s17 7 17 18l-4-6-6 3-7-6-7 6-6-3z" fill="#0F172A" stroke="#38BDF8" stroke-width="1.2"/>`}
+        <rect x="47" y="25" width="4" height="4" rx="1" fill="#38BDF8"/>
+        <rect x="59" y="25" width="4" height="4" rx="1" fill="#38BDF8"/>
+      </svg>`;
   }
 
   /* ==================== SUB-MODAL (580 ITEMS / 23 WEAPONS / 15 MOUNTS / WORLD MAP) ==================== */
@@ -515,7 +682,7 @@ window.MmorpgGame = (function () {
     const stats = computeStats();
 
     const titles = {
-      items: 'Снаряжение и Предметы (580)',
+      items: 'Инвентарь и Снаряжение (580)',
       weapons: 'Арсенал: 23 вида оружия',
       mounts: 'Стойло: 15 видов маунтов',
       map: 'Карта Мира (Ур. 1 – 1000)'
@@ -524,11 +691,10 @@ window.MmorpgGame = (function () {
 
     body.replaceChildren();
 
-    // Top summary + tabs
     const tabsRow = document.createElement('div');
     tabsRow.className = 'mmo-sub-tabs';
     [
-      ['items', 'Предметы (580)'],
+      ['items', 'Инвентарь (580)'],
       ['weapons', '23 Оружия'],
       ['mounts', '15 Маунтов'],
       ['map', 'Карта Мира']
@@ -548,7 +714,7 @@ window.MmorpgGame = (function () {
 
     const summary = document.createElement('div');
     summary.className = 'mmo-stats-strip';
-    summary.textContent = `Ур. ${mm.level}/${Data.MAX_LEVEL} • АТК: ${fmt(stats.atk)} • HP: ${fmt(stats.maxHp)} • ЗАЩ: ${fmt(stats.def)} • Крит: ${stats.crit}% • В коллекции: ${mm.ownedItemIds.length}/580`;
+    summary.textContent = `Ур. ${mm.level}/${Data.MAX_LEVEL} • АТК: ${fmt(stats.atk)} • HP: ${fmt(stats.maxHp)} • ЗАЩ: ${fmt(stats.def)} • Крит: ${stats.crit}% • Золото: ${fmt(mm.gold)} • Предметов: ${mm.ownedItemIds.length}/580`;
     body.appendChild(summary);
 
     if (subModalTab === 'items') {
@@ -563,6 +729,67 @@ window.MmorpgGame = (function () {
   }
 
   function renderItemsTab(body, mm) {
+    // Rucoy-style Paperdoll Equipment Preview + 580-item grid
+    const equipShell = document.createElement('div');
+    equipShell.className = 'mmo-equip-shell';
+
+    const leftCol = document.createElement('div');
+    leftCol.className = 'mmo-doll-col';
+    const rightCol = document.createElement('div');
+    rightCol.className = 'mmo-doll-col';
+
+    const makeSlotBox = (slotKey, label) => {
+      const itemId = mm.equippedSlots && mm.equippedSlots[slotKey];
+      const item = itemId ? Data.getItemById(itemId) : null;
+      const box = document.createElement('button');
+      box.type = 'button';
+      box.className = 'mmo-doll-slot' + (itemSlotFilter === slotKey ? ' active' : '');
+      box.title = item ? `${item.name} (+${fmt(item.atkBonus)} АТК / +${fmt(item.hpBonus)} HP)` : `Слот: ${label}`;
+      if (item) {
+        box.style.borderColor = item.color;
+        box.innerHTML = getMmoItemSvg(item);
+      } else {
+        box.innerHTML = Icons.get(slotKey) || '';
+      }
+      const cap = document.createElement('span');
+      cap.textContent = label;
+      box.appendChild(cap);
+      box.addEventListener('click', () => {
+        if (Audio.playClick) Audio.playClick();
+        itemSlotFilter = itemSlotFilter === slotKey ? 'all' : slotKey;
+        itemPage = 0;
+        renderSubModal();
+      });
+      return box;
+    };
+
+    [
+      ['helmet', 'Шлем'],
+      ['armor', 'Кираса'],
+      ['boots', 'Сапоги'],
+      ['shield', 'Щит']
+    ].forEach(([k, l]) => leftCol.appendChild(makeSlotBox(k, l)));
+
+    [
+      ['weapon', 'Оружие'],
+      ['ring', 'Кольцо'],
+      ['amulet', 'Амулет'],
+      ['relic', 'Реликвия']
+    ].forEach(([k, l]) => rightCol.appendChild(makeSlotBox(k, l)));
+
+    const centerDoll = document.createElement('div');
+    centerDoll.className = 'mmo-doll-stage';
+    centerDoll.innerHTML = getHeroPaperdollSvg(mm);
+    const dollSub = document.createElement('div');
+    dollSub.className = 'mmo-doll-sub';
+    dollSub.textContent = Data.getWeaponType(mm.equippedWeaponTypeId).name;
+    centerDoll.appendChild(dollSub);
+
+    equipShell.appendChild(leftCol);
+    equipShell.appendChild(centerDoll);
+    equipShell.appendChild(rightCol);
+    body.appendChild(equipShell);
+
     const tools = document.createElement('div');
     tools.className = 'mmo-items-tools';
 
@@ -665,9 +892,16 @@ window.MmorpgGame = (function () {
         top.appendChild(badge);
         top.appendChild(lvReq);
 
+        const artRow = document.createElement('div');
+        artRow.className = 'mmo-item-art-row';
+        const artBox = document.createElement('div');
+        artBox.className = 'mmo-item-svg';
+        artBox.innerHTML = getMmoItemSvg(it);
         const nm = document.createElement('div');
         nm.className = 'mmo-item-name';
         nm.textContent = it.name;
+        artRow.appendChild(artBox);
+        artRow.appendChild(nm);
 
         const statsLine = document.createElement('div');
         statsLine.className = 'mmo-item-stats';
@@ -711,7 +945,7 @@ window.MmorpgGame = (function () {
         }
 
         card.appendChild(top);
-        card.appendChild(nm);
+        card.appendChild(artRow);
         card.appendChild(statsLine);
         card.appendChild(btn);
         grid.appendChild(card);
@@ -772,6 +1006,10 @@ window.MmorpgGame = (function () {
       top.appendChild(num);
       top.appendChild(rng);
 
+      const artStage = document.createElement('div');
+      artStage.className = 'mmo-weapon-stage';
+      artStage.innerHTML = getWeaponSvg(w, w.color);
+
       const nm = document.createElement('div');
       nm.className = 'mmo-item-name';
       nm.textContent = w.name;
@@ -791,7 +1029,6 @@ window.MmorpgGame = (function () {
       btn.disabled = isActive;
       btn.addEventListener('click', () => {
         mm.equippedWeaponTypeId = w.id;
-        // Auto-equip strongest owned weapon of this type if eligible
         let best = null;
         Data.ITEMS_580.forEach(it => {
           if (it.slot === 'weapon' && it.weaponTypeId === w.id && ownedSet.has(it.id) && it.reqLevel <= mm.level) {
@@ -807,6 +1044,7 @@ window.MmorpgGame = (function () {
       });
 
       card.appendChild(top);
+      card.appendChild(artStage);
       card.appendChild(nm);
       card.appendChild(statsLine);
       card.appendChild(desc);
@@ -839,6 +1077,10 @@ window.MmorpgGame = (function () {
       top.appendChild(num);
       top.appendChild(lv);
 
+      const artStage = document.createElement('div');
+      artStage.className = 'mmo-weapon-stage';
+      artStage.innerHTML = getMountSvg(m);
+
       const nm = document.createElement('div');
       nm.className = 'mmo-item-name';
       nm.textContent = m.name;
@@ -852,6 +1094,7 @@ window.MmorpgGame = (function () {
       desc.textContent = m.desc;
 
       card.appendChild(top);
+      card.appendChild(artStage);
       card.appendChild(nm);
       card.appendChild(spd);
       card.appendChild(desc);
@@ -939,8 +1182,8 @@ window.MmorpgGame = (function () {
     const mapWrap = document.createElement('div');
     mapWrap.className = 'mmo-world-map-wrap';
     const cv = document.createElement('canvas');
-    cv.width = 420;
-    cv.height = 300;
+    cv.width = 460;
+    cv.height = 310;
     cv.className = 'mmo-world-map-canvas';
     mapWrap.appendChild(cv);
 
@@ -949,46 +1192,103 @@ window.MmorpgGame = (function () {
     const cx = w / 2, cy = h / 2;
     const sc = Math.min(w, h) / (W3D.WORLD_RADIUS * 2.15);
 
-    ctx.fillStyle = '#072A4D';
+    // Sea background
+    const seaGrad = ctx.createLinearGradient(0, 0, 0, h);
+    seaGrad.addColorStop(0, '#0284C7');
+    seaGrad.addColorStop(1, '#075985');
+    ctx.fillStyle = seaGrad;
     ctx.fillRect(0, 0, w, h);
+
+    // Sand shore & lush green RPG continent
     ctx.beginPath();
-    ctx.arc(cx, cy, W3D.WORLD_RADIUS * sc, 0, Math.PI * 2);
-    ctx.fillStyle = '#153F2B';
+    ctx.arc(cx, cy, (W3D.WORLD_RADIUS + 10) * sc, 0, Math.PI * 2);
+    ctx.fillStyle = '#FDE68A';
     ctx.fill();
 
+    ctx.beginPath();
+    ctx.arc(cx, cy, W3D.WORLD_RADIUS * sc, 0, Math.PI * 2);
+    ctx.fillStyle = '#228B22';
+    ctx.fill();
+
+    // River ring around Central Town
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 42 * sc, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Roads between towns & regions
     Data.ZONES_MMO.forEach(z => {
       const zx = cx + z.cx * sc;
       const zy = cy + z.cz * sc;
       if (z.id > 1) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#D6D3D1';
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.lineTo(zx, zy);
         ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.arc(zx, zy, z.r * sc * 0.65, 0, Math.PI * 2);
-      ctx.fillStyle = z.col + '55';
-      ctx.fill();
-      ctx.strokeStyle = z.accent;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 10px Rubik, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`#${z.id} ${z.minLv}-${z.maxLv}`, zx, zy + 3);
     });
 
-    // Player dot
+    // Zone territories & color-coded RPG markers (Город / Обычная зона / ПвП зона)
+    Data.ZONES_MMO.forEach(z => {
+      const zx = cx + z.cx * sc;
+      const zy = cy + z.cz * sc;
+      const zType = z.zoneType || 'normal';
+      const pinCol = zType === 'town' ? '#0EA5E9' : zType === 'pvp' ? '#EF4444' : '#22C55E';
+
+      ctx.beginPath();
+      ctx.arc(zx, zy, z.r * sc * 0.56, 0, Math.PI * 2);
+      ctx.fillStyle = z.col + '48';
+      ctx.fill();
+      ctx.strokeStyle = pinCol;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Label pill
+      const tagText = z.townName || z.name;
+      ctx.font = 'bold 9.5px Rubik, sans-serif';
+      const tw = Math.min(110, Math.max(46, ctx.measureText(tagText).width + 12));
+      ctx.fillStyle = 'rgba(10, 17, 40, 0.88)';
+      ctx.fillRect(zx - tw / 2, zy - 9, tw, 18);
+      ctx.strokeStyle = pinCol;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(zx - tw / 2, zy - 9, tw, 18);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.fillText(tagText, zx, zy + 3);
+    });
+
+    // Player golden star dot
     ctx.beginPath();
-    ctx.arc(cx + player.x * sc, cy + player.z * sc, 5, 0, Math.PI * 2);
+    ctx.arc(cx + player.x * sc, cy + player.z * sc, 5.5, 0, Math.PI * 2);
     ctx.fillStyle = '#FACC15';
     ctx.fill();
     ctx.strokeStyle = '#0F172A';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
+
+    // Legend Box (Город / Обычная зона / ПвП зона)
+    ctx.fillStyle = 'rgba(10, 17, 40, 0.90)';
+    ctx.fillRect(8, h - 58, 122, 50);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(8, h - 58, 122, 50);
+    [
+      ['#0EA5E9', 'Город', h - 43],
+      ['#22C55E', 'Обычная зона', h - 29],
+      ['#EF4444', 'ПвП зона', h - 15]
+    ].forEach(([col, lbl, ly]) => {
+      ctx.beginPath();
+      ctx.arc(19, ly - 3, 4, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = 'bold 10px Rubik, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(lbl, 29, ly);
+    });
 
     cv.style.cursor = 'pointer';
     cv.title = 'Нажми на зону на карте для телепорта';
@@ -1002,7 +1302,7 @@ window.MmorpgGame = (function () {
         const zx = cx + z.cx * sc;
         const zy = cy + z.cz * sc;
         const d = Math.hypot(px - zx, py - zy);
-        if (d < Math.max(24, z.r * sc * 0.85) && d < bestD) {
+        if (d < Math.max(26, z.r * sc * 0.85) && d < bestD) {
           bestD = d;
           nearest = z;
         }
@@ -1025,7 +1325,8 @@ window.MmorpgGame = (function () {
       const info = document.createElement('div');
       info.className = 'mmo-zone-info';
       const title = document.createElement('strong');
-      title.textContent = `${z.id}. ${z.name}`;
+      const zLbl = z.zoneType === 'town' ? 'Город' : z.zoneType === 'pvp' ? 'ПвП зона' : 'Обычная зона';
+      title.textContent = `${z.id}. ${z.name} [${zLbl}]`;
       const meta = document.createElement('small');
       meta.textContent = `Уровень ${z.minLv}–${z.maxLv} • Враг: ${z.mobName} • Босс: ${z.bossName}`;
       info.appendChild(title);
@@ -1048,9 +1349,87 @@ window.MmorpgGame = (function () {
     body.appendChild(list);
   }
 
+  /* ==================== LIVE RUCOY-STYLE MINIMAP ==================== */
+  function drawMinimap() {
+    const cv = $('mmoMinimapCanvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    const cx = w * 0.5, cy = h * 0.5;
+    const sc = (w / 150) * minimapZoom;
+
+    ctx.fillStyle = '#075985';
+    ctx.fillRect(0, 0, w, h);
+
+    // Landmass circle centered relative to player
+    ctx.beginPath();
+    ctx.arc(cx - player.x * sc, cy - player.z * sc, W3D.WORLD_RADIUS * sc, 0, Math.PI * 2);
+    ctx.fillStyle = '#1E6B3E';
+    ctx.fill();
+
+    // River circle around town
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = Math.max(1.5, 4 * sc);
+    ctx.beginPath();
+    ctx.arc(cx - player.x * sc, cy - player.z * sc, 42 * sc, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Roads & zones
+    Data.ZONES_MMO.forEach(z => {
+      const zx = cx + (z.cx - player.x) * sc;
+      const zy = cy + (z.cz - player.z) * sc;
+      if (z.id > 1) {
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.5)';
+        ctx.lineWidth = Math.max(1, 2.5 * sc);
+        ctx.beginPath();
+        ctx.moveTo(cx - player.x * sc, cy - player.z * sc);
+        ctx.lineTo(zx, zy);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(zx, zy, Math.max(4, z.r * sc * 0.45), 0, Math.PI * 2);
+      const pinCol = z.zoneType === 'town' ? '#38BDF8' : z.zoneType === 'pvp' ? '#EF4444' : '#4ADE80';
+      ctx.fillStyle = z.col + '55';
+      ctx.fill();
+      ctx.strokeStyle = pinCol;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    });
+
+    // Nearby mobs
+    for (let i = 0; i < mobs.length; i++) {
+      const m = mobs[i];
+      if (m.respawnTimer > 0 || m.hp <= 0) continue;
+      const mx = cx + (m.x - player.x) * sc;
+      const my = cy + (m.z - player.z) * sc;
+      if (mx < 0 || mx > w || my < 0 || my > h) continue;
+      ctx.beginPath();
+      ctx.arc(mx, my, m.isBoss ? 3.2 : 1.9, 0, Math.PI * 2);
+      ctx.fillStyle = m.isBoss ? '#FACC15' : '#FB7185';
+      ctx.fill();
+    }
+
+    // Player arrow at center
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-player.yaw + Math.PI);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -5);
+    ctx.lineTo(4, 4);
+    ctx.lineTo(-4, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   /* ==================== HUD & INPUTS ==================== */
   function updateHud() {
     if (!hostApi) return;
+    const st = hostApi.getState();
     const mm = getMmoState();
     const stats = computeStats();
     player.maxHp = stats.maxHp;
@@ -1062,11 +1441,12 @@ window.MmorpgGame = (function () {
     const zone = detectCurrentZone();
     mm.zoneId = zone.id;
 
+    if ($('mmoHeroName')) $('mmoHeroName').textContent = (st && st.nickname) ? st.nickname : 'Герой';
     if ($('mmoHeroLevel')) $('mmoHeroLevel').textContent = `Ур. ${mm.level} / ${Data.MAX_LEVEL}`;
     if ($('mmoZoneName')) $('mmoZoneName').textContent = `${zone.name} (${zone.minLv}–${zone.maxLv})`;
-    if ($('mmoHpText')) $('mmoHpText').textContent = `${fmt(player.hp)} / ${fmt(player.maxHp)}`;
+    if ($('mmoHpText')) $('mmoHpText').textContent = `HP ${fmt(player.hp)} / ${fmt(player.maxHp)}`;
     if ($('mmoHpFill')) $('mmoHpFill').style.width = Math.max(0, Math.min(100, (player.hp / Math.max(1, player.maxHp)) * 100)) + '%';
-    if ($('mmoMpText')) $('mmoMpText').textContent = `${fmt(player.mp)} / ${fmt(player.maxMp)}`;
+    if ($('mmoMpText')) $('mmoMpText').textContent = `MP ${fmt(player.mp)} / ${fmt(player.maxMp)}`;
     if ($('mmoMpFill')) $('mmoMpFill').style.width = Math.max(0, Math.min(100, (player.mp / Math.max(1, player.maxMp)) * 100)) + '%';
     if ($('mmoXpFill')) {
       const pct = mm.level >= Data.MAX_LEVEL ? 100 : Math.min(100, (mm.xp / Math.max(1, req)) * 100);
@@ -1076,6 +1456,7 @@ window.MmorpgGame = (function () {
     if ($('mmoAisiki')) $('mmoAisiki').textContent = fmt(hostApi.getAisiki());
     if ($('mmoMountLabel')) $('mmoMountLabel').textContent = mm.mountActive ? 'Слезть' : 'Маунт';
     if ($('mmoPotionCount')) $('mmoPotionCount').textContent = String(mm.potions || 0);
+    if ($('mmoManaCount')) $('mmoManaCount').textContent = String(mm.potions || 0);
     if ($('mmoWeaponLabel')) $('mmoWeaponLabel').textContent = stats.weaponType.name;
 
     const targetBar = $('mmoTargetBar');
@@ -1202,9 +1583,32 @@ window.MmorpgGame = (function () {
       if (Audio.playClick) Audio.playClick();
       hostApi.openOnlineModal();
     });
+    if ($('btnMmoQuickChat')) $('btnMmoQuickChat').addEventListener('click', () => {
+      if (Audio.playClick) Audio.playClick();
+      hostApi.openOnlineModal();
+    });
     if ($('btnMmoHudSettings')) $('btnMmoHudSettings').addEventListener('click', () => {
       if (Audio.playClick) Audio.playClick();
       if (window.HudEditor) window.HudEditor.openEditor('mmorpg', 'mmorpg');
+    });
+
+    if ($('btnMmoSideInv')) $('btnMmoSideInv').addEventListener('click', () => { if (Audio.playClick) Audio.playClick(); openSubModal('items'); });
+    if ($('btnMmoSideMap')) $('btnMmoSideMap').addEventListener('click', () => { if (Audio.playClick) Audio.playClick(); openSubModal('map'); });
+    if ($('btnMmoSideRank')) $('btnMmoSideRank').addEventListener('click', () => { if (Audio.playClick) Audio.playClick(); hostApi.openOnlineModal(); });
+
+    if ($('mmoMinimapCanvas')) $('mmoMinimapCanvas').addEventListener('click', () => {
+      if (Audio.playClick) Audio.playClick();
+      openSubModal('map');
+    });
+    if ($('btnMmoMapZoomIn')) $('btnMmoMapZoomIn').addEventListener('click', () => {
+      if (Audio.playClick) Audio.playClick();
+      minimapZoom = Math.min(2.2, minimapZoom + 0.28);
+      drawMinimap();
+    });
+    if ($('btnMmoMapZoomOut')) $('btnMmoMapZoomOut').addEventListener('click', () => {
+      if (Audio.playClick) Audio.playClick();
+      minimapZoom = Math.max(0.65, minimapZoom - 0.28);
+      drawMinimap();
     });
 
     if ($('btnMmoOpenItems')) $('btnMmoOpenItems').addEventListener('click', () => { if (Audio.playClick) Audio.playClick(); openSubModal('items'); });
@@ -1220,6 +1624,7 @@ window.MmorpgGame = (function () {
     if ($('btnMmoSkill1')) $('btnMmoSkill1').addEventListener('click', triggerWhirlwindSkill);
     if ($('btnMmoSkill2')) $('btnMmoSkill2').addEventListener('click', triggerMeteorSkill);
     if ($('btnMmoHeal')) $('btnMmoHeal').addEventListener('click', triggerHealPotion);
+    if ($('btnMmoMana')) $('btnMmoMana').addEventListener('click', triggerManaPotion);
     if ($('btnMmoMount')) $('btnMmoMount').addEventListener('click', toggleMount);
     if ($('btnMmoDash')) $('btnMmoDash').addEventListener('click', triggerDash);
 
@@ -1243,6 +1648,7 @@ window.MmorpgGame = (function () {
       if (e.code === 'Digit1') triggerWhirlwindSkill();
       if (e.code === 'Digit2') triggerMeteorSkill();
       if (e.code === 'KeyQ') triggerHealPotion();
+      if (e.code === 'KeyE') triggerManaPotion();
       if (e.code === 'KeyR') toggleMount();
       if (e.code === 'ShiftLeft') triggerDash();
     });
@@ -1275,6 +1681,7 @@ window.MmorpgGame = (function () {
     active = true;
     bindEvents();
     updateHud();
+    drawMinimap();
   }
 
   function stop() {
@@ -1306,7 +1713,7 @@ window.MmorpgGame = (function () {
       yaw: player.yaw,
       petId: 'mmo:' + mm.equippedWeaponTypeId + ':' + mm.level,
       petNeon: mm.mountActive ? 1 : 0,
-      heroOutfit: (st.heroStyle && st.heroStyle.outfit) || '#3B82F6',
+      heroOutfit: (st.heroStyle && st.heroStyle.outfit) || '#1D4ED8',
       heroHat: (st.heroStyle && st.heroStyle.hat) || 'none',
       ps99Zone: mm.zoneId
     };
@@ -1334,6 +1741,26 @@ window.MmorpgGame = (function () {
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    const mm = getMmoState();
+    const st = hostApi ? hostApi.getState() : {};
+
+    // 0. Player Nameplate + HP Bar above own Knight Hero (Rucoy style!)
+    const pHead = renderer.projectToScreen(player.x, (mm.mountActive ? 4.8 : 3.45), player.z);
+    if (pHead && pHead.visible) {
+      const pName = (st && st.nickname) ? String(st.nickname).slice(0, 18) : 'Герой';
+      ctx.font = 'bold 11px Rubik, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#0F172A';
+      ctx.fillText(pName, pHead.x + 1, pHead.y - 7);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillText(pName, pHead.x, pHead.y - 8);
+      const bw = 54;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(pHead.x - bw / 2, pHead.y - 4, bw, 5);
+      ctx.fillStyle = '#22C55E';
+      ctx.fillRect(pHead.x - bw / 2 + 1, pHead.y - 3, (bw - 2) * Math.max(0, Math.min(1, player.hp / Math.max(1, player.maxHp))), 3);
+    }
 
     // 1. Zone Portal Labels
     for (let i = 1; i < Data.ZONES_MMO.length; i++) {
@@ -1379,7 +1806,7 @@ window.MmorpgGame = (function () {
       remoteList.forEach(rp => {
         const ri = remoteInterp[rp.player_id];
         if (!ri) return;
-        const p = renderer.projectToScreen(ri.x, ri.y + 3.1, ri.z);
+        const p = renderer.projectToScreen(ri.x, ri.y + 3.2, ri.z);
         if (!p || !p.visible) return;
         const nameTxt = String(rp.nickname || 'Игрок').slice(0, 20);
         ctx.font = 'bold 11px Rubik, sans-serif';
@@ -1412,11 +1839,11 @@ window.MmorpgGame = (function () {
   function updateAndRender(dt, timeSec) {
     if (!active || !hostApi) return;
     const renderer = hostApi.getRenderer();
+    const st = hostApi.getState();
     const mm = getMmoState();
     const stats = computeStats();
     const mountDef = Data.getMountDef(mm.equippedMountId);
 
-    // Cooldowns & Regen
     if (player.attackCd > 0) player.attackCd = Math.max(0, player.attackCd - dt);
     if (player.skill1Cd > 0) player.skill1Cd = Math.max(0, player.skill1Cd - dt);
     if (player.skill2Cd > 0) player.skill2Cd = Math.max(0, player.skill2Cd - dt);
@@ -1431,11 +1858,9 @@ window.MmorpgGame = (function () {
       player.hp = Math.min(stats.maxHp, player.hp + stats.maxHp * 0.06 * dt);
     }
 
-    // Skill Cooldown labels
     if ($('mmoSkill1Cd')) $('mmoSkill1Cd').textContent = player.skill1Cd > 0 ? Math.ceil(player.skill1Cd) + 'с' : 'Вихрь';
     if ($('mmoSkill2Cd')) $('mmoSkill2Cd').textContent = player.skill2Cd > 0 ? Math.ceil(player.skill2Cd) + 'с' : 'Метеор';
 
-    // Movement
     let ix = joy.dx, iy = joy.dy;
     if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
@@ -1473,7 +1898,6 @@ window.MmorpgGame = (function () {
       player.z = (player.z / rFrom0) * (W3D.WORLD_RADIUS - 6);
     }
 
-    // Mobs AI & Combat
     for (let i = 0; i < mobs.length; i++) {
       const m = mobs[i];
       if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
@@ -1512,7 +1936,7 @@ window.MmorpgGame = (function () {
               player.mp = stats.maxMp;
               player.x = 0;
               player.z = 8;
-              if (hostApi) hostApi.showToast('Герой восстановлен в Светлой Цитадели!', 'violet');
+              if (hostApi) hostApi.showToast('Герой восстановлен в Центральном Городе!', 'violet');
             }
             updateHud();
           }
@@ -1547,9 +1971,14 @@ window.MmorpgGame = (function () {
     }
 
     hudTick += dt;
+    minimapTick += dt;
     if (hudTick > 0.25) {
       hudTick = 0;
       updateHud();
+    }
+    if (minimapTick > 0.14) {
+      minimapTick = 0;
+      drawMinimap();
     }
 
     // 3D Render
@@ -1565,7 +1994,6 @@ window.MmorpgGame = (function () {
     Mat4.identity(matWorld);
     renderer.drawMesh(worldMesh, matWorld);
 
-    // Draw Mount + Hero + 3D Weapon
     const shadowMesh = hostApi.getShadowMesh();
     if (shadowMesh) {
       Mat4.fromTRS(matTemp, player.x, 0.34, player.z, 0, 0, 0, mm.mountActive ? 1.5 : 1.0, 1, mm.mountActive ? 1.5 : 1.0);
@@ -1590,7 +2018,7 @@ window.MmorpgGame = (function () {
       heroY = player.y + mRig.riderY - 0.55 + gallopBob;
     }
 
-    const heroMeshes = hostApi.getHeroMeshes();
+    const heroMeshes = getMmoHeroRig(getPlayerGearConfig(mm, st));
     if (heroMeshes) {
       const swing = (!mm.mountActive && player.speed > 0.5) ? Math.sin(player.walkCycle) * 0.52 : 0;
       const atkAng = player.swingTimer > 0 ? Math.sin((player.swingTimer / 0.35) * Math.PI) * 1.45 : swing;
@@ -1609,11 +2037,18 @@ window.MmorpgGame = (function () {
       Mat4.multiply(matHB, matHB, matChild);
       renderer.drawMesh(heroMeshes.heroLimbsB, matHB);
 
-      // 3D Weapon attached directly to right hand (heroLimbsA)
+      // 3D Weapon attached directly to right hand
       const wMesh = getWeaponMesh(mm.equippedWeaponTypeId);
-      Mat4.fromTRS(matChild, 0.56, 0.85, 0.28, 1.15, 0, 0, 1.05, 1.05, 1.05);
+      Mat4.fromTRS(matChild, 0.56, 0.96, 0.24, 1.15, 0, 0, 1.05, 1.05, 1.05);
       Mat4.multiply(matWep, matHA, matChild);
       renderer.drawMesh(wMesh, matWep);
+    }
+
+    // Glowing Sword Slash Arc FX
+    if (player.swingTimer > 0 && mobMeshes && mobMeshes.slashArc) {
+      const sc = 0.85 + (1 - player.swingTimer / 0.35) * 0.45;
+      Mat4.fromTRS(matTemp, player.x, heroY + 0.1, player.z, 0, player.yaw + player.swingTimer * 5, 0, sc, 1, sc);
+      renderer.drawMesh(mobMeshes.slashArc, matTemp, 1, stats.weaponType.color);
     }
 
     // AoE Ring FX
@@ -1633,7 +2068,7 @@ window.MmorpgGame = (function () {
         Mat4.fromTRS(matTemp, m.x, 0.33, m.z, 0, 0, 0, m.scale * 1.1, 1, m.scale * 1.1);
         renderer.drawMesh(shadowMesh, matTemp);
       }
-      const bob = m.kind === 'slime' ? Math.abs(Math.sin(timeSec * 3.5 + i)) * 0.25 : 0;
+      const bob = (m.kind === 'slime' || m.kind === 'king_slime') ? Math.abs(Math.sin(timeSec * 3.5 + i)) * 0.25 : 0;
       Mat4.fromTRS(matTemp, m.x, 0.34 + bob, m.z, 0, m.yaw, 0, m.scale, m.scale, m.scale);
       renderer.drawMesh(mesh, matTemp, m.hitFlash > 0 ? 1 : (m.isBoss ? 1 : 0), m.hitFlash > 0 ? '#FFFFFF' : '#E879F9');
 
@@ -1644,7 +2079,6 @@ window.MmorpgGame = (function () {
     }
 
     // Remote MMORPG Players
-    const st = hostApi.getState();
     const remoteList = Online ? Online.getRemotePlayers(st.playerId).filter(rp => rp.game_mode === 'mmorpg') : [];
     if (Online && Online.stepRemoteInterp) {
       Online.stepRemoteInterp(remoteInterp, remoteList, dt, {
@@ -1656,7 +2090,12 @@ window.MmorpgGame = (function () {
       const rp = remoteList[i];
       const ri = remoteInterp[rp.player_id];
       if (!ri) continue;
-      const rHero = hostApi.getRemoteHeroRig(rp.hero_outfit, rp.hero_hat);
+      const rHero = getMmoHeroRig({
+        armorColor: rp.hero_outfit || '#1D4ED8',
+        trimColor: '#38BDF8',
+        helmColor: null,
+        shieldColor: null
+      });
       if (shadowMesh) {
         Mat4.fromTRS(matTemp, ri.x, 0.33, ri.z, 0, 0, 0, 1, 1, 1);
         renderer.drawMesh(shadowMesh, matTemp);

@@ -60,16 +60,16 @@ window.MMORPGData = (function () {
 
   /* ==================== 10 LARGE INTERCONNECTED ZONES (Lv 1..1000) ==================== */
   const ZONES_MMO = [
-    { id: 1,  name: 'Светлая Цитадель',      minLv: 1,   maxLv: 55,   cx: 0,    cz: 0,    r: 58,  col: '#4ADE80', accent: '#93C5FD', mobKind: 'slime',       mobName: 'Луговой слизень',     bossName: 'Король Слизней' },
-    { id: 2,  name: 'Изумрудный Лес',        minLv: 50,  maxLv: 150,  cx: -95,  cz: -45,  r: 68,  col: '#16A34A', accent: '#86EFAC', mobKind: 'wolf',        mobName: 'Лесной гоблин',       bossName: 'Древний Энт' },
-    { id: 3,  name: 'Шепчущие Руины',        minLv: 145, maxLv: 255,  cx: 95,   cz: -45,  r: 68,  col: '#94A3B8', accent: '#FDE047', mobKind: 'skeleton',    mobName: 'Костяной страж',      bossName: 'Лич Руин' },
-    { id: 4,  name: 'Проклятое Болото',      minLv: 250, maxLv: 360,  cx: -145, cz: 75,   r: 72,  col: '#65A30D', accent: '#A855F7', mobKind: 'slime',       mobName: 'Топкий монстр',       bossName: 'Гидра Топей' },
-    { id: 5,  name: 'Ледяные Пики',          minLv: 355, maxLv: 470,  cx: 145,  cz: 75,   r: 72,  col: '#38BDF8', accent: '#E0F2FE', mobKind: 'golem',       mobName: 'Ледяной голем',       bossName: 'Морозный Колосс' },
-    { id: 6,  name: 'Вулканическая Кальдера',minLv: 465, maxLv: 590,  cx: 0,    cz: -145, r: 78,  col: '#EF4444', accent: '#FACC15', mobKind: 'demon',       mobName: 'Огненный беc',        bossName: 'Ифрит Кальдеры' },
-    { id: 7,  name: 'Кристальные Копи',      minLv: 585, maxLv: 710,  cx: -125, cz: -165, r: 74,  col: '#06B6D4', accent: '#F472B6', mobKind: 'golem',       mobName: 'Кристальный страж',   bossName: 'Голем Алмазов' },
-    { id: 8,  name: 'Небесный Бастион',      minLv: 705, maxLv: 830,  cx: 125,  cz: -165, r: 74,  col: '#FBBF24', accent: '#FFFFFF', mobKind: 'skeleton',    mobName: 'Небесный паладин',    bossName: 'Архонт Бури' },
-    { id: 9,  name: 'Разлом Бездны',         minLv: 825, maxLv: 935,  cx: -75,  cz: 175,  r: 76,  col: '#7E22CE', accent: '#FB7185', mobKind: 'demon',       mobName: 'Рыцарь Бездны',       bossName: 'Владыка Тьмы' },
-    { id: 10, name: 'Трон Астрала (Lv1000)', minLv: 930, maxLv: 1000, cx: 75,   cz: 175,  r: 80,  col: '#22D3EE', accent: '#E879F9', mobKind: 'dragon_boss', mobName: 'Астральный драконид', bossName: 'Император Звёзд' }
+    { id: 1,  name: 'Центральный Город',     townName: 'Центральный Город', zoneType: 'town',   minLv: 1,   maxLv: 55,   cx: 0,    cz: 0,    r: 58,  col: '#4ADE80', accent: '#38BDF8', mobKind: 'slime',       bossKind: 'king_slime',  mobName: 'Луговой слизень',     bossName: 'Король Слизней' },
+    { id: 2,  name: 'Западный Город (Лес)',  townName: 'Западный Город',    zoneType: 'town',   minLv: 50,  maxLv: 150,  cx: -95,  cz: -45,  r: 68,  col: '#16A34A', accent: '#86EFAC', mobKind: 'wolf',        bossKind: 'treant',      mobName: 'Лесной волк',         bossName: 'Древний Энт' },
+    { id: 3,  name: 'Восточный Город (Руины)',townName: 'Восточный Город',  zoneType: 'town',   minLv: 145, maxLv: 255,  cx: 95,   cz: -45,  r: 68,  col: '#94A3B8', accent: '#FDE047', mobKind: 'skeleton',    bossKind: 'lich',        mobName: 'Костяной страж',      bossName: 'Лич Руин' },
+    { id: 4,  name: 'Южный Город (Болото)',  townName: 'Южный Город',       zoneType: 'town',   minLv: 250, maxLv: 360,  cx: -145, cz: 75,   r: 72,  col: '#65A30D', accent: '#A855F7', mobKind: 'slime',       bossKind: 'hydra',       mobName: 'Топкий монстр',       bossName: 'Гидра Топей' },
+    { id: 5,  name: 'Ледяные Пики',          townName: 'Форпост Льда',      zoneType: 'normal', minLv: 355, maxLv: 470,  cx: 145,  cz: 75,   r: 72,  col: '#38BDF8', accent: '#E0F2FE', mobKind: 'golem',       bossKind: 'colossus',    mobName: 'Ледяной голем',       bossName: 'Морозный Колосс' },
+    { id: 6,  name: 'Северный Город (Кальдера)',townName: 'Северный Город', zoneType: 'town',   minLv: 465, maxLv: 590,  cx: 0,    cz: -145, r: 78,  col: '#EF4444', accent: '#FACC15', mobKind: 'demon',       bossKind: 'ifrit',       mobName: 'Огненный бес',        bossName: 'Ифрит Кальдеры' },
+    { id: 7,  name: 'Кристальные Копи',      townName: 'Кристальные Копи',  zoneType: 'normal', minLv: 585, maxLv: 710,  cx: -125, cz: -165, r: 74,  col: '#06B6D4', accent: '#F472B6', mobKind: 'golem',       bossKind: 'colossus',    mobName: 'Кристальный страж',   bossName: 'Голем Алмазов' },
+    { id: 8,  name: 'Небесный Бастион (ПвП)',townName: 'ПвП Зона',          zoneType: 'pvp',    minLv: 705, maxLv: 830,  cx: 125,  cz: -165, r: 74,  col: '#FBBF24', accent: '#EF4444', mobKind: 'skeleton',    bossKind: 'archon',      mobName: 'Небесный паладин',    bossName: 'Архонт Бури' },
+    { id: 9,  name: 'Разлом Бездны',         townName: 'Разлом Бездны',     zoneType: 'normal', minLv: 825, maxLv: 935,  cx: -75,  cz: 175,  r: 76,  col: '#7E22CE', accent: '#FB7185', mobKind: 'demon',       bossKind: 'ifrit',       mobName: 'Рыцарь Бездны',       bossName: 'Владыка Тьмы' },
+    { id: 10, name: 'Трон Астрала (Lv1000)', townName: 'Трон Астрала',      zoneType: 'pvp',    minLv: 930, maxLv: 1000, cx: 75,   cz: 175,  r: 80,  col: '#22D3EE', accent: '#E879F9', mobKind: 'dragon_boss', bossKind: 'dragon_boss', mobName: 'Астральный драконид', bossName: 'Император Звёзд' }
   ];
 
   /* ==================== GENERATE EXACTLY 580 UNIQUE ITEMS ==================== */

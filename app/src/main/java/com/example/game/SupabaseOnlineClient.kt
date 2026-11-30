@@ -117,9 +117,9 @@ class SupabaseOnlineClient {
 
         val nickname = sanitizeText(input.optString("nickname", "Игрок"), 20, "Игрок")
         val gameMode = input.optString("gameMode", "hub").let { if (it in allowedModes) it else "hub" }
-        val x = input.optDouble("x", 0.0).let { if (it.isFinite()) it.coerceIn(-340.0, 340.0) else 0.0 }
+        val x = input.optDouble("x", 0.0).let { if (it.isFinite()) it.coerceIn(-450.0, 450.0) else 0.0 }
         val y = input.optDouble("y", 0.25).let { if (it.isFinite()) it.coerceIn(-10.0, 140.0) else 0.25 }
-        val z = input.optDouble("z", 22.0).let { if (it.isFinite()) it.coerceIn(-340.0, 340.0) else 22.0 }
+        val z = input.optDouble("z", 22.0).let { if (it.isFinite()) it.coerceIn(-450.0, 450.0) else 22.0 }
         val yaw = input.optDouble("yaw", 0.0).let { if (it.isFinite()) it else 0.0 }
         val petId = sanitizeText(input.optString("petId", "starter_cat"), 32, "starter_cat")
         val petNeon = input.optInt("petNeon", 0).coerceIn(0, 2)
