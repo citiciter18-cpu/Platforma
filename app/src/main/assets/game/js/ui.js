@@ -146,9 +146,12 @@ window.GameUI = (function () {
   function updateOnlineBadges() {
     if (!Online) return;
     const status = Online.getStatus();
-    const label = status.connected
-      ? `Онлайн: ${Math.max(1, status.onlineCount)}`
-      : (status.configured ? 'Подключение...' : 'Офлайн');
+    let label = 'Офлайн';
+    if (status.connected) {
+      label = `Онлайн: ${Math.max(1, status.onlineCount)}`;
+    } else if (status.configured) {
+      label = status.error ? `Ошибка (${status.error.replace('http_', '')})` : 'Подключение...';
+    }
     const hubEl = $('hubOnlineLabel');
     const hudEl = $('hudOnlineCount');
     const psEl = $('ps99OnlineCount');
@@ -174,19 +177,19 @@ window.GameUI = (function () {
     } else if (status.configured) {
       banner.classList.add('is-offline');
       if (status.error === 'http_403_secret_key' || status.error === 'http_401_secret_key' || (status.usingBridge && status.keyKind === 'secret')) {
-        banner.textContent = 'В Secrets вставлен sb_secret_ ключ! Замени SUPABASE_ANON_KEY на Publishable (sb_publishable_...) или выполни обновлённый supabase_schema.sql.';
+        banner.textContent = 'Используется sb_secret_ ключ! Замени его на Publishable (sb_publishable_...) или выполни обновлённый supabase_schema.sql.';
       } else if (status.error === 'http_401' || status.error === 'http_403') {
         banner.textContent = 'Supabase подключён, но нет прав доступа (401/403) — выполни обновлённый supabase_schema.sql в SQL Editor.';
       } else if (status.error === 'http_404') {
         banner.textContent = 'Таблицы Supabase ещё не созданы (404) — выполни supabase_schema.sql в Supabase SQL Editor.';
       } else if (status.error && status.error !== 'offline') {
-        banner.textContent = `Подключение к Supabase (${status.error})... Проверь интернет или выполни supabase_schema.sql.`;
+        banner.textContent = `Ошибка подключения (${status.error}) — проверь URL/Publishable ключ или интернет.`;
       } else {
-        banner.textContent = 'Подключение к Supabase... Проверь интернет или ключи ниже.';
+        banner.textContent = 'Подключение к Supabase...';
       }
-    } else if (!status.usingBridge) {
+    } else if (!status.nativeBridge) {
       banner.classList.add('is-offline');
-      banner.textContent = 'В этой сборке не заданы ключи Secrets — собери APK со своими Secrets или вставь URL и Publishable Key ниже.';
+      banner.textContent = 'В браузере / Telegram Mini App ключи не найдены — вставь Supabase URL и Publishable Key ниже или добавь ?sb_url=...&sb_key=... в ссылку.';
     } else {
       banner.classList.add('is-offline');
       banner.textContent = 'Офлайн режим — добавь SUPABASE_URL и SUPABASE_ANON_KEY (Publishable Key) в Secrets.';

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Игровой Портал</title>
+  <script>
+    (function () {
+      var target = 'app/src/main/assets/game/index.html' + (window.location.search || '') + (window.location.hash || '');
+      window.location.replace(target);
+    })();
+  </script>
+</head>
+<body>
+  <p>Переход в игру... <a href="app/src/main/assets/game/index.html">Открыть игру</a></p>
+</body>
+</html>

@@ -4,7 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Мега Драйв 3D</title>
-  <link rel="stylesheet" href="css/style.css?v=19" />
+  <link rel="stylesheet" href="css/style.css?v=20" />
+  <script>
+    (function () {
+      if (window.location && /^https?:$/i.test(window.location.protocol)) {
+        var s = document.createElement('script');
+        s.src = 'https://telegram.org/js/telegram-web-app.js';
+        s.async = true;
+        s.onload = function () {
+          try {
+            if (window.Telegram && window.Telegram.WebApp) {
+              window.Telegram.WebApp.ready();
+              window.Telegram.WebApp.expand();
+            }
+          } catch (e) {}
+        };
+        document.head.appendChild(s);
+      }
+    })();
+  </script>
 </head>
 <body>
   <div id="app">
@@ -1156,21 +1174,21 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=19"></script>
-  <script src="js/data.js?v=19"></script>
-  <script src="js/audio.js?v=19"></script>
-  <script src="js/engine3d.js?v=19"></script>
-  <script src="js/world3d.js?v=19"></script>
-  <script src="js/online.js?v=19"></script>
-  <script src="js/ps99_data.js?v=19"></script>
-  <script src="js/ps99_world3d.js?v=19"></script>
-  <script src="js/ps99.js?v=19"></script>
-  <script src="js/gorilla_world3d.js?v=19"></script>
-  <script src="js/gorilla.js?v=19"></script>
-  <script src="js/drive_world3d.js?v=19"></script>
-  <script src="js/drive.js?v=19"></script>
-  <script src="js/hud_editor.js?v=19"></script>
-  <script src="js/ui.js?v=19"></script>
-  <script src="js/game.js?v=19"></script>
+  <script src="js/icons.js?v=20"></script>
+  <script src="js/data.js?v=20"></script>
+  <script src="js/audio.js?v=20"></script>
+  <script src="js/engine3d.js?v=20"></script>
+  <script src="js/world3d.js?v=20"></script>
+  <script src="js/online.js?v=20"></script>
+  <script src="js/ps99_data.js?v=20"></script>
+  <script src="js/ps99_world3d.js?v=20"></script>
+  <script src="js/ps99.js?v=20"></script>
+  <script src="js/gorilla_world3d.js?v=20"></script>
+  <script src="js/gorilla.js?v=20"></script>
+  <script src="js/drive_world3d.js?v=20"></script>
+  <script src="js/drive.js?v=20"></script>
+  <script src="js/hud_editor.js?v=20"></script>
+  <script src="js/ui.js?v=20"></script>
+  <script src="js/game.js?v=20"></script>
 </body>
 </html>

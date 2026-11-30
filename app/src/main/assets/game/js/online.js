@@ -29,6 +29,8 @@ window.SupabaseOnline = (function () {
   let payloadProvider = null;
 
   let preferBrowserOverride = false;
+  let memBrowserConfig = { url: '', key: '' };
+  let lastConfigSource = 'none';
 
   function hasBridge() {
     return !!(window.AndroidBridge && typeof window.AndroidBridge.isSupabaseConfigured === 'function');
@@ -63,9 +65,16 @@ window.SupabaseOnline = (function () {
     return hasBridge();
   }
 
+  function stripQuotesAndSpaces(raw) {
+    return String(raw || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
+  }
+
   function normalizeUrl(raw) {
-    const clean = String(raw || '').trim().replace(/\/+$/, '');
+    let clean = stripQuotesAndSpaces(raw).replace(/\/+$/, '');
     if (!clean || clean.includes('YOUR_SUPABASE_URL')) return '';
+    if (!/^https?:\/\//i.test(clean) && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(clean)) {
+      clean = 'https://' + clean;
+    }
     try {
       const u = new URL(clean);
       if (u.protocol !== 'https:') return '';
@@ -76,36 +85,63 @@ window.SupabaseOnline = (function () {
   }
 
   function normalizeKey(raw) {
-    const clean = String(raw || '').trim();
+    const clean = stripQuotesAndSpaces(raw);
     if (!clean || clean.includes('YOUR_SUPABASE_ANON_KEY') || clean.length < 16) return '';
     return clean;
   }
 
+  function extractParamsFromLocation() {
+    const sources = [];
+    if (typeof window !== 'undefined' && window.location) {
+      if (window.location.search) sources.push(window.location.search);
+      if (window.location.hash) {
+        const rawHash = window.location.hash.replace(/^#/, '');
+        const qIdx = rawHash.indexOf('?');
+        sources.push(qIdx >= 0 ? rawHash.slice(qIdx) : rawHash);
+      }
+    }
+    for (let i = 0; i < sources.length; i++) {
+      try {
+        const sp = new URLSearchParams(sources[i]);
+        const qUrl = normalizeUrl(sp.get('sb_url') || sp.get('supabase_url'));
+        const qKey = normalizeKey(sp.get('sb_key') || sp.get('supabase_key'));
+        if (qUrl && qKey && !qKey.startsWith('sb_secret_')) {
+          return { url: qUrl, key: qKey };
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
   function readBrowserConfig() {
+    const fromLoc = extractParamsFromLocation();
+    if (fromLoc) {
+      memBrowserConfig = { url: fromLoc.url, key: fromLoc.key };
+      lastConfigSource = 'url';
+      try {
+        localStorage.setItem(LS_URL, fromLoc.url);
+        localStorage.setItem(LS_KEY, fromLoc.key);
+      } catch (e2) {}
+      return { url: fromLoc.url, key: fromLoc.key };
+    }
+    if (memBrowserConfig.url && memBrowserConfig.key) {
+      lastConfigSource = 'memory';
+      return { url: memBrowserConfig.url, key: memBrowserConfig.key };
+    }
     let url = '';
     let key = '';
     try {
       url = normalizeUrl(localStorage.getItem(LS_URL));
       key = normalizeKey(localStorage.getItem(LS_KEY));
+      if (key && key.startsWith('sb_secret_')) key = '';
     } catch (e) {}
-
-    // Allow optional one-time URL params (?sb_url=...&sb_key=...) in browser mode
-    if ((!url || !key) && typeof window !== 'undefined' && window.location && window.location.search) {
-      try {
-        const sp = new URLSearchParams(window.location.search);
-        const qUrl = normalizeUrl(sp.get('sb_url'));
-        const qKey = normalizeKey(sp.get('sb_key'));
-        if (qUrl && qKey) {
-          url = qUrl;
-          key = qKey;
-          try {
-            localStorage.setItem(LS_URL, url);
-            localStorage.setItem(LS_KEY, key);
-          } catch (e2) {}
-        }
-      } catch (e) {}
+    if (url && key) {
+      memBrowserConfig = { url, key };
+      lastConfigSource = 'storage';
+      return { url, key };
     }
-    return { url, key };
+    lastConfigSource = 'none';
+    return { url: '', key: '' };
   }
 
   function getBrowserConfig() {
@@ -120,6 +156,8 @@ window.SupabaseOnline = (function () {
     if (key.startsWith('sb_secret_')) {
       return { ok: false, msg: 'Нужен Publishable (sb_publishable_...) или anon ключ, а не sb_secret_!' };
     }
+    memBrowserConfig = { url, key };
+    lastConfigSource = 'manual';
     try {
       localStorage.setItem(LS_URL, url);
       localStorage.setItem(LS_KEY, key);
@@ -136,6 +174,8 @@ window.SupabaseOnline = (function () {
   }
 
   function clearBrowserConfig() {
+    memBrowserConfig = { url: '', key: '' };
+    lastConfigSource = 'none';
     try {
       localStorage.removeItem(LS_URL);
       localStorage.removeItem(LS_KEY);
@@ -627,14 +667,17 @@ window.SupabaseOnline = (function () {
 
   function getStatus() {
     const diag = getBridgeDiagnostic();
+    const bridgeActive = useBridge();
+    const configured = isConfigured();
     return {
       nativeBridge: hasBridge(),
-      usingBridge: useBridge(),
-      configured: isConfigured(),
+      usingBridge: bridgeActive,
+      configured: configured,
       connected: lastConnected,
       onlineCount: remotePlayers.length,
       error: lastError,
-      keyKind: diag.keyKind || 'empty'
+      keyKind: diag.keyKind || 'empty',
+      configSource: bridgeActive ? 'bridge' : lastConfigSource
     };
   }
 
