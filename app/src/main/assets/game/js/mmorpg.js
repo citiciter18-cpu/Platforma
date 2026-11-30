@@ -166,7 +166,9 @@ window.MmorpgGame = (function () {
   function makeMobStat(zone, isBoss, idx) {
     const lv = isBoss
       ? zone.maxLv
-      : Math.max(zone.minLv, Math.min(zone.maxLv, Math.round(zone.minLv + ((zone.maxLv - zone.minLv) * ((idx % 4) + 0.5)) / 4)));
+      : idx === 0
+        ? zone.minLv
+        : Math.max(zone.minLv, Math.min(zone.maxLv, Math.round(zone.minLv + ((zone.maxLv - zone.minLv) * (idx % 4)) / 4)));
     const hpScale = Math.round(80 + lv * 52 + Math.pow(lv, 1.38) * 2.8);
     const maxHp = isBoss ? Math.round(hpScale * 4.4) : hpScale;
     const dmg = Math.max(5, Math.round((8 + lv * 3.1) * (isBoss ? 1.85 : 1.0)));
@@ -988,6 +990,30 @@ window.MmorpgGame = (function () {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
+    cv.style.cursor = 'pointer';
+    cv.title = 'Нажми на зону на карте для телепорта';
+    cv.addEventListener('click', e => {
+      const rect = cv.getBoundingClientRect();
+      const px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * w;
+      const py = ((e.clientY - rect.top) / Math.max(1, rect.height)) * h;
+      let nearest = null;
+      let bestD = Infinity;
+      Data.ZONES_MMO.forEach(z => {
+        const zx = cx + z.cx * sc;
+        const zy = cy + z.cz * sc;
+        const d = Math.hypot(px - zx, py - zy);
+        if (d < Math.max(24, z.r * sc * 0.85) && d < bestD) {
+          bestD = d;
+          nearest = z;
+        }
+      });
+      if (nearest) {
+        if (Audio.playClick) Audio.playClick();
+        teleportToZone(nearest.id);
+        closeSubModal();
+      }
+    });
+
     body.appendChild(mapWrap);
 
     const list = document.createElement('div');
@@ -1198,9 +1224,22 @@ window.MmorpgGame = (function () {
     if ($('btnMmoDash')) $('btnMmoDash').addEventListener('click', triggerDash);
 
     window.addEventListener('keydown', e => {
+      const t = e.target;
+      const isTyping = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      if (isTyping) {
+        if (e.code === 'Escape') {
+          const bd = $('mmorpgSubBackdrop');
+          if (bd && !bd.classList.contains('hidden')) closeSubModal();
+        }
+        return;
+      }
       keys[e.code] = true;
       if (!active) return;
-      if (e.code === 'Space') triggerBasicAttack();
+      if (e.code === 'Escape') {
+        const bd = $('mmorpgSubBackdrop');
+        if (bd && !bd.classList.contains('hidden')) { closeSubModal(); return; }
+      }
+      if (e.code === 'Space') { e.preventDefault(); triggerBasicAttack(); }
       if (e.code === 'Digit1') triggerWhirlwindSkill();
       if (e.code === 'Digit2') triggerMeteorSkill();
       if (e.code === 'KeyQ') triggerHealPotion();
@@ -1216,8 +1255,10 @@ window.MmorpgGame = (function () {
   }
 
   function start() {
-    active = true;
+    const scr = $('mmorpgScreen');
+    if (scr) scr.classList.remove('hidden');
     const renderer = hostApi.getRenderer();
+    if (renderer && renderer.resize) renderer.resize();
     if (!worldMesh) worldMesh = W3D.buildLargeMap(renderer);
     if (!mobMeshes) mobMeshes = W3D.buildMobMeshes(renderer);
     if (mobs.length === 0) populateWorldMobs();
@@ -1231,6 +1272,7 @@ window.MmorpgGame = (function () {
     player.hp = stats.maxHp;
     player.maxMp = stats.maxMp;
     player.mp = stats.maxMp;
+    active = true;
     bindEvents();
     updateHud();
   }
@@ -1239,6 +1281,9 @@ window.MmorpgGame = (function () {
     active = false;
     joy.active = false; joy.dx = 0; joy.dy = 0;
     camDrag.active = false;
+    Object.keys(keys).forEach(k => { keys[k] = false; });
+    const scr = $('mmorpgScreen');
+    if (scr) scr.classList.add('hidden');
     closeSubModal();
   }
 
@@ -1523,7 +1568,7 @@ window.MmorpgGame = (function () {
     // Draw Mount + Hero + 3D Weapon
     const shadowMesh = hostApi.getShadowMesh();
     if (shadowMesh) {
-      Mat4.fromTRS(matTemp, player.x, 0.25, player.z, 0, 0, 0, mm.mountActive ? 1.5 : 1.0, 1, mm.mountActive ? 1.5 : 1.0);
+      Mat4.fromTRS(matTemp, player.x, 0.34, player.z, 0, 0, 0, mm.mountActive ? 1.5 : 1.0, 1, mm.mountActive ? 1.5 : 1.0);
       renderer.drawMesh(shadowMesh, matTemp);
     }
 
@@ -1548,33 +1593,33 @@ window.MmorpgGame = (function () {
     const heroMeshes = hostApi.getHeroMeshes();
     if (heroMeshes) {
       const swing = (!mm.mountActive && player.speed > 0.5) ? Math.sin(player.walkCycle) * 0.52 : 0;
+      const atkAng = player.swingTimer > 0 ? Math.sin((player.swingTimer / 0.35) * Math.PI) * 1.45 : swing;
       Mat4.fromTRS(matTemp, player.x, heroY, player.z, 0, player.yaw, 0, 1, 1, 1);
       renderer.drawMesh(heroMeshes.heroMesh, matTemp);
 
-      Mat4.fromTRS(matChild, 0, 0.9, 0, swing, 0, 0, 1, 1, 1);
+      Mat4.fromTRS(matChild, 0, 0.9, 0, atkAng, 0, 0, 1, 1, 1);
       Mat4.multiply(matHA, matTemp, matChild);
       Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
       Mat4.multiply(matHA, matHA, matChild);
       renderer.drawMesh(heroMeshes.heroLimbsA, matHA);
 
-      const atkAng = player.swingTimer > 0 ? Math.sin((player.swingTimer / 0.35) * Math.PI) * 1.45 : -swing;
-      Mat4.fromTRS(matChild, 0, 0.9, 0, atkAng, 0, 0, 1, 1, 1);
+      Mat4.fromTRS(matChild, 0, 0.9, 0, -swing, 0, 0, 1, 1, 1);
       Mat4.multiply(matHB, matTemp, matChild);
       Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
       Mat4.multiply(matHB, matHB, matChild);
       renderer.drawMesh(heroMeshes.heroLimbsB, matHB);
 
-      // 3D Weapon attached to right hand
+      // 3D Weapon attached directly to right hand (heroLimbsA)
       const wMesh = getWeaponMesh(mm.equippedWeaponTypeId);
-      Mat4.fromTRS(matChild, 0.72, 1.28, 0.45, 1.1 + atkAng, 0, 0, 1.05, 1.05, 1.05);
-      Mat4.multiply(matWep, matTemp, matChild);
+      Mat4.fromTRS(matChild, 0.56, 0.85, 0.28, 1.15, 0, 0, 1.05, 1.05, 1.05);
+      Mat4.multiply(matWep, matHA, matChild);
       renderer.drawMesh(wMesh, matWep);
     }
 
     // AoE Ring FX
     if (player.aoeFxTimer > 0 && mobMeshes && mobMeshes.aoeRing) {
       const s = player.aoeFxScale * (1.25 - player.aoeFxTimer);
-      Mat4.fromTRS(matTemp, player.aoeFxX, 0.4, player.aoeFxZ, 0, timeSec * 7, 0, s, 1, s);
+      Mat4.fromTRS(matTemp, player.aoeFxX, 0.45, player.aoeFxZ, 0, timeSec * 7, 0, s, 1, s);
       renderer.drawMesh(mobMeshes.aoeRing, matTemp, 1, '#38BDF8');
     }
 
@@ -1585,15 +1630,15 @@ window.MmorpgGame = (function () {
       if (Math.hypot(m.x - player.x, m.z - player.z) > 95) continue;
       const mesh = mobMeshes[m.kind] || mobMeshes.slime;
       if (shadowMesh) {
-        Mat4.fromTRS(matTemp, m.x, 0.24, m.z, 0, 0, 0, m.scale * 1.1, 1, m.scale * 1.1);
+        Mat4.fromTRS(matTemp, m.x, 0.33, m.z, 0, 0, 0, m.scale * 1.1, 1, m.scale * 1.1);
         renderer.drawMesh(shadowMesh, matTemp);
       }
       const bob = m.kind === 'slime' ? Math.abs(Math.sin(timeSec * 3.5 + i)) * 0.25 : 0;
-      Mat4.fromTRS(matTemp, m.x, 0.25 + bob, m.z, 0, m.yaw, 0, m.scale, m.scale, m.scale);
+      Mat4.fromTRS(matTemp, m.x, 0.34 + bob, m.z, 0, m.yaw, 0, m.scale, m.scale, m.scale);
       renderer.drawMesh(mesh, matTemp, m.hitFlash > 0 ? 1 : (m.isBoss ? 1 : 0), m.hitFlash > 0 ? '#FFFFFF' : '#E879F9');
 
       if (m.uid === targetMobUid && mobMeshes.targetRing) {
-        Mat4.fromTRS(matTemp, m.x, 0.3, m.z, 0, timeSec * 2.5, 0, m.scale, 1, m.scale);
+        Mat4.fromTRS(matTemp, m.x, 0.36, m.z, 0, timeSec * 2.5, 0, m.scale, 1, m.scale);
         renderer.drawMesh(mobMeshes.targetRing, matTemp, 1, '#EF4444');
       }
     }
@@ -1613,7 +1658,7 @@ window.MmorpgGame = (function () {
       if (!ri) continue;
       const rHero = hostApi.getRemoteHeroRig(rp.hero_outfit, rp.hero_hat);
       if (shadowMesh) {
-        Mat4.fromTRS(matTemp, ri.x, 0.25, ri.z, 0, 0, 0, 1, 1, 1);
+        Mat4.fromTRS(matTemp, ri.x, 0.33, ri.z, 0, 0, 0, 1, 1, 1);
         renderer.drawMesh(shadowMesh, matTemp);
       }
       Mat4.fromTRS(matTemp, ri.x, ri.y, ri.z, 0, ri.yaw, 0, 1, 1, 1);

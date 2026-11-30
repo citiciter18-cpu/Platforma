@@ -276,20 +276,55 @@ window.GameUI = (function () {
           row.appendChild(main);
           row.appendChild(stat);
           if (!isSelf && Online && Online.sendFriendRequest) {
-            const addBtn = document.createElement('button');
-            addBtn.type = 'button';
-            addBtn.className = 'btn-game btn-green';
-            addBtn.textContent = 'В друзья';
-            addBtn.style.minHeight = '32px';
-            addBtn.style.padding = '4px 10px';
-            addBtn.style.fontSize = '11px';
-            addBtn.addEventListener('click', () => {
-              window.GameAudio.playClick();
-              const res = Online.sendFriendRequest(st.playerId, st.nickname || 'Игрок', p.player_id);
-              if (res && !res.ok) showToast(res.msg, 'violet');
-              else showToast('Отправляем заявку в друзья...', 'gold');
-            });
-            row.appendChild(addBtn);
+            const friendsArr = Online.getFriends ? (Online.getFriends() || []) : [];
+            const existingRel = friendsArr.find(f =>
+              (f.requester_id === st.playerId && f.target_id === p.player_id) ||
+              (f.target_id === st.playerId && f.requester_id === p.player_id)
+            );
+            if (existingRel && existingRel.status === 'accepted') {
+              const dmBtn = document.createElement('button');
+              dmBtn.type = 'button';
+              dmBtn.className = 'btn-game btn-blue';
+              dmBtn.textContent = 'ЛС';
+              dmBtn.style.minHeight = '32px';
+              dmBtn.style.padding = '4px 10px';
+              dmBtn.style.fontSize = '11px';
+              dmBtn.addEventListener('click', () => {
+                window.GameAudio.playClick();
+                selectedFriendId = p.player_id;
+                selectedFriendNick = p.nickname || 'Игрок';
+                openModal('friends');
+              });
+              row.appendChild(dmBtn);
+            } else if (existingRel && existingRel.status === 'pending') {
+              const pendBtn = document.createElement('button');
+              pendBtn.type = 'button';
+              pendBtn.className = 'btn-game btn-purple';
+              pendBtn.textContent = existingRel.target_id === st.playerId ? 'Заявка вам' : 'Заявка';
+              pendBtn.style.minHeight = '32px';
+              pendBtn.style.padding = '4px 10px';
+              pendBtn.style.fontSize = '11px';
+              pendBtn.addEventListener('click', () => {
+                window.GameAudio.playClick();
+                openModal('friends');
+              });
+              row.appendChild(pendBtn);
+            } else {
+              const addBtn = document.createElement('button');
+              addBtn.type = 'button';
+              addBtn.className = 'btn-game btn-green';
+              addBtn.textContent = 'В друзья';
+              addBtn.style.minHeight = '32px';
+              addBtn.style.padding = '4px 10px';
+              addBtn.style.fontSize = '11px';
+              addBtn.addEventListener('click', () => {
+                window.GameAudio.playClick();
+                const res = Online.sendFriendRequest(st.playerId, st.nickname || 'Игрок', p.player_id);
+                if (res && !res.ok) showToast(res.msg, 'violet');
+                else showToast('Отправляем заявку в друзья...', 'gold');
+              });
+              row.appendChild(addBtn);
+            }
           }
           container.appendChild(row);
         });
@@ -629,15 +664,22 @@ window.GameUI = (function () {
         }
       });
       Online.on('dmSent', data => {
+        const inp = $('friendDmInput');
         if (data && data.ok) {
           window.GameAudio.playClick();
+          if (inp) inp.dataset.lastDraft = '';
           renderFriendDmThread();
         } else {
+          if (inp && !inp.value && inp.dataset.lastDraft) {
+            inp.value = inp.dataset.lastDraft;
+          }
           const err = (data && data.error) || '';
           showToast(
             err === 'http_404' || err === 'http_403'
               ? 'Выполни обновлённый supabase_schema.sql (таблица private_messages)!'
-              : 'Не удалось отправить личное сообщение',
+              : err === 'not_configured'
+                ? 'Сначала подключи Supabase!'
+                : 'Не удалось отправить личное сообщение',
             'violet'
           );
         }
@@ -645,6 +687,12 @@ window.GameUI = (function () {
     }
 
     // Friends & Private DMs Modal Controls
+    if ($('btnFriendsOpenOnline')) {
+      $('btnFriendsOpenOnline').addEventListener('click', () => {
+        window.GameAudio.playClick();
+        openModal('online');
+      });
+    }
     const submitAddFriend = () => {
       if (!Online || !Online.sendFriendRequest) return;
       const inp = $('friendAddInput');
@@ -666,17 +714,23 @@ window.GameUI = (function () {
     }
     const submitDm = () => {
       if (!Online || !Online.sendPrivateMessage) return;
+      if (!Online.isConfigured()) {
+        showToast('Сначала подключи Supabase в разделе «Онлайн»!', 'violet');
+        return;
+      }
       if (!selectedFriendId) {
-        showToast('Сначала выбери друга слева!', 'violet');
+        showToast('Сначала добавь друга и выбери его слева!', 'violet');
         return;
       }
       const inp = $('friendDmInput');
+      const rawMsg = inp ? inp.value : '';
       const st = gameApi.getState();
-      const res = Online.sendPrivateMessage(st.playerId, st.nickname || 'Игрок', selectedFriendId, inp ? inp.value : '');
+      const res = Online.sendPrivateMessage(st.playerId, st.nickname || 'Игрок', selectedFriendId, rawMsg);
       if (res && !res.ok) {
         showToast(res.msg, 'violet');
-      } else {
-        if (inp) inp.value = '';
+      } else if (inp) {
+        inp.dataset.lastDraft = rawMsg;
+        inp.value = '';
       }
     };
     if ($('btnSendDm')) $('btnSendDm').addEventListener('click', submitDm);
@@ -940,12 +994,20 @@ window.GameUI = (function () {
     const box = $('friendDmMessages');
     if (!box || !titleEl || !gameApi) return;
     const st = gameApi.getState();
+    const rawFriends = (Online && Online.getFriends ? Online.getFriends() : []) || [];
+    const acceptedCount = rawFriends.filter(f => f && f.status === 'accepted').length;
     if (!selectedFriendId) {
-      titleEl.textContent = 'Выбери друга для переписки в ЛС';
+      titleEl.textContent = acceptedCount > 0 ? 'Выбери друга для переписки в ЛС' : 'Личные сообщения (ЛС)';
       box.replaceChildren();
       const empty = document.createElement('div');
       empty.className = 'dm-msg-empty';
-      empty.textContent = 'Нажми на друга слева, чтобы открыть личные сообщения.';
+      if (Online && !Online.isConfigured()) {
+        empty.textContent = 'Сначала подключи Supabase в окне «Онлайн», чтобы писать в ЛС.';
+      } else if (acceptedCount === 0) {
+        empty.textContent = 'Пока нет друзей. Добавь игрока по ID/нику сверху или прими входящую заявку слева!';
+      } else {
+        empty.textContent = 'Нажми на друга слева, чтобы открыть личные сообщения.';
+      }
       box.appendChild(empty);
       return;
     }
@@ -973,9 +1035,34 @@ window.GameUI = (function () {
   function renderFriendsModal() {
     if (!gameApi || !Online) return;
     const st = gameApi.getState();
+    const sbNotice = $('friendsSupabaseNotice');
+    if (sbNotice) sbNotice.classList.toggle('hidden', Online.isConfigured());
+
     const raw = (Online.getFriends ? Online.getFriends() : []) || [];
     const incoming = raw.filter(f => f.status === 'pending' && f.target_id === st.playerId);
     const friendsAndPending = raw.filter(f => !(f.status === 'pending' && f.target_id === st.playerId));
+    const accepted = friendsAndPending.filter(f => f.status === 'accepted');
+
+    const prevSelected = selectedFriendId;
+    if (accepted.length === 0) {
+      selectedFriendId = '';
+      selectedFriendNick = '';
+    } else {
+      const curMatch = accepted.find(rel => {
+        const oid = rel.requester_id === st.playerId ? rel.target_id : rel.requester_id;
+        return oid === selectedFriendId;
+      });
+      if (!curMatch) {
+        const first = accepted[0];
+        selectedFriendId = first.requester_id === st.playerId ? first.target_id : first.requester_id;
+        selectedFriendNick = (first.requester_id === st.playerId ? first.target_nick : first.requester_nick) || 'Игрок';
+      } else {
+        selectedFriendNick = (curMatch.requester_id === st.playerId ? curMatch.target_nick : curMatch.requester_nick) || selectedFriendNick;
+      }
+      if (selectedFriendId && selectedFriendId !== prevSelected) {
+        Online.fetchPrivateMessages(st.playerId, selectedFriendId);
+      }
+    }
 
     const incSec = $('friendsIncomingSection');
     const incList = $('friendsIncomingList');

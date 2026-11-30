@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Мега Драйв 3D</title>
-  <link rel="stylesheet" href="css/style.css?v=24" />
+  <link rel="stylesheet" href="css/style.css?v=25" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -1047,6 +1047,10 @@
           </button>
         </div>
         <div class="friends-body">
+          <div id="friendsSupabaseNotice" class="friends-sb-notice hidden">
+            <span>Supabase не подключён — для друзей и ЛС нужно подключение</span>
+            <button id="btnFriendsOpenOnline" type="button" class="btn-game btn-blue" style="min-height:30px;padding:4px 10px;font-size:11px;">Подключить</button>
+          </div>
           <div class="friends-add-bar">
             <input id="friendAddInput" type="text" maxlength="48" placeholder="Введи ID игрока или точный ник..." aria-label="ID или никнейм друга" />
             <button id="btnAddFriendByQuery" class="btn-game btn-green">Добавить</button>
@@ -1068,7 +1072,7 @@
               <div id="friendDmTitle" class="friend-dm-header">Выбери друга для переписки в ЛС</div>
               <div id="friendDmMessages" class="friend-dm-messages"></div>
               <div class="online-chat-input-row">
-                <input id="friendDmInput" type="text" maxlength="240" placeholder="Написать личное сообщение..." aria-label="Личное сообщение" />
+                <input id="friendDmInput" type="text" maxlength="200" placeholder="Написать личное сообщение..." aria-label="Личное сообщение" />
                 <button id="btnSendDm" class="btn-game btn-blue">
                   <span class="svg-ic ic-xs" data-icon="send"></span>
                   <span>Отправить</span>
@@ -1403,24 +1407,24 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=24"></script>
-  <script src="js/data.js?v=24"></script>
-  <script src="js/audio.js?v=24"></script>
-  <script src="js/engine3d.js?v=24"></script>
-  <script src="js/world3d.js?v=24"></script>
-  <script src="js/online.js?v=24"></script>
-  <script src="js/ps99_data.js?v=24"></script>
-  <script src="js/ps99_world3d.js?v=24"></script>
-  <script src="js/ps99.js?v=24"></script>
-  <script src="js/gorilla_world3d.js?v=24"></script>
-  <script src="js/gorilla.js?v=24"></script>
-  <script src="js/drive_world3d.js?v=24"></script>
-  <script src="js/drive.js?v=24"></script>
-  <script src="js/mmorpg_data.js?v=24"></script>
-  <script src="js/mmorpg_world3d.js?v=24"></script>
-  <script src="js/mmorpg.js?v=24"></script>
-  <script src="js/hud_editor.js?v=24"></script>
-  <script src="js/ui.js?v=24"></script>
-  <script src="js/game.js?v=24"></script>
+  <script src="js/icons.js?v=25"></script>
+  <script src="js/data.js?v=25"></script>
+  <script src="js/audio.js?v=25"></script>
+  <script src="js/engine3d.js?v=25"></script>
+  <script src="js/world3d.js?v=25"></script>
+  <script src="js/online.js?v=25"></script>
+  <script src="js/ps99_data.js?v=25"></script>
+  <script src="js/ps99_world3d.js?v=25"></script>
+  <script src="js/ps99.js?v=25"></script>
+  <script src="js/gorilla_world3d.js?v=25"></script>
+  <script src="js/gorilla.js?v=25"></script>
+  <script src="js/drive_world3d.js?v=25"></script>
+  <script src="js/drive.js?v=25"></script>
+  <script src="js/mmorpg_data.js?v=25"></script>
+  <script src="js/mmorpg_world3d.js?v=25"></script>
+  <script src="js/mmorpg.js?v=25"></script>
+  <script src="js/hud_editor.js?v=25"></script>
+  <script src="js/ui.js?v=25"></script>
+  <script src="js/game.js?v=25"></script>
 </body>
 </html>

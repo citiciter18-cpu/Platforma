@@ -8,14 +8,14 @@ window.MMORPGWorld3D = (function () {
   function buildLargeMap(renderer) {
     const mb = new MeshBuilder();
 
-    // Vast ocean & continent floor
-    mb.addCylinder(0, -1.6, 0, 560, 560, 2.2, 32, '#073B6B');
-    mb.addCylinder(0, -0.5, 0, WORLD_RADIUS + 18, WORLD_RADIUS + 26, 1.4, 36, '#D97706');
-    mb.addCylinder(0, 0.0, 0, WORLD_RADIUS, WORLD_RADIUS + 4, 0.8, 36, '#1E5B3A');
+    // Vast ocean & continent floor (layered heights: Ocean -0.4 < Sand 0.10 < Continent 0.25 < Biomes 0.30 < Roads 0.32)
+    mb.addCylinder(0, -1.5, 0, 560, 560, 2.2, 32, '#073B6B');
+    mb.addCylinder(0, -0.6, 0, WORLD_RADIUS + 18, WORLD_RADIUS + 26, 1.4, 36, '#D97706');
+    mb.addCylinder(0, -0.05, 0, WORLD_RADIUS, WORLD_RADIUS + 4, 0.6, 36, '#1E5B3A');
 
     // Biome regions across the huge 3D continent
     Data.ZONES_MMO.forEach(z => {
-      mb.addCylinder(z.cx, 0.08, z.cz, z.r, z.r + 3, 0.5, 22, z.col);
+      mb.addCylinder(z.cx, 0.12, z.cz, z.r, z.r + 3, 0.36, 22, z.col);
       // Glowing Teleport / Region Portal Arch at each zone center
       if (z.id > 1) {
         mb.addCylinder(z.cx, 0.42, z.cz, 5.2, 5.8, 0.45, 14, '#1E293B');
@@ -33,7 +33,7 @@ window.MMORPGWorld3D = (function () {
           const t = i / steps;
           const px = z.cx * t;
           const pz = z.cz * t;
-          mb.addCylinder(px, 0.16, pz, 3.6, 3.9, 0.25, 8, '#78716C');
+          mb.addCylinder(px, 0.17, pz, 3.6, 3.9, 0.30, 8, '#78716C');
         }
       }
 
@@ -69,8 +69,8 @@ window.MMORPGWorld3D = (function () {
     });
 
     // Central Citadel Courtyard & Castle Keep at (0,0)
-    mb.addCylinder(0, 0.25, 0, 20, 22, 0.5, 18, '#CBD5E1');
-    mb.addCylinder(0, 0.48, 0, 11, 12, 0.5, 16, '#38BDF8', 0.25);
+    mb.addCylinder(0, 0.18, 0, 20, 22, 0.36, 18, '#CBD5E1');
+    mb.addCylinder(0, 0.22, 0, 11, 12, 0.34, 16, '#38BDF8', 0.25);
     // 4 Corner Citadel Towers
     [[-16, -16], [16, -16], [-16, 16], [16, 16]].forEach(([tx, tz]) => {
       mb.addCylinder(tx, 6.0, tz, 2.8, 3.4, 12.0, 10, '#E2E8F0');
@@ -81,7 +81,7 @@ window.MMORPGWorld3D = (function () {
     mb.addCylinder(0, 1.6, -10, 2.8, 3.4, 2.2, 12, '#94A3B8');
     mb.addSphere(0, 4.2, -10, 1.4, 1.4, 1.4, 7, 10, '#22D3EE', 0.85, 1);
 
-    return renderer.createMesh(mb);
+    return mb.build(renderer);
   }
 
   /* ==================== 23 DISTINCT 3D WEAPON MESHES ==================== */
@@ -173,7 +173,7 @@ window.MMORPGWorld3D = (function () {
       mb.addBox(0, 0.32, 0.02, 0.32, 0.22, 0.22, c);
     }
 
-    return renderer.createMesh(mb);
+    return mb.build(renderer);
   }
 
   /* ==================== 15 DISTINCT 3D MOUNT RIGS ==================== */
@@ -222,6 +222,16 @@ window.MMORPGWorld3D = (function () {
       mb.addCapsule(0.22, 2.32, 2.15, 0.34, 2.68, 2.45, 0.07, 0.02, 5, '#FEF9C3', 0.3);
     } else if (bt === 'lion' || bt === 'gryphon') {
       mb.addSphere(0, 2.35, 1.42, 0.68, 0.68, 0.55, 6, 8, a, 0.45);
+    } else if (bt === 'wolf') {
+      mb.addCapsule(-0.22, 2.85, 1.65, -0.32, 3.28, 1.6, 0.1, 0.02, 5, a, 0.45);
+      mb.addCapsule(0.22, 2.85, 1.65, 0.32, 3.28, 1.6, 0.1, 0.02, 5, a, 0.45);
+    } else if (bt === 'bear') {
+      mb.addSphere(-0.3, 2.88, 1.68, 0.15, 0.15, 0.12, 5, 7, a, 0.3);
+      mb.addSphere(0.3, 2.88, 1.68, 0.15, 0.15, 0.12, 5, 7, a, 0.3);
+    } else if (bt === 'lizard') {
+      mb.addOctahedron(0, 2.28, 0.5, 0.18, 0.36, 0.22, a, 0.65);
+      mb.addOctahedron(0, 2.22, -0.45, 0.18, 0.36, 0.22, a, 0.65);
+      mb.addOctahedron(0, 2.02, -1.1, 0.15, 0.3, 0.2, a, 0.65);
     } else if (isDragon) {
       mb.addCapsule(-0.2, 2.8, 1.55, -0.5, 3.45, 1.1, 0.1, 0.03, 5, a, 0.8);
       mb.addCapsule(0.2, 2.8, 1.55, 0.5, 3.45, 1.1, 0.1, 0.03, 5, a, 0.8);
@@ -234,14 +244,14 @@ window.MMORPGWorld3D = (function () {
     if (isDragon || bt === 'gryphon') {
       const wL = new MeshBuilder();
       wL.addDoubleQuad([0, 0, 0.4], [-2.5, 1.1, 0.2], [-2.2, 0.6, -1.1], [0, -0.1, -0.6], a, 0.65, glow >= 2 ? 1 : 0);
-      wingL = renderer.createMesh(wL);
+      wingL = wL.build(renderer);
       const wR = new MeshBuilder();
       wR.addDoubleQuad([0, 0, 0.4], [2.5, 1.1, 0.2], [2.2, 0.6, -1.1], [0, -0.1, -0.6], a, 0.65, glow >= 2 ? 1 : 0);
-      wingR = renderer.createMesh(wR);
+      wingR = wR.build(renderer);
     }
 
     return {
-      body: renderer.createMesh(mb),
+      body: mb.build(renderer),
       wingL,
       wingR,
       neonMode: glow >= 2 ? 2 : glow === 1 ? 1 : 0,
@@ -260,7 +270,7 @@ window.MMORPGWorld3D = (function () {
       mb.addSphere(-0.42, 1.15, 1.05, 0.16, 0.2, 0.12, 4, 6, '#FFFFFF', 0.9);
       mb.addSphere(0.42, 1.15, 1.05, 0.16, 0.2, 0.12, 4, 6, '#FFFFFF', 0.9);
       mb.addOctahedron(0, 2.2, 0, 0.35, 0.35, 0.35, acc, 0.6);
-      return renderer.createMesh(mb);
+      return mb.build(renderer);
     };
 
     const makeWolf = () => {
@@ -272,7 +282,7 @@ window.MMORPGWorld3D = (function () {
       [[-0.36, -0.7], [0.36, -0.7], [-0.36, 0.7], [0.36, 0.7]].forEach(([x, z]) => {
         mb.addCapsule(x, 0.9, z, x, 0.15, z, 0.14, 0.1, 5, '#15803D');
       });
-      return renderer.createMesh(mb);
+      return mb.build(renderer);
     };
 
     const makeSkeleton = () => {
@@ -284,7 +294,7 @@ window.MMORPGWorld3D = (function () {
       mb.addBox(-0.24, 0.45, 0, 0.22, 0.9, 0.22, '#CBD5E1');
       mb.addBox(0.24, 0.45, 0, 0.22, 0.9, 0.22, '#CBD5E1');
       mb.addBox(0.65, 1.45, 0.35, 0.14, 1.15, 0.14, '#FACC15', 0.4);
-      return renderer.createMesh(mb);
+      return mb.build(renderer);
     };
 
     const makeGolem = () => {
@@ -295,7 +305,7 @@ window.MMORPGWorld3D = (function () {
       mb.addBox(1.1, 1.45, 0, 0.48, 1.4, 0.52, '#0284C7', 0.25);
       mb.addBox(-0.45, 0.55, 0, 0.52, 1.1, 0.55, '#0369A1');
       mb.addBox(0.45, 0.55, 0, 0.52, 1.1, 0.55, '#0369A1');
-      return renderer.createMesh(mb);
+      return mb.build(renderer);
     };
 
     const makeDemon = () => {
@@ -306,7 +316,7 @@ window.MMORPGWorld3D = (function () {
       mb.addCapsule(0.25, 2.9, 0, 0.65, 3.6, -0.2, 0.12, 0.03, 5, '#FACC15', 0.7);
       mb.addBox(-0.4, 0.5, 0, 0.36, 1.0, 0.38, '#7F1D1D');
       mb.addBox(0.4, 0.5, 0, 0.36, 1.0, 0.38, '#7F1D1D');
-      return renderer.createMesh(mb);
+      return mb.build(renderer);
     };
 
     const makeDragonBoss = () => {
@@ -319,7 +329,7 @@ window.MMORPGWorld3D = (function () {
       mb.addDoubleQuad([-1.2, 2.8, 0.8], [-4.5, 4.5, 0.4], [-3.8, 3.2, -1.6], [-1.0, 2.2, -0.8], '#E879F9', 0.75, 1);
       mb.addDoubleQuad([1.2, 2.8, 0.8], [4.5, 4.5, 0.4], [3.8, 3.2, -1.6], [1.0, 2.2, -0.8], '#E879F9', 0.75, 1);
       mb.addCapsule(0, 2.0, -2.1, 0, 2.8, -4.4, 0.42, 0.1, 6, '#22D3EE', 0.7);
-      return renderer.createMesh(mb);
+      return mb.build(renderer);
     };
 
     map.slime = makeSlime('#4ADE80', '#FEF08A');
@@ -332,11 +342,11 @@ window.MMORPGWorld3D = (function () {
     // Target Ring & Slash Effect
     const rMb = new MeshBuilder();
     rMb.addTorus(0, 0.25, 0, 1.6, 0.14, 16, 6, '#EF4444', 0.9, 1);
-    map.targetRing = renderer.createMesh(rMb);
+    map.targetRing = rMb.build(renderer);
 
     const sMb = new MeshBuilder();
     sMb.addTorus(0, 1.2, 0, 3.2, 0.22, 18, 6, '#38BDF8', 0.95, 1);
-    map.aoeRing = renderer.createMesh(sMb);
+    map.aoeRing = sMb.build(renderer);
 
     return map;
   }

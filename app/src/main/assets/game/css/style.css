@@ -36,6 +36,13 @@
   -webkit-user-select: none;
 }
 
+input, textarea, select {
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
 html, body, #app {
   width: 100%;
   height: 100%;
@@ -951,7 +958,7 @@ html, body, #app {
   background: #EF4444; border: 1.5px solid #fff; font-size: 9.5px; display: flex; align-items: center; justify-content: center;
 }
 
-.toast-stack { position: absolute; top: calc(var(--safe-top) + 100px); right: calc(var(--safe-right) + 10px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; z-index: 25; }
+.toast-stack { position: fixed; top: calc(var(--safe-top) + 14px); right: calc(var(--safe-right) + 12px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; z-index: 95; }
 .game-toast { padding: 6px 12px; border-radius: 10px; background: rgba(14, 29, 64, 0.94); border: 1.5px solid #4ADE80; color: #DCFCE7; font-size: 12px; font-weight: 700; animation: toastIn 0.25s ease forwards; }
 .game-toast.toast-gold { border-color: #FBBF24; color: #FEF3C7; }
 .game-toast.toast-violet { border-color: #C084FC; color: #F3E8FF; }
@@ -3170,16 +3177,30 @@ html, body, #app {
 }
 .modal-friends {
   max-width: 780px;
+  max-height: 92dvh;
   border-color: #F472B6;
 }
 .friends-body {
   flex: 1;
   min-height: 0;
-  padding: 12px 14px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow: hidden;
+}
+.friends-sb-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(127, 29, 29, 0.42);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  font-size: 11.5px;
+  color: #FECDD3;
 }
 .friends-add-bar {
   display: flex;
@@ -3201,9 +3222,12 @@ html, body, #app {
   min-height: 0;
   display: grid;
   grid-template-columns: 260px 1fr;
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
+  overflow: hidden;
 }
 .friends-sidebar {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -3272,6 +3296,7 @@ html, body, #app {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   border-radius: 14px;
   background: rgba(8, 14, 38, 0.88);
   border: 1.5px solid rgba(125, 211, 252, 0.3);
@@ -3279,6 +3304,7 @@ html, body, #app {
   gap: 8px;
 }
 .friend-dm-header {
+  flex-shrink: 0;
   font-family: 'Russo One', sans-serif;
   font-size: 13px;
   color: #FDE047;
@@ -3286,8 +3312,8 @@ html, body, #app {
   border-bottom: 1px solid rgba(148, 163, 184, 0.2);
 }
 .friend-dm-messages {
-  flex: 1;
-  min-height: 120px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
@@ -3295,6 +3321,13 @@ html, body, #app {
   flex-direction: column;
   gap: 6px;
   padding: 4px 2px;
+}
+.friend-dm-pane .online-chat-input-row {
+  flex-shrink: 0;
+}
+.friend-dm-pane .online-chat-input-row input {
+  min-width: 0;
+  flex: 1;
 }
 .dm-msg {
   max-width: 84%;
@@ -3324,7 +3357,14 @@ html, body, #app {
 @media (max-width: 680px) {
   .friends-layout {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(110px, 40%) 1fr;
+    grid-template-rows: minmax(84px, 34%) minmax(150px, 1fr);
+  }
+}
+@media (max-height: 500px) {
+  .friends-body { padding: 8px 10px; gap: 6px; }
+  .friends-layout {
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: minmax(0, 1fr);
   }
 }
 

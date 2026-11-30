@@ -1158,6 +1158,10 @@
     window.addEventListener('pointercancel', endDrag);
 
     window.addEventListener('keydown', e => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {
+        return;
+      }
       keys[e.code] = true;
       if (mode === 'play' && !UI.getActiveModal()) {
         if (e.code === 'KeyF') gameApi.toggleFly();
