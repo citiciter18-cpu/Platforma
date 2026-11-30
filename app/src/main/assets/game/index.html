@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Мега Драйв 3D</title>
-  <link rel="stylesheet" href="css/style.css?v=22" />
+  <link rel="stylesheet" href="css/style.css?v=23" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -62,14 +62,6 @@
           <div class="curr-pill curr-aisik" title="Айсики — общая донатная валюта">
             <span class="svg-ic ic-sm" data-icon="aisik"></span>
             <span id="hubAisiki">0</span>
-          </div>
-          <div class="curr-pill curr-coin">
-            <span class="svg-ic ic-sm" data-icon="coin"></span>
-            <span id="hubCoins">0</span>
-          </div>
-          <div class="curr-pill curr-gem">
-            <span class="svg-ic ic-sm" data-icon="gem"></span>
-            <span id="hubGems">0</span>
           </div>
           <button id="btnHubSettings" class="hud-rect-btn hub-settings-btn" aria-label="Настройки портала">
             <span class="svg-ic ic-sm" data-icon="settings"></span>
@@ -271,6 +263,45 @@
             </button>
           </div>
           <div id="ps99SubBody" class="ps99-sub-body"></div>
+        </div>
+      </div>
+
+      <!-- PS99 Animated Egg Opening Overlay (1, 3, 8, or 15 Eggs) -->
+      <div id="ps99HatchOverlay" class="ps99-hatch-overlay hidden" role="dialog" aria-label="Открытие яиц PS99">
+        <div class="ps99-hatch-stars" aria-hidden="true"></div>
+        <div class="ps99-hatch-stage-pill" id="ps99HatchStagePill">
+          <span class="ps99-hatch-pill-icon" id="ps99HatchPillIcon"></span>
+          <span id="ps99HatchStageLabel">Анимация открытия яиц</span>
+        </div>
+
+        <div id="ps99HatchAnimScene" class="ps99-hatch-anim-scene">
+          <div class="ps99-hatch-beam"></div>
+          <div class="ps99-hatch-rays"></div>
+          <div class="ps99-hatch-pedestal"></div>
+
+          <div id="ps99HatchEggWrap" class="ps99-hatch-egg-wrap">
+            <div id="ps99HatchEggArt" class="ps99-hatch-egg-art"></div>
+            <svg class="ps99-egg-cracks-svg" viewBox="0 0 80 86" aria-hidden="true">
+              <path d="M40 16 L34 32 L44 43 L31 56 L42 69" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M24 38 L34 44 L28 54" fill="none" stroke="#67E8F9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M56 34 L45 43 L54 55" fill="none" stroke="#67E8F9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div id="ps99HatchBurstWrap" class="ps99-hatch-burst-wrap hidden">
+            <div class="ps99-shell-shard shard-tl"></div>
+            <div class="ps99-shell-shard shard-tr"></div>
+            <div class="ps99-shell-shard shard-bl"></div>
+            <div class="ps99-shell-shard shard-br"></div>
+            <div id="ps99HatchSilhouette" class="ps99-hatch-silhouette"></div>
+          </div>
+
+          <div id="ps99HatchSkipHint" class="ps99-hatch-skip-hint">Нажми на экран, чтобы пропустить</div>
+        </div>
+
+        <div id="ps99HatchRevealScene" class="ps99-hatch-reveal-scene hidden">
+          <div id="ps99HatchResultsGrid" class="ps99-hatch-results-grid"></div>
+          <button id="btnPs99HatchOk" class="ps99-hatch-ok-btn">Ок</button>
         </div>
       </div>
     </section>
@@ -1174,21 +1205,21 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=22"></script>
-  <script src="js/data.js?v=22"></script>
-  <script src="js/audio.js?v=22"></script>
-  <script src="js/engine3d.js?v=22"></script>
-  <script src="js/world3d.js?v=22"></script>
-  <script src="js/online.js?v=22"></script>
-  <script src="js/ps99_data.js?v=22"></script>
-  <script src="js/ps99_world3d.js?v=22"></script>
-  <script src="js/ps99.js?v=22"></script>
-  <script src="js/gorilla_world3d.js?v=22"></script>
-  <script src="js/gorilla.js?v=22"></script>
-  <script src="js/drive_world3d.js?v=22"></script>
-  <script src="js/drive.js?v=22"></script>
-  <script src="js/hud_editor.js?v=22"></script>
-  <script src="js/ui.js?v=22"></script>
-  <script src="js/game.js?v=22"></script>
+  <script src="js/icons.js?v=23"></script>
+  <script src="js/data.js?v=23"></script>
+  <script src="js/audio.js?v=23"></script>
+  <script src="js/engine3d.js?v=23"></script>
+  <script src="js/world3d.js?v=23"></script>
+  <script src="js/online.js?v=23"></script>
+  <script src="js/ps99_data.js?v=23"></script>
+  <script src="js/ps99_world3d.js?v=23"></script>
+  <script src="js/ps99.js?v=23"></script>
+  <script src="js/gorilla_world3d.js?v=23"></script>
+  <script src="js/gorilla.js?v=23"></script>
+  <script src="js/drive_world3d.js?v=23"></script>
+  <script src="js/drive.js?v=23"></script>
+  <script src="js/hud_editor.js?v=23"></script>
+  <script src="js/ui.js?v=23"></script>
+  <script src="js/game.js?v=23"></script>
 </body>
 </html>

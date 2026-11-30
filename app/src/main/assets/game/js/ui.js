@@ -852,8 +852,6 @@ window.GameUI = (function () {
     const activeEntry = gameApi.getActivePetEntry();
 
     $('hubNickLabel').textContent = `${st.nickname || 'Игрок'} • ${st.playerId || ''}`;
-    $('hubCoins').textContent = fmt(st.coins);
-    $('hubGems').textContent = fmt(st.gems);
     if ($('hubAisiki')) $('hubAisiki').textContent = fmt(st.aisiki || 0);
     updateOnlineBadges();
 

@@ -60,6 +60,10 @@ window.PetSim99 = (function () {
   let indexFilter = 'all';
   let uiSyncTimer = 0;
   let autoHatchTimer = 1.0;
+  let hatchAnimActive = false;
+  let hatchAnimStage = 'idle'; // 'idle' | 'ready' | 'crack' | 'burst' | 'reveal'
+  let hatchAnimTimers = [];
+  let pendingRevealPayload = null;
 
   // Bounded 3D WebGL Caches
   const zoneMeshCache = new Map();
@@ -506,7 +510,172 @@ window.PetSim99 = (function () {
     };
   }
 
+  function getPs99RarityStyle(def, variant) {
+    if (def.isMegaTitanic) return { col: '#E879F9', glow: 'rgba(232, 121, 249, 0.78)', label: 'MEGA TITANIC' };
+    if (def.isTitanic) return { col: '#00F5FF', glow: 'rgba(0, 245, 255, 0.75)', label: 'TITANIC' };
+    if (def.isHuge) return { col: '#FACC15', glow: 'rgba(250, 204, 21, 0.72)', label: 'HUGE' };
+    const r = def.rarity || 'Обычный';
+    const vTxt = variant === 3 ? 'Тёмная Материя • ' : variant === 2 ? 'Радужный • ' : variant === 1 ? 'Золотой • ' : '';
+    if (r === 'Секретный') return { col: '#4ADE80', glow: 'rgba(74, 222, 128, 0.68)', label: vTxt + r };
+    if (r === 'Мифический') return { col: '#FB7185', glow: 'rgba(251, 113, 133, 0.68)', label: vTxt + r };
+    if (r === 'Легендарный') return { col: '#FACC15', glow: 'rgba(250, 204, 21, 0.65)', label: vTxt + r };
+    if (r === 'Эпический') return { col: '#C084FC', glow: 'rgba(192, 132, 252, 0.68)', label: vTxt + r };
+    if (r === 'Редкий') return { col: '#38BDF8', glow: 'rgba(56, 189, 248, 0.65)', label: vTxt + r };
+    return { col: '#E2E8F0', glow: 'rgba(148, 163, 184, 0.52)', label: vTxt + r };
+  }
+
+  function clearHatchAnimTimers() {
+    for (let i = 0; i < hatchAnimTimers.length; i++) clearTimeout(hatchAnimTimers[i]);
+    hatchAnimTimers = [];
+  }
+
+  function closePs99HatchOverlay() {
+    clearHatchAnimTimers();
+    hatchAnimActive = false;
+    hatchAnimStage = 'idle';
+    pendingRevealPayload = null;
+    const ov = $('ps99HatchOverlay');
+    if (ov) {
+      ov.classList.add('hidden');
+      ov.classList.remove('stage-ready', 'stage-crack', 'stage-burst', 'stage-reveal');
+    }
+    const ps = hostApi ? getPsState() : null;
+    if (ps) updateProximityPrompts(ps);
+  }
+
+  function formatHatchCountTitle(count) {
+    if (count === 1) return 'Открытие 1 яйца';
+    if (count >= 2 && count <= 4) return 'Открытие ' + count + ' яиц';
+    return 'Открытие ' + count + ' яиц';
+  }
+
+  function revealPs99HatchResults() {
+    if (!hatchAnimActive || !pendingRevealPayload || hatchAnimStage === 'reveal') return;
+    clearHatchAnimTimers();
+    hatchAnimStage = 'reveal';
+
+    const { hatched, count } = pendingRevealPayload;
+    const ps = getPsState();
+    const ov = $('ps99HatchOverlay');
+    const animScene = $('ps99HatchAnimScene');
+    const revScene = $('ps99HatchRevealScene');
+    const grid = $('ps99HatchResultsGrid');
+    const label = $('ps99HatchStageLabel');
+
+    if (ov) {
+      ov.classList.remove('stage-ready', 'stage-crack', 'stage-burst');
+      ov.classList.add('stage-reveal');
+    }
+    if (animScene) animScene.classList.add('hidden');
+    if (revScene) revScene.classList.remove('hidden');
+    if (label) label.textContent = formatHatchCountTitle(count);
+
+    if (grid) {
+      grid.className = 'ps99-hatch-results-grid ' + (hatched.length === 1 ? 'layout-1' : hatched.length <= 3 ? 'layout-3' : 'layout-multi');
+      grid.innerHTML = hatched.map((h, idx) => {
+        const rs = getPs99RarityStyle(h.def, h.entry.variant || 0);
+        const nameTxt = variantShortPrefix(h.entry.variant) + h.def.name;
+        const delayMs = idx * 45;
+        return `<div class="ps99-reveal-slot" style="--rar-col:${rs.col};--rar-glow:${rs.glow};animation-delay:${delayMs}ms">
+          <div class="ps99-reveal-stage">
+            <div class="ps99-reveal-aura"></div>
+            <div class="ps99-reveal-pet-svg">${Data.getPetSvg(h.def, h.entry.variant)}</div>
+            <div class="ps99-reveal-disc"></div>
+          </div>
+          <div class="ps99-reveal-card">
+            <span class="ps99-reveal-got">Вы получили:</span>
+            <span class="ps99-reveal-name">${nameTxt}</span>
+            <span class="ps99-reveal-rar">${rs.label}</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    const hasMega = hatched.some(h => h.def.isMegaTitanic);
+    const hasTitanic = hatched.some(h => h.def.isTitanic);
+    const hasHuge = hatched.some(h => h.def.isHuge);
+    const hasRare = hasMega || hasTitanic || hasHuge || hatched.some(h => h.def.rarity === 'Секретный' || h.def.rarity === 'Мифический' || h.def.rarity === 'Легендарный');
+    window.GameAudio.playHatch(hasRare);
+    spawnParticles3D(hero.x, 2.2, hero.z, hasMega ? '#E879F9' : hasTitanic ? '#00F5FF' : hasHuge ? '#FACC15' : '#38BDF8', hasMega ? 48 : hasTitanic ? 38 : hasHuge ? 28 : 16);
+
+    if (hasMega) hostApi.showToast('НЕВЕРОЯТНО!! ВЫПАЛ MEGA TITANIC 3D ПИТОМЕЦ!!', 'gold');
+    else if (hasTitanic) hostApi.showToast('ЭПИЧЕСКАЯ УДАЧА!! ВЫПАЛ TITANIC 3D (МОЖНО КАТАТЬСЯ)!', 'gold');
+    else if (hasHuge) hostApi.showToast('ВЫПАЛ ОГРОМНЫЙ HUGE 3D ПИТОМЕЦ!!', 'gold');
+    else if (hatched.length > 0) {
+      const best = hatched.reduce((a, b) => getPetPower(b.entry, ps) > getPetPower(a.entry, ps) ? b : a, hatched[0]);
+      hostApi.showToast('Питомец получен: ' + variantShortPrefix(best.entry.variant) + best.def.name, 'gold');
+    }
+  }
+
+  function startPs99EggAnimation(zoneObj, hatched, count) {
+    const ov = $('ps99HatchOverlay');
+    if (!ov) return;
+    clearHatchAnimTimers();
+    hatchAnimActive = true;
+    hatchAnimStage = 'ready';
+    pendingRevealPayload = { zoneObj, hatched, count };
+
+    const ps = getPsState();
+    const cols = zoneObj.eggColors || ['#C084FC', '#6D28D9', '#E0F2FE'];
+    ov.style.setProperty('--egg-c1', cols[0]);
+    ov.style.setProperty('--egg-c2', cols[1]);
+    ov.style.setProperty('--egg-c3', cols[2]);
+
+    const eggSvg = Data.getEggSvg(zoneObj);
+    const pillIcon = $('ps99HatchPillIcon');
+    const eggArt = $('ps99HatchEggArt');
+    const label = $('ps99HatchStageLabel');
+    const animScene = $('ps99HatchAnimScene');
+    const revScene = $('ps99HatchRevealScene');
+    const eggWrap = $('ps99HatchEggWrap');
+    const burstWrap = $('ps99HatchBurstWrap');
+    const silEl = $('ps99HatchSilhouette');
+
+    if (pillIcon) pillIcon.innerHTML = eggSvg;
+    if (eggArt) eggArt.innerHTML = eggSvg;
+    if (silEl && hatched.length > 0) {
+      const best = hatched.reduce((a, b) => getPetPower(b.entry, ps) > getPetPower(a.entry, ps) ? b : a, hatched[0]);
+      silEl.innerHTML = Data.getPetSvg(best.def, best.entry.variant);
+    }
+
+    if (animScene) animScene.classList.remove('hidden');
+    if (revScene) revScene.classList.add('hidden');
+    if (eggWrap) eggWrap.classList.remove('hidden');
+    if (burstWrap) burstWrap.classList.add('hidden');
+    if (label) label.textContent = 'Яйцо готово к открытию';
+
+    ov.classList.remove('hidden', 'stage-crack', 'stage-burst', 'stage-reveal');
+    ov.classList.add('stage-ready');
+    updateProximityPrompts(ps);
+
+    hatchAnimTimers.push(setTimeout(() => {
+      if (!hatchAnimActive || hatchAnimStage !== 'ready') return;
+      hatchAnimStage = 'crack';
+      ov.classList.remove('stage-ready');
+      ov.classList.add('stage-crack');
+      if (label) label.textContent = 'Яйцо трескается';
+      window.GameAudio.playClick();
+    }, 340));
+
+    hatchAnimTimers.push(setTimeout(() => {
+      if (!hatchAnimActive || hatchAnimStage !== 'crack') return;
+      hatchAnimStage = 'burst';
+      ov.classList.remove('stage-crack');
+      ov.classList.add('stage-burst');
+      if (eggWrap) eggWrap.classList.add('hidden');
+      if (burstWrap) burstWrap.classList.remove('hidden');
+      if (label) label.textContent = 'Вылетает питомец';
+      window.GameAudio.playCoin();
+    }, 820));
+
+    hatchAnimTimers.push(setTimeout(() => {
+      if (!hatchAnimActive) return;
+      revealPs99HatchResults();
+    }, 1260));
+  }
+
   function hatchPs99Eggs(count, silentToast, explicitZoneId) {
+    if (!silentToast && hatchAnimActive) return false;
     const ps = getPsState();
     const targetZid = explicitZoneId || nearPedestalZoneId || ps.selectedEggZone || ps.zone;
     if (targetZid > ps.maxZone) {
@@ -569,27 +738,28 @@ window.PetSim99 = (function () {
 
     lastHatchedBatch = hatched;
     autoEquipBest(true);
-
-    const hasMega = hatched.some(h => h.def.isMegaTitanic);
-    const hasTitanic = hatched.some(h => h.def.isTitanic);
-    const hasHuge = hatched.some(h => h.def.isHuge);
-    window.GameAudio.playHatch(hasMega || hasTitanic || hasHuge);
-    spawnParticles3D(hero.x, 2.2, hero.z, hasMega ? '#E879F9' : hasTitanic ? '#00F5FF' : hasHuge ? '#FACC15' : '#38BDF8', hasMega ? 48 : hasTitanic ? 38 : hasHuge ? 28 : 16);
     hostApi.scheduleSave();
     updateHud();
     renderPromptHatchPreview();
 
-    if (hasMega) hostApi.showToast('НЕВЕРОЯТНО!! ВЫПАЛ MEGA TITANIC 3D ПИТОМЕЦ!!', 'gold');
-    else if (hasTitanic) hostApi.showToast('ЭПИЧЕСКАЯ УДАЧА!! ВЫПАЛ TITANIC 3D (МОЖНО КАТАТЬСЯ)!', 'gold');
-    else if (hasHuge) hostApi.showToast('ВЫПАЛ ОГРОМНЫЙ HUGE 3D ПИТОМЕЦ!!', 'gold');
-    else if (!silentToast && hatched.length > 0) {
-      const best = hatched.reduce((a, b) => getPetPower(b.entry, ps) > getPetPower(a.entry, ps) ? b : a, hatched[0]);
-      hostApi.showToast('Вылупилось x' + count + '! Лучший: ' + variantShortPrefix(best.entry.variant) + best.def.name, 'gold');
+    if (!silentToast) {
+      window.GameAudio.playClick();
+      startPs99EggAnimation(zone, hatched, count);
+    } else {
+      const hasMega = hatched.some(h => h.def.isMegaTitanic);
+      const hasTitanic = hatched.some(h => h.def.isTitanic);
+      const hasHuge = hatched.some(h => h.def.isHuge);
+      window.GameAudio.playHatch(hasMega || hasTitanic || hasHuge);
+      spawnParticles3D(hero.x, 2.2, hero.z, hasMega ? '#E879F9' : hasTitanic ? '#00F5FF' : hasHuge ? '#FACC15' : '#38BDF8', hasMega ? 48 : hasTitanic ? 38 : hasHuge ? 28 : 16);
+      if (hasMega) hostApi.showToast('НЕВЕРОЯТНО!! ВЫПАЛ MEGA TITANIC 3D ПИТОМЕЦ!!', 'gold');
+      else if (hasTitanic) hostApi.showToast('ЭПИЧЕСКАЯ УДАЧА!! ВЫПАЛ TITANIC 3D (МОЖНО КАТАТЬСЯ)!', 'gold');
+      else if (hasHuge) hostApi.showToast('ВЫПАЛ ОГРОМНЫЙ HUGE 3D ПИТОМЕЦ!!', 'gold');
     }
     return true;
   }
 
   function hatchExclusiveAisikiEgg() {
+    if (hatchAnimActive) return false;
     const cost = 250;
     const ps = getPsState();
     if (getAisiki() < cost) {
@@ -623,12 +793,11 @@ window.PetSim99 = (function () {
     if (!ps.discoveredIds.includes(picked.id)) ps.discoveredIds.push(picked.id);
     lastHatchedBatch = [{ entry, def: picked }];
     autoEquipBest(true);
-    window.GameAudio.playHatch(true);
-    spawnParticles3D(hero.x, 2.2, hero.z, '#E879F9', 42);
     hostApi.scheduleSave();
     updateHud();
-    hostApi.showToast('ЭКСКЛЮЗИВ! Выпал ' + variantShortPrefix(variant) + picked.name + '!', 'gold');
     if (activeSubModal === 'shop') renderSubModal();
+    window.GameAudio.playClick();
+    startPs99EggAnimation(ZONES[49], lastHatchedBatch, 1);
     return true;
   }
 
@@ -796,7 +965,7 @@ window.PetSim99 = (function () {
     const eggPrompt = $('ps99EggPrompt');
     const barrierPrompt = $('ps99BarrierPrompt');
 
-    if (activeSubModal) {
+    if (activeSubModal || hatchAnimActive) {
       if (eggPrompt) eggPrompt.classList.add('hidden');
       if (barrierPrompt) barrierPrompt.classList.add('hidden');
       return;
@@ -920,7 +1089,7 @@ window.PetSim99 = (function () {
       if (ps.boosts.luck > 0) ps.boosts.luck = Math.max(0, ps.boosts.luck - dt);
     }
 
-    if (ps.autoHatch) {
+    if (ps.autoHatch && !hatchAnimActive) {
       autoHatchTimer -= dt;
       if (autoHatchTimer <= 0) {
         autoHatchTimer = gp.autoHatchPro ? 0.55 : 1.15;
@@ -941,7 +1110,7 @@ window.PetSim99 = (function () {
       ? (World3D.getZoneBorderZ(ps.maxZone) + 1.65)
       : (World3D.getZoneBorderZ(ZONES.length) + 2.2);
 
-    if (!activeSubModal) {
+    if (!activeSubModal && !hatchAnimActive) {
       let ix = joy.dx, iy = joy.dy;
       if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
       if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
@@ -2068,6 +2237,21 @@ window.PetSim99 = (function () {
     });
     $('btnPs99SubClose').addEventListener('click', () => { window.GameAudio.playClick(); closeSubModal(); });
     $('ps99SubBackdrop').addEventListener('click', e => { if (e.target === $('ps99SubBackdrop')) closeSubModal(); });
+    const hatchAnimScene = $('ps99HatchAnimScene');
+    if (hatchAnimScene) {
+      hatchAnimScene.addEventListener('click', () => {
+        if (hatchAnimActive && hatchAnimStage !== 'reveal') {
+          revealPs99HatchResults();
+        }
+      });
+    }
+    const btnHatchOk = $('btnPs99HatchOk');
+    if (btnHatchOk) {
+      btnHatchOk.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        closePs99HatchOverlay();
+      });
+    }
 
     // Compact 3D Movement Joystick for PS99
     const joyZone = $('ps99JoystickZone');
@@ -2099,7 +2283,7 @@ window.PetSim99 = (function () {
     const touchLayer = $('ps99TouchLayer');
     if (touchLayer) {
       touchLayer.addEventListener('pointerdown', e => {
-        if (!running || activeSubModal) return;
+        if (!running || activeSubModal || hatchAnimActive) return;
         window.GameAudio.unlock();
         touchDrag.active = true; touchDrag.id = e.pointerId;
         touchDrag.startX = touchDrag.lastX = e.clientX;
@@ -2121,7 +2305,7 @@ window.PetSim99 = (function () {
         if (!touchDrag.active || e.pointerId !== touchDrag.id) return;
         const wasTap = touchDrag.moved < 12;
         touchDrag.active = false;
-        if (wasTap && running && !activeSubModal) {
+        if (wasTap && running && !activeSubModal && !hatchAnimActive) {
           const hit = pick3DBreakableAt(e.clientX, e.clientY);
           if (hit) {
             tapTargetId = hit.id;
@@ -2137,7 +2321,7 @@ window.PetSim99 = (function () {
     window.addEventListener('keydown', e => {
       if (!running) return;
       keys[e.code] = true;
-      if (e.code === 'KeyQ' && !activeSubModal) toggleHoverboard();
+      if (e.code === 'KeyQ' && !activeSubModal && !hatchAnimActive) toggleHoverboard();
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
   }
@@ -2163,6 +2347,7 @@ window.PetSim99 = (function () {
 
   function stop() {
     running = false;
+    closePs99HatchOverlay();
     closeSubModal();
     $('ps99Screen').classList.add('hidden');
     const ep = $('ps99EggPrompt'); if (ep) ep.classList.add('hidden');
@@ -2172,6 +2357,11 @@ window.PetSim99 = (function () {
   }
 
   function handleBack() {
+    if (hatchAnimActive) {
+      if (hatchAnimStage !== 'reveal') revealPs99HatchResults();
+      else closePs99HatchOverlay();
+      return true;
+    }
     if (activeSubModal) { closeSubModal(); return true; }
     return false;
   }

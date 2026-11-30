@@ -2693,4 +2693,441 @@ html, body, #app {
   .drive-stats-summary { grid-template-columns: 1fr; }
 }
 
+/* ==================== PS99 ANIMATED EGG OPENING & REVEAL (1 / 3 / 8 / 15) ==================== */
+.ps99-hatch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(var(--safe-top) + 14px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 16px);
+  background: radial-gradient(circle at 50% 42%, rgba(29, 78, 216, 0.96) 0%, rgba(15, 35, 102, 0.97) 52%, rgba(6, 13, 44, 0.99) 100%);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  --egg-c1: #C084FC;
+  --egg-c2: #6D28D9;
+  --egg-c3: #E0F2FE;
+}
 
+.ps99-hatch-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 12% 18%, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(2.5px 2.5px at 26% 74%, rgba(125, 211, 252, 0.95), transparent),
+    radial-gradient(2px 2px at 42% 24%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(3px 3px at 66% 16%, rgba(192, 132, 252, 0.95), transparent),
+    radial-gradient(2px 2px at 81% 38%, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(2.5px 2.5px at 74% 78%, rgba(103, 232, 249, 0.9), transparent),
+    radial-gradient(2px 2px at 18% 46%, rgba(254, 240, 138, 0.85), transparent),
+    radial-gradient(2.5px 2.5px at 88% 64%, rgba(255, 255, 255, 0.85), transparent);
+  animation: ps99StarTwinkle 2.6s ease-in-out infinite alternate;
+}
+@keyframes ps99StarTwinkle {
+  0% { opacity: 0.55; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.03); }
+}
+
+.ps99-hatch-stage-pill {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(6, 14, 42, 0.82);
+  border: 1.5px solid rgba(103, 232, 249, 0.6);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  font-family: 'Russo One', sans-serif;
+  font-size: clamp(14px, 3vw, 19px);
+  color: #FFFFFF;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  flex-shrink: 0;
+}
+.ps99-hatch-pill-icon {
+  width: 24px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ps99-hatch-pill-icon svg { width: 100%; height: 100%; }
+
+/* Phases 1-3: Animation Stage */
+.ps99-hatch-anim-scene {
+  position: relative;
+  z-index: 3;
+  width: min(92vw, 420px);
+  height: clamp(230px, 46vh, 330px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ps99-hatch-beam {
+  position: absolute;
+  bottom: 42px;
+  width: 150px;
+  height: 230px;
+  background: linear-gradient(180deg, rgba(103, 232, 249, 0) 0%, rgba(56, 189, 248, 0.26) 48%, rgba(125, 211, 252, 0.56) 100%);
+  clip-path: polygon(18% 0%, 82% 0%, 100% 100%, 0% 100%);
+  filter: blur(2px);
+  pointer-events: none;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.ps99-hatch-rays {
+  position: absolute;
+  width: 270px;
+  height: 270px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(125, 211, 252, 0.24) 0deg 12deg, transparent 12deg 26deg);
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 20%, transparent 72%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 20%, transparent 72%);
+  opacity: 0.4;
+  animation: spinSlow 9s linear infinite;
+  pointer-events: none;
+}
+
+.ps99-hatch-pedestal {
+  position: absolute;
+  bottom: 24px;
+  width: 176px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(186, 230, 253, 0.85) 0%, rgba(56, 189, 248, 0.45) 48%, rgba(29, 78, 216, 0.1) 80%, transparent 100%);
+  border: 2.5px solid rgba(103, 232, 249, 0.82);
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.72), inset 0 0 12px rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+.ps99-hatch-egg-wrap {
+  position: relative;
+  z-index: 4;
+  width: 138px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.ps99-hatch-egg-art {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 10px 24px rgba(56, 189, 248, 0.5));
+}
+.ps99-hatch-egg-art svg { width: 100%; height: 100%; }
+
+.ps99-egg-cracks-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px #FFFFFF) drop-shadow(0 0 14px #38BDF8);
+  pointer-events: none;
+}
+
+/* Stage 1: Ready */
+.ps99-hatch-overlay.stage-ready .ps99-hatch-egg-wrap {
+  animation: ps99EggReady 0.42s ease-in-out infinite alternate;
+}
+@keyframes ps99EggReady {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(-7px) scale(1.04); }
+}
+
+/* Stage 2: Cracking */
+.ps99-hatch-overlay.stage-crack .ps99-hatch-egg-wrap {
+  animation: ps99EggCrackShake 0.18s linear infinite;
+}
+.ps99-hatch-overlay.stage-crack .ps99-egg-cracks-svg {
+  opacity: 1;
+  animation: ps99CrackFlash 0.22s ease-in-out infinite alternate;
+}
+.ps99-hatch-overlay.stage-crack .ps99-hatch-rays {
+  opacity: 0.92;
+  transform: scale(1.18);
+}
+.ps99-hatch-overlay.stage-crack .ps99-hatch-beam {
+  transform: scaleX(1.22);
+  opacity: 1;
+}
+@keyframes ps99EggCrackShake {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1.06); }
+  25%  { transform: translate(-6px, -2px) rotate(-9deg) scale(1.09); }
+  50%  { transform: translate(5px, -4px) rotate(8deg) scale(1.11); }
+  75%  { transform: translate(-4px, 1px) rotate(-6deg) scale(1.08); }
+  100% { transform: translate(4px, 0) rotate(6deg) scale(1.06); }
+}
+@keyframes ps99CrackFlash {
+  0% { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+
+/* Stage 3: Burst + Pet Silhouette Flies Out */
+.ps99-hatch-overlay.stage-burst .ps99-hatch-rays {
+  opacity: 1;
+  transform: scale(1.38);
+}
+.ps99-hatch-burst-wrap {
+  position: relative;
+  z-index: 5;
+  width: 220px;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ps99-hatch-silhouette {
+  width: 116px;
+  height: 116px;
+  filter: brightness(0) invert(1) drop-shadow(0 0 18px #38BDF8) drop-shadow(0 0 8px #FFFFFF);
+  animation: ps99PetEmerge 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.ps99-hatch-silhouette svg { width: 100%; height: 100%; }
+@keyframes ps99PetEmerge {
+  0% { transform: translateY(28px) scale(0.35); opacity: 0.3; }
+  65% { transform: translateY(-10px) scale(1.16); opacity: 1; }
+  100% { transform: translateY(-4px) scale(1.05); opacity: 1; }
+}
+
+.ps99-shell-shard {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  background: linear-gradient(135deg, var(--egg-c1), var(--egg-c2));
+  border: 2.5px solid #0F172A;
+  box-shadow: 0 0 14px rgba(103, 232, 249, 0.55);
+}
+.shard-tl {
+  top: 24px; left: 38px;
+  border-radius: 36px 8px 18px 10px;
+  clip-path: polygon(0 0, 100% 18%, 74% 100%, 0 80%);
+  animation: shardFlyTL 0.44s ease-out forwards;
+}
+.shard-tr {
+  top: 24px; right: 38px;
+  border-radius: 8px 36px 10px 18px;
+  clip-path: polygon(0 18%, 100% 0, 100% 82%, 24% 100%);
+  animation: shardFlyTR 0.44s ease-out forwards;
+}
+.shard-bl {
+  bottom: 24px; left: 42px;
+  border-radius: 12px 18px 8px 36px;
+  clip-path: polygon(10% 0, 92% 16%, 72% 100%, 0 85%);
+  animation: shardFlyBL 0.44s ease-out forwards;
+}
+.shard-br {
+  bottom: 24px; right: 42px;
+  border-radius: 18px 12px 36px 8px;
+  clip-path: polygon(8% 16%, 90% 0, 100% 85%, 28% 100%);
+  animation: shardFlyBR 0.44s ease-out forwards;
+}
+@keyframes shardFlyTL {
+  0% { transform: translate(32px, 34px) rotate(0deg) scale(0.9); opacity: 1; }
+  100% { transform: translate(-42px, -32px) rotate(-32deg) scale(1); opacity: 0.15; }
+}
+@keyframes shardFlyTR {
+  0% { transform: translate(-32px, 34px) rotate(0deg) scale(0.9); opacity: 1; }
+  100% { transform: translate(42px, -32px) rotate(32deg) scale(1); opacity: 0.15; }
+}
+@keyframes shardFlyBL {
+  0% { transform: translate(30px, -26px) rotate(0deg) scale(0.9); opacity: 1; }
+  100% { transform: translate(-38px, 34px) rotate(-26deg) scale(1); opacity: 0.15; }
+}
+@keyframes shardFlyBR {
+  0% { transform: translate(-30px, -26px) rotate(0deg) scale(0.9); opacity: 1; }
+  100% { transform: translate(38px, 34px) rotate(26deg) scale(1); opacity: 0.15; }
+}
+
+.ps99-hatch-skip-hint {
+  position: absolute;
+  bottom: -4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(186, 230, 253, 0.72);
+  letter-spacing: 0.3px;
+}
+
+/* Phase 4: Reveal Scene (1 / 3 / 8 / 15 Pets) */
+.ps99-hatch-reveal-scene {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  max-width: 820px;
+  max-height: calc(100vh - 90px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 4px 8px;
+}
+
+.ps99-hatch-results-grid {
+  width: 100%;
+  display: grid;
+  justify-content: center;
+  align-items: end;
+  gap: 12px;
+}
+
+.ps99-hatch-results-grid.layout-1 {
+  grid-template-columns: minmax(200px, 270px);
+}
+.ps99-hatch-results-grid.layout-3 {
+  grid-template-columns: repeat(3, minmax(96px, 210px));
+}
+.ps99-hatch-results-grid.layout-multi {
+  grid-template-columns: repeat(4, minmax(74px, 165px));
+  gap: 10px;
+}
+
+.ps99-reveal-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  animation: ps99RevealPop 0.44s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+@keyframes ps99RevealPop {
+  0% { opacity: 0; transform: translateY(22px) scale(0.55); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ps99-reveal-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 10px;
+}
+.ps99-reveal-aura {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--rar-glow, rgba(56, 189, 248, 0.62)) 0%, transparent 70%);
+  filter: blur(4px);
+  pointer-events: none;
+}
+.ps99-reveal-disc {
+  position: absolute;
+  bottom: 0;
+  width: 88%;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(186, 230, 253, 0.78), rgba(56, 189, 248, 0.25) 65%, transparent 100%);
+  border: 1.5px solid var(--rar-col, #38BDF8);
+  box-shadow: 0 0 14px var(--rar-glow, rgba(56, 189, 248, 0.6));
+  pointer-events: none;
+}
+.ps99-reveal-pet-svg {
+  position: relative;
+  z-index: 2;
+  width: clamp(86px, 20vw, 128px);
+  height: clamp(86px, 20vw, 128px);
+  filter: drop-shadow(0 0 14px var(--rar-glow, rgba(56, 189, 248, 0.72)));
+  animation: floatBob 2.3s ease-in-out infinite;
+}
+.ps99-reveal-pet-svg svg { width: 100%; height: 100%; }
+
+.layout-3 .ps99-reveal-pet-svg {
+  width: clamp(72px, 16vw, 108px);
+  height: clamp(72px, 16vw, 108px);
+}
+.layout-multi .ps99-reveal-pet-svg {
+  width: clamp(58px, 12vw, 88px);
+  height: clamp(58px, 12vw, 88px);
+}
+
+.ps99-reveal-card {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(9, 17, 48, 0.86);
+  border: 1.5px solid var(--rar-col, rgba(125, 211, 252, 0.5));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px var(--rar-glow, rgba(56, 189, 248, 0.24));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ps99-reveal-got {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #E2E8F0;
+}
+.ps99-reveal-name {
+  font-family: 'Russo One', sans-serif;
+  font-size: clamp(12px, 2.6vw, 16px);
+  color: var(--rar-col, #7DD3FC);
+  line-height: 1.15;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+.ps99-reveal-rar {
+  font-size: 11px;
+  font-weight: 700;
+  color: #E0F2FE;
+}
+
+.layout-multi .ps99-reveal-card {
+  padding: 5px 6px;
+  border-radius: 10px;
+}
+.layout-multi .ps99-reveal-got { display: none; }
+.layout-multi .ps99-reveal-name { font-size: clamp(9.5px, 2vw, 12px); }
+.layout-multi .ps99-reveal-rar { font-size: 9.5px; }
+
+.ps99-hatch-ok-btn {
+  min-width: 170px;
+  min-height: 46px;
+  padding: 9px 32px;
+  border-radius: 14px;
+  border: 2px solid #93C5FD;
+  background: linear-gradient(180deg, #38BDF8 0%, #2563EB 58%, #1D4ED8 100%);
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+  font-size: 17px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 4px 0 #1E3A8A, 0 10px 24px rgba(37, 99, 235, 0.55);
+  transition: transform 0.1s ease;
+}
+.ps99-hatch-ok-btn:active {
+  transform: translateY(2px) scale(0.96);
+}
+
+@media (max-width: 520px) {
+  .ps99-hatch-results-grid.layout-3 {
+    gap: 7px;
+  }
+  .ps99-hatch-results-grid.layout-multi {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+@media (max-height: 460px) {
+  .ps99-hatch-overlay { gap: 8px; padding-top: calc(var(--safe-top) + 6px); padding-bottom: calc(var(--safe-bottom) + 8px); }
+  .ps99-hatch-stage-pill { padding: 4px 14px; font-size: 13px; }
+  .ps99-hatch-anim-scene { height: 185px; }
+  .ps99-hatch-egg-wrap { width: 102px; height: 112px; }
+  .ps99-hatch-reveal-scene { gap: 8px; }
+  .layout-multi .ps99-reveal-pet-svg { width: 48px; height: 48px; }
+  .ps99-hatch-ok-btn { min-height: 38px; min-width: 140px; font-size: 15px; }
+}
