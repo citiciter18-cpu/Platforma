@@ -241,7 +241,8 @@ window.MmorpgGame = (function () {
     let crit = wType.critBonus;
 
     let ipWeightedSum = 0;
-    let ipWeightTotal = 0;
+    let equippedIpWeightTotal = 0;
+    let equippedCount = 0;
     const slotWeights = {
       weapon: 2.2,
       armor: 1.5,
@@ -259,8 +260,10 @@ window.MmorpgGame = (function () {
       const entry = uid ? getBagEntry(mm, uid) : null;
       const item = entry ? Data.getItemById(entry.itemId) : null;
       const w = slotWeights[slKey];
-      ipWeightTotal += w;
       if (!item) return;
+
+      equippedIpWeightTotal += w;
+      equippedCount += 1;
 
       const ench = entry.enchant || 0;
       const enchMul = 1 + ench * 0.22;
@@ -292,7 +295,9 @@ window.MmorpgGame = (function () {
 
     atk = Math.max(12, Math.round(atk * wType.atkMul));
     crit = Math.min(78, crit);
-    const avgIp = Math.max(100, Math.round(ipWeightedSum / Math.max(1, ipWeightTotal) + foodIp));
+    const avgEquippedIp = equippedIpWeightTotal > 0 ? (ipWeightedSum / equippedIpWeightTotal) : 100;
+    const slotBonus = Math.max(0, equippedCount - 2) * 16;
+    const avgIp = Math.max(100, Math.round(avgEquippedIp + slotBonus + foodIp));
 
     return {
       ip: avgIp,
@@ -2493,6 +2498,18 @@ window.MmorpgGame = (function () {
     if ($('btnMmoOpenEnchant')) $('btnMmoOpenEnchant').addEventListener('click', () => { if (Audio.playClick) Audio.playClick(); openSubModal('enchant'); });
     if ($('btnMmoOpenMap')) $('btnMmoOpenMap').addEventListener('click', () => { if (Audio.playClick) Audio.playClick(); openSubModal('dungeons'); });
     if ($('btnMmoOpenMounts')) $('btnMmoOpenMounts').addEventListener('click', () => { if (Audio.playClick) Audio.playClick(); openSubModal('mounts'); });
+    if ($('btnMmoToggleDock')) $('btnMmoToggleDock').addEventListener('click', () => {
+      if (Audio.playClick) Audio.playClick();
+      const bar = $('mmoBottomBar');
+      const btn = $('btnMmoToggleDock');
+      if (!bar || !btn) return;
+      const collapsed = bar.classList.toggle('is-collapsed');
+      const ic = btn.querySelector('.svg-ic');
+      const lbl = btn.querySelector('span:last-child');
+      if (ic && window.GameIcons) ic.innerHTML = window.GameIcons.get(collapsed ? 'chevronUp' : 'chevronDown');
+      if (lbl) lbl.textContent = collapsed ? 'Меню' : 'Скрыть';
+      btn.setAttribute('aria-label', collapsed ? 'Развернуть панель меню' : 'Свернуть панель меню');
+    });
 
     if ($('btnMmoEnterPortal')) $('btnMmoEnterPortal').addEventListener('click', () => {
       if (nearbyPortal) enterDungeon(nearbyPortal.dungeonId);
@@ -2664,10 +2681,13 @@ window.MmorpgGame = (function () {
     }
 
     if (!activeDungeon) {
-      // 1. Zone & Dungeon Portal Labels
+      // 1. Neighboring Zone & Dungeon Portal Labels (skip current zone banner to avoid overlapping portal & HUD)
+      const curZone = detectCurrentZone();
       for (let i = 0; i < Data.ZONES_MMO.length; i++) {
         const z = Data.ZONES_MMO[i];
-        if (Math.hypot(z.cx - player.x, z.cz - player.z) > 80) continue;
+        if (curZone && z.id === curZone.id) continue;
+        const zDist = Math.hypot(z.cx - player.x, z.cz - player.z);
+        if (zDist < 24 || zDist > 85) continue;
         const p = renderer.projectToScreen(z.cx, 8.2, z.cz);
         if (!p || !p.visible) continue;
         ctx.font = 'bold 11px Rubik, sans-serif';
@@ -2683,7 +2703,7 @@ window.MmorpgGame = (function () {
       for (let i = 0; i < dungeonPortals.length; i++) {
         const dp = dungeonPortals[i];
         if (Math.hypot(dp.x - player.x, dp.z - player.z) > 55) continue;
-        const p = renderer.projectToScreen(dp.x, 6.2, dp.z);
+        const p = renderer.projectToScreen(dp.x, 5.4, dp.z);
         if (!p || !p.visible) continue;
         ctx.font = 'bold 10.5px Rubik, sans-serif';
         ctx.textAlign = 'center';

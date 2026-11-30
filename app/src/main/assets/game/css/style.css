@@ -3392,47 +3392,50 @@ html, body, #app {
 .mmorpg-screen {
   position: fixed; inset: 0; z-index: 25;
   display: flex; flex-direction: column; justify-content: space-between;
-  padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 10px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 10px);
+  padding: calc(var(--safe-top) + 4px) calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 6px) calc(var(--safe-left) + 8px);
   pointer-events: none;
+}
+#mmorpgTouchLayer {
+  touch-action: none;
 }
 .mmo-top-bar {
   position: relative; z-index: 6; pointer-events: none;
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;
 }
 .mmo-left-cluster {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
   pointer-events: none;
 }
-.mmo-top-left, .mmo-top-right, .mmo-side-rail, .mmo-minimap-wrap {
+.mmo-top-left, .mmo-top-right, .mmo-minimap-wrap {
   pointer-events: auto;
 }
 .mmo-top-left {
-  display: flex; align-items: flex-start; gap: 7px;
+  display: flex; align-items: flex-start; gap: 6px;
 }
 .mmo-right-cluster {
-  display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
   pointer-events: none;
 }
 .mmo-top-right {
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end;
 }
 
 .mmo-hero-plate {
-  display: flex; align-items: center; gap: 9px;
-  min-width: 248px;
-  padding: 7px 11px;
-  border-radius: 15px;
-  background: linear-gradient(165deg, rgba(16, 28, 68, 0.94), rgba(8, 14, 38, 0.96));
-  border: 2px solid rgba(56, 189, 248, 0.78);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  backdrop-filter: blur(10px);
+  display: flex; align-items: center; gap: 7px;
+  min-width: 210px;
+  padding: 5px 9px;
+  border-radius: 13px;
+  background: linear-gradient(165deg, rgba(16, 28, 68, 0.90), rgba(8, 14, 38, 0.94));
+  border: 1.8px solid rgba(56, 189, 248, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
 }
 .mmo-portrait-box {
-  width: 48px; height: 48px; flex-shrink: 0;
-  border-radius: 12px;
+  width: 40px; height: 40px; flex-shrink: 0;
+  border-radius: 10px;
   background: linear-gradient(150deg, #0F172A, #1E3A8A);
-  border: 2px solid #7DD3FC;
-  box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.45);
+  border: 1.8px solid #7DD3FC;
+  box-shadow: inset 0 0 8px rgba(56, 189, 248, 0.4);
   overflow: hidden;
   display: flex; align-items: center; justify-content: center;
 }
@@ -3440,44 +3443,44 @@ html, body, #app {
   width: 100%; height: 100%;
 }
 .mmo-hero-meta {
-  flex: 1; min-width: 170px;
-  display: flex; flex-direction: column; gap: 3px;
+  flex: 1; min-width: 146px;
+  display: flex; flex-direction: column; gap: 2px;
 }
 .mmo-hero-head {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
 }
 .mmo-hero-head strong {
   font-family: 'Russo One', sans-serif;
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: #FFFFFF;
-  max-width: 112px;
+  max-width: 102px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mmo-lv-badge {
   font-family: 'Russo One', sans-serif;
-  font-size: 10.5px;
+  font-size: 10px;
   color: #FEF08A;
 }
 .mmo-hero-subrow {
-  display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
 }
 .mmo-branch-pill {
-  font-size: 9.5px; font-weight: 800; color: #E0F2FE;
-  padding: 1.5px 6px; border-radius: 6px;
+  font-size: 9px; font-weight: 800; color: #E0F2FE;
+  padding: 1px 5px; border-radius: 5px;
   background: rgba(30, 58, 138, 0.65); border: 1px solid rgba(125, 211, 252, 0.45);
 }
 .mmo-food-pill {
-  font-size: 9.5px; font-weight: 800; color: #FEF08A;
-  padding: 1.5px 7px; border-radius: 6px;
+  font-size: 9px; font-weight: 800; color: #FEF08A;
+  padding: 1px 6px; border-radius: 5px;
   background: rgba(180, 83, 9, 0.72); border: 1px solid #FBBF24;
   cursor: pointer;
 }
 .mmo-zone-pill {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   color: #BAE6FD;
-  padding: 1.5px 7px;
-  border-radius: 7px;
+  padding: 1px 6px;
+  border-radius: 6px;
   background: rgba(14, 116, 144, 0.42);
   border: 1px solid rgba(56, 189, 248, 0.45);
   align-self: flex-start;
@@ -3490,31 +3493,31 @@ html, body, #app {
   position: absolute;
   left: 50%; transform: translateX(-50%);
   z-index: 7; pointer-events: auto;
-  display: flex; align-items: center; gap: 9px;
-  padding: 6px 13px;
-  border-radius: 14px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 11px;
+  border-radius: 12px;
   background: rgba(10, 17, 40, 0.92);
-  border: 2px solid #4ADE80;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  border: 1.8px solid #4ADE80;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   color: #F8FAFC;
   font-family: 'Russo One', sans-serif;
-  font-size: 11.5px;
+  font-size: 11px;
 }
-.mmo-dungeon-bar { top: calc(var(--safe-top) + 12px); border-color: #C084FC; }
-.mmo-portal-prompt { bottom: calc(var(--safe-bottom) + 114px); }
+.mmo-dungeon-bar { top: calc(var(--safe-top) + 8px); border-color: #C084FC; }
+.mmo-portal-prompt { bottom: calc(var(--safe-bottom) + 56px); }
 .mmo-dg-exit-btn {
-  padding: 5px 10px; border-radius: 8px;
+  padding: 4px 9px; border-radius: 8px;
   background: linear-gradient(180deg, #FB7185, #DC2626);
   border: 1px solid rgba(255, 255, 255, 0.5);
   color: #FFFFFF; font-family: 'Russo One', sans-serif; font-size: 10px; cursor: pointer;
 }
-.mmo-portal-prompt .btn-game { padding: 5px 12px; min-height: 32px; font-size: 11px; }
+.mmo-portal-prompt .btn-game { padding: 4px 11px; min-height: 30px; font-size: 10.5px; }
 
-.mmo-bars-col { display: flex; flex-direction: column; gap: 3px; }
+.mmo-bars-col { display: flex; flex-direction: column; gap: 2.5px; }
 .mmo-bar-track {
   position: relative;
-  height: 12px;
-  border-radius: 6px;
+  height: 11px;
+  border-radius: 5px;
   background: rgba(15, 23, 42, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.2);
   overflow: hidden;
@@ -3533,13 +3536,13 @@ html, body, #app {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
   font-family: 'Russo One', sans-serif;
-  font-size: 8.5px;
+  font-size: 8px;
   color: #FFFFFF;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
 }
 .mmo-xp-track {
-  height: 5px;
-  border-radius: 4px;
+  height: 4px;
+  border-radius: 3px;
   background: rgba(15, 23, 42, 0.92);
   border: 1px solid rgba(250, 204, 21, 0.25);
   overflow: hidden;
@@ -3550,50 +3553,34 @@ html, body, #app {
   transition: width 0.2s ease;
 }
 
-/* Left Quick Side Rail */
-.mmo-side-rail {
-  display: flex; flex-direction: column; gap: 6px;
-}
-.mmo-rail-btn {
-  width: 44px; height: 44px;
-  border-radius: 12px;
-  background: linear-gradient(160deg, rgba(20, 38, 86, 0.94), rgba(10, 18, 46, 0.96));
-  border: 2px solid rgba(125, 211, 252, 0.65);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease;
-}
-.mmo-rail-btn:active { transform: scale(0.92); border-color: #FEF08A; }
-
 /* Live Top-Right Minimap */
 .mmo-minimap-wrap {
   position: relative;
-  display: flex; align-items: flex-start; gap: 5px;
-  padding: 5px;
-  border-radius: 14px;
-  background: linear-gradient(165deg, rgba(16, 28, 68, 0.94), rgba(8, 14, 38, 0.96));
-  border: 2px solid rgba(56, 189, 248, 0.78);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52);
+  display: flex; align-items: flex-start; gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: linear-gradient(165deg, rgba(16, 28, 68, 0.92), rgba(8, 14, 38, 0.95));
+  border: 1.8px solid rgba(56, 189, 248, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
 }
 #mmoMinimapCanvas {
-  width: 96px; height: 96px;
-  border-radius: 9px;
+  width: 80px; height: 80px;
+  border-radius: 8px;
   border: 1.5px solid rgba(186, 230, 253, 0.5);
   cursor: pointer;
   display: block;
 }
 .mmo-minimap-tools {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex; flex-direction: column; gap: 4px;
 }
 .mmo-zoom-btn {
-  width: 30px; height: 45px;
-  border-radius: 9px;
+  width: 24px; height: 38px;
+  border-radius: 8px;
   background: linear-gradient(180deg, rgba(30, 58, 138, 0.92), rgba(15, 23, 42, 0.96));
   border: 1.5px solid rgba(125, 211, 252, 0.6);
   color: #FFFFFF;
   font-family: 'Russo One', sans-serif;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1;
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
@@ -3602,72 +3589,103 @@ html, body, #app {
 
 .mmo-target-bar {
   position: absolute;
-  top: calc(var(--safe-top) + 64px);
+  top: calc(var(--safe-top) + 48px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
-  width: min(54vw, 270px);
-  padding: 6px 12px;
-  border-radius: 13px;
-  background: rgba(16, 12, 36, 0.92);
-  border: 1.8px solid #FB7185;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-  display: flex; flex-direction: column; gap: 4px;
+  width: min(46vw, 230px);
+  padding: 5px 10px;
+  border-radius: 11px;
+  background: rgba(16, 12, 36, 0.9);
+  border: 1.6px solid #FB7185;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+  display: flex; flex-direction: column; gap: 3px;
 }
 .mmo-target-name {
   font-family: 'Russo One', sans-serif;
-  font-size: 11px;
+  font-size: 10.5px;
   color: #FECDD3;
   text-align: center;
 }
-.mmo-target-track { height: 14px; }
+.mmo-target-track { height: 12px; }
 
 .mmo-bottom-dock {
   position: relative; z-index: 6; pointer-events: none;
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
 }
-.mmo-joy-zone, .mmo-bottom-bar, .mmo-skill-pad, .mmo-quick-chat-btn { pointer-events: auto; }
+.mmo-joy-zone, .mmo-bottom-bar, .mmo-skill-pad { pointer-events: auto; }
 .mmo-center-dock {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   pointer-events: none;
+  min-width: 0;
+  flex: 0 1 auto;
 }
-.mmo-quick-chat-btn {
-  display: flex; align-items: center; gap: 7px;
-  min-width: 190px;
-  min-height: 34px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(10, 18, 46, 0.84);
-  border: 1.5px solid rgba(125, 211, 252, 0.5);
-  color: #CBD5E1;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-}
-.mmo-quick-chat-btn:active { transform: scale(0.96); }
 
 .mmo-bottom-bar {
-  display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center;
-  padding: 6px 8px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(16, 28, 68, 0.92), rgba(9, 15, 42, 0.96));
-  border: 1.8px solid rgba(56, 189, 248, 0.62);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(10px);
+  display: flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+  max-width: calc(100vw - 320px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 5px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(13, 24, 58, 0.90), rgba(7, 13, 35, 0.95));
+  border: 1.5px solid rgba(56, 189, 248, 0.58);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
 }
+.mmo-bottom-bar::-webkit-scrollbar { display: none; }
+.mmo-bottom-bar.is-collapsed .mmo-nav-btn:not(.mmo-nav-toggle) {
+  display: none;
+}
+.mmo-bottom-bar.is-collapsed {
+  padding: 3px;
+  border-radius: 12px;
+}
+
+.mmo-nav-btn {
+  flex: 0 0 auto;
+  min-width: 44px; height: 40px;
+  padding: 3px 5px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(125, 211, 252, 0.45);
+  background: linear-gradient(180deg, rgba(30, 58, 138, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+  color: #F8FAFC;
+  font-family: 'Russo One', sans-serif;
+  font-size: 8.5px;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+.mmo-nav-btn:active { transform: scale(0.92); filter: brightness(1.16); }
+.mmo-nav-btn .svg-ic { width: 16px; height: 16px; }
+.mmo-nav-items { background: linear-gradient(180deg, rgba(180, 83, 9, 0.92), rgba(120, 53, 15, 0.96)); border-color: rgba(253, 224, 71, 0.72); }
+.mmo-nav-weapons { background: linear-gradient(180deg, rgba(67, 56, 202, 0.92), rgba(49, 46, 129, 0.96)); border-color: rgba(165, 180, 252, 0.72); }
+.mmo-nav-market { background: linear-gradient(180deg, rgba(14, 116, 144, 0.92), rgba(17, 94, 89, 0.96)); border-color: rgba(103, 232, 249, 0.72); }
+.mmo-nav-enchant { background: linear-gradient(180deg, rgba(126, 34, 206, 0.92), rgba(88, 28, 135, 0.96)); border-color: rgba(233, 213, 255, 0.72); }
+.mmo-nav-map { background: linear-gradient(180deg, rgba(21, 128, 61, 0.92), rgba(20, 83, 45, 0.96)); border-color: rgba(134, 239, 172, 0.72); }
+.mmo-nav-mounts { background: linear-gradient(180deg, rgba(29, 78, 216, 0.92), rgba(30, 58, 138, 0.96)); border-color: rgba(147, 197, 253, 0.72); }
+.mmo-nav-chat { background: linear-gradient(180deg, rgba(3, 105, 161, 0.92), rgba(12, 74, 110, 0.96)); border-color: rgba(125, 211, 252, 0.72); }
+.mmo-nav-toggle { background: linear-gradient(180deg, rgba(51, 65, 85, 0.92), rgba(15, 23, 42, 0.96)); border-color: rgba(148, 163, 184, 0.65); }
 
 /* Ornate Beveled Glowing RPG Attack, Skill, Food & Flask Buttons */
 .mmo-skill-pad {
-  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
 }
 .mmo-skill-row {
-  display: flex; align-items: flex-end; gap: 6px;
+  display: flex; align-items: flex-end; gap: 5px;
+  pointer-events: none;
+}
+.mmo-skill-row .mmo-orb {
+  pointer-events: auto;
 }
 .mmo-orb {
   position: relative;
-  border-radius: 16px;
-  border: 2.5px solid rgba(255, 255, 255, 0.72);
+  border-radius: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.72);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px;
   color: #FFFFFF;
@@ -3675,28 +3693,28 @@ html, body, #app {
   cursor: pointer;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   box-shadow:
-    0 7px 18px rgba(0, 0, 0, 0.56),
-    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6px 15px rgba(0, 0, 0, 0.52),
+    inset 0 2px 0 rgba(255, 255, 255, 0.42),
     inset 0 -3px 0 rgba(0, 0, 0, 0.35);
   transition: transform 0.1s ease, filter 0.12s ease;
 }
 .mmo-orb:active { transform: scale(0.91); filter: brightness(1.18); }
 
-.mmo-orb-sm { width: 50px; height: 48px; font-size: 8.5px; border-radius: 13px; }
-.mmo-orb-flask { width: 48px; height: 48px; border-radius: 14px; }
-.mmo-orb-md { width: 64px; height: 64px; font-size: 9.5px; border-radius: 18px; }
+.mmo-orb-sm { width: 44px; height: 42px; font-size: 8px; border-radius: 12px; }
+.mmo-orb-flask { width: 42px; height: 42px; border-radius: 12px; }
+.mmo-orb-md { width: 56px; height: 56px; font-size: 9px; border-radius: 16px; }
 .mmo-orb-lg {
-  width: 82px; height: 82px; font-size: 11px; border-radius: 24px;
+  width: 72px; height: 72px; font-size: 10.5px; border-radius: 21px;
   box-shadow:
-    0 0 24px rgba(249, 115, 22, 0.55),
-    0 8px 20px rgba(0, 0, 0, 0.6),
+    0 0 20px rgba(249, 115, 22, 0.52),
+    0 7px 18px rgba(0, 0, 0, 0.58),
     inset 0 2px 0 rgba(255, 255, 255, 0.55),
     inset 0 -4px 0 rgba(127, 29, 29, 0.55);
 }
 .mmo-flask-cnt {
   position: absolute;
-  bottom: 2px; right: 5px;
-  font-size: 10px;
+  bottom: 2px; right: 4px;
+  font-size: 9.5px;
   color: #FEF08A;
   text-shadow: 0 1px 2px #000000;
 }
@@ -3707,12 +3725,12 @@ html, body, #app {
 .mmo-orb-sk1 {
   background: radial-gradient(circle at 32% 28%, #38BDF8 0%, #0284C7 55%, #1E3A8A 100%);
   border-color: #BAE6FD;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.45), 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.42), 0 5px 14px rgba(0, 0, 0, 0.48), inset 0 2px 0 rgba(255, 255, 255, 0.45);
 }
 .mmo-orb-sk2 {
   background: radial-gradient(circle at 32% 28%, #E879F9 0%, #9333EA 55%, #581C87 100%);
   border-color: #F5D0FE;
-  box-shadow: 0 0 16px rgba(192, 132, 252, 0.45), 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.42), 0 5px 14px rgba(0, 0, 0, 0.48), inset 0 2px 0 rgba(255, 255, 255, 0.45);
 }
 .mmo-orb-food {
   background: linear-gradient(165deg, #B45309, #D97706);
@@ -3977,32 +3995,45 @@ html, body, #app {
 .mmo-zone-info small { font-size: 10.5px; color: #CBD5E1; }
 
 @media (max-width: 720px) {
-  .mmo-hero-plate { min-width: 190px; padding: 5px 8px; gap: 7px; }
-  .mmo-portrait-box { width: 40px; height: 40px; }
-  .mmo-hero-meta { min-width: 132px; }
-  #mmoMinimapCanvas { width: 76px; height: 76px; }
-  .mmo-zoom-btn { width: 24px; height: 35px; font-size: 14px; }
-  .mmo-rail-btn { width: 38px; height: 38px; }
-  .mmo-bottom-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; }
-  .mmo-quick-chat-btn { min-width: 140px; font-size: 10.5px; padding: 4px 10px; }
-  .mmo-orb-lg { width: 66px; height: 66px; font-size: 10px; border-radius: 20px; }
-  .mmo-orb-md { width: 54px; height: 54px; font-size: 8.8px; border-radius: 15px; }
-  .mmo-orb-sm, .mmo-orb-flask { width: 42px; height: 42px; font-size: 8px; border-radius: 12px; }
+  .mmo-hero-plate { min-width: 170px; padding: 4px 7px; gap: 6px; }
+  .mmo-portrait-box { width: 34px; height: 34px; }
+  .mmo-hero-meta { min-width: 120px; }
+  #mmoMinimapCanvas { width: 64px; height: 64px; }
+  .mmo-zoom-btn { width: 22px; height: 30px; font-size: 13px; }
+  .mmo-joy-zone { width: 78px; height: 78px; }
+  .mmo-joy-base { width: 70px; height: 70px; }
+  .mmo-joy-knob { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+  .mmo-bottom-bar { max-width: calc(100vw - 265px); gap: 3px; padding: 3px 4px; }
+  .mmo-nav-btn { min-width: 39px; height: 36px; font-size: 7.8px; }
+  .mmo-orb-lg { width: 58px; height: 58px; font-size: 9.5px; border-radius: 18px; }
+  .mmo-orb-md { width: 46px; height: 46px; font-size: 8.2px; border-radius: 14px; }
+  .mmo-orb-sm, .mmo-orb-flask { width: 36px; height: 36px; font-size: 7.5px; border-radius: 11px; }
   .mmo-sub-tabs { grid-template-columns: repeat(3, 1fr); }
   .mmo-albion-inv { grid-template-columns: 1fr; }
   .mmo-insp-actions { grid-template-columns: 1fr; }
 }
-@media (max-height: 460px) {
-  .mmo-hero-plate { min-width: 196px; padding: 4px 8px; gap: 7px; }
-  .mmo-portrait-box { width: 38px; height: 38px; }
-  .mmo-side-rail { flex-direction: row; }
-  .mmo-rail-btn { width: 36px; height: 36px; }
-  #mmoMinimapCanvas { width: 72px; height: 72px; }
-  .mmo-zoom-btn { width: 24px; height: 33px; }
-  .mmo-orb-lg { width: 60px; height: 60px; border-radius: 18px; }
-  .mmo-orb-md { width: 50px; height: 50px; border-radius: 14px; }
-  .mmo-orb-sm, .mmo-orb-flask { width: 40px; height: 40px; border-radius: 11px; }
-  .mmo-bottom-bar { padding: 4px 6px; }
-  .mmo-quick-chat-btn { min-height: 28px; padding: 3px 10px; font-size: 10px; }
+@media (max-height: 480px) {
+  .mmorpg-screen { padding: calc(var(--safe-top) + 3px) calc(var(--safe-right) + 6px) calc(var(--safe-bottom) + 4px) calc(var(--safe-left) + 6px); }
+  .mmo-hero-plate { min-width: 174px; padding: 4px 7px; gap: 6px; border-radius: 11px; }
+  .mmo-portrait-box { width: 34px; height: 34px; border-radius: 8px; }
+  .mmo-hero-meta { min-width: 126px; gap: 1.5px; }
+  .mmo-hero-head strong { font-size: 11px; }
+  .mmo-bar-track { height: 10px; }
+  .mmo-bar-txt { font-size: 7.5px; }
+  .mmo-zone-pill { font-size: 8.5px; padding: 1px 5px; }
+  #mmoMinimapCanvas { width: 64px; height: 64px; }
+  .mmo-zoom-btn { width: 22px; height: 30px; font-size: 13px; }
+  .mmo-joy-zone { width: 78px; height: 78px; }
+  .mmo-joy-base { width: 70px; height: 70px; }
+  .mmo-joy-knob { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+  .mmo-bottom-bar { max-width: calc(100vw - 290px); gap: 3px; padding: 3px 4px; border-radius: 12px; }
+  .mmo-nav-btn { min-width: 39px; height: 36px; font-size: 7.8px; border-radius: 9px; }
+  .mmo-nav-btn .svg-ic { width: 14px; height: 14px; }
+  .mmo-skill-pad { gap: 4px; }
+  .mmo-skill-row { gap: 4px; }
+  .mmo-orb-lg { width: 56px; height: 56px; font-size: 9px; border-radius: 17px; }
+  .mmo-orb-md { width: 46px; height: 46px; font-size: 8px; border-radius: 13px; }
+  .mmo-orb-sm, .mmo-orb-flask { width: 36px; height: 36px; font-size: 7.5px; border-radius: 10px; }
+  .mmo-portal-prompt { bottom: calc(var(--safe-bottom) + 48px); }
   .mmo-albion-inv { grid-template-columns: 270px 1fr; }
 }

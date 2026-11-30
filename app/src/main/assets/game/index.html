@@ -594,24 +594,6 @@
               </div>
             </div>
           </div>
-
-          <div class="mmo-side-rail" aria-label="Быстрое меню Альбиона">
-            <button id="btnMmoSideInv" class="mmo-rail-btn" aria-label="Инвентарь">
-              <span class="svg-ic ic-sm" data-icon="chest"></span>
-            </button>
-            <button id="btnMmoSideDestiny" class="mmo-rail-btn" aria-label="Доска Судьбы">
-              <span class="svg-ic ic-sm" data-icon="destiny"></span>
-            </button>
-            <button id="btnMmoSideEnchant" class="mmo-rail-btn" aria-label="Зачарование">
-              <span class="svg-ic ic-sm" data-icon="enchant"></span>
-            </button>
-            <button id="btnMmoSideMap" class="mmo-rail-btn" aria-label="Карта и Данжи">
-              <span class="svg-ic ic-sm" data-icon="map"></span>
-            </button>
-            <button id="btnMmoSideRank" class="mmo-rail-btn" aria-label="Онлайн и Рейтинг">
-              <span class="svg-ic ic-sm" data-icon="trophy"></span>
-            </button>
-          </div>
         </div>
 
         <div class="mmo-right-cluster">
@@ -671,34 +653,38 @@
         </div>
 
         <div class="mmo-center-dock">
-          <button id="btnMmoQuickChat" type="button" class="mmo-quick-chat-btn" aria-label="Открыть общий чат">
-            <span class="svg-ic ic-xs" data-icon="chat"></span>
-            <span>Общий чат...</span>
-          </button>
           <div id="mmoBottomBar" class="mmo-bottom-bar">
-            <button id="btnMmoOpenItems" class="ps99-nav-btn mmo-nav-items">
-              <span class="svg-ic ic-sm" data-icon="chest"></span>
-              <span>Инвентарь</span>
+            <button id="btnMmoOpenItems" class="mmo-nav-btn mmo-nav-items" aria-label="Инвентарь">
+              <span class="svg-ic ic-xs" data-icon="chest"></span>
+              <span>Рюкзак</span>
             </button>
-            <button id="btnMmoOpenDestiny" class="ps99-nav-btn mmo-nav-weapons">
-              <span class="svg-ic ic-sm" data-icon="destiny"></span>
+            <button id="btnMmoOpenDestiny" class="mmo-nav-btn mmo-nav-weapons" aria-label="Доска Судьбы">
+              <span class="svg-ic ic-xs" data-icon="destiny"></span>
               <span>Ветви</span>
             </button>
-            <button id="btnMmoOpenMarket" class="ps99-nav-btn mmo-nav-market">
-              <span class="svg-ic ic-sm" data-icon="coin"></span>
-              <span>Рынок T1–T8</span>
+            <button id="btnMmoOpenMarket" class="mmo-nav-btn mmo-nav-market" aria-label="Рынок T1-T8">
+              <span class="svg-ic ic-xs" data-icon="coin"></span>
+              <span>Рынок</span>
             </button>
-            <button id="btnMmoOpenEnchant" class="ps99-nav-btn mmo-nav-enchant">
-              <span class="svg-ic ic-sm" data-icon="enchant"></span>
-              <span>Чары .4</span>
+            <button id="btnMmoOpenEnchant" class="mmo-nav-btn mmo-nav-enchant" aria-label="Зачарование">
+              <span class="svg-ic ic-xs" data-icon="enchant"></span>
+              <span>Чары</span>
             </button>
-            <button id="btnMmoOpenMap" class="ps99-nav-btn mmo-nav-map">
-              <span class="svg-ic ic-sm" data-icon="dungeon"></span>
+            <button id="btnMmoOpenMap" class="mmo-nav-btn mmo-nav-map" aria-label="Карта и Данжи">
+              <span class="svg-ic ic-xs" data-icon="dungeon"></span>
               <span>Данжи</span>
             </button>
-            <button id="btnMmoOpenMounts" class="ps99-nav-btn mmo-nav-mounts">
-              <span class="svg-ic ic-sm" data-icon="saddle"></span>
+            <button id="btnMmoOpenMounts" class="mmo-nav-btn mmo-nav-mounts" aria-label="Стойло маунтов">
+              <span class="svg-ic ic-xs" data-icon="saddle"></span>
               <span>Стойло</span>
+            </button>
+            <button id="btnMmoQuickChat" type="button" class="mmo-nav-btn mmo-nav-chat" aria-label="Открыть общий чат">
+              <span class="svg-ic ic-xs" data-icon="chat"></span>
+              <span>Чат</span>
+            </button>
+            <button id="btnMmoToggleDock" type="button" class="mmo-nav-btn mmo-nav-toggle" aria-label="Свернуть панель меню">
+              <span class="svg-ic ic-xs" data-icon="chevronDown"></span>
+              <span>Скрыть</span>
             </button>
           </div>
         </div>
