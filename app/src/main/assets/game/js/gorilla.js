@@ -67,9 +67,11 @@ window.GorillaGame = (function () {
   let holdClimbBtn = false;
   let holdJumpBtn = false;
 
-  // Matchmaking & Mode State
+  // Matchmaking & Auto-Rotating Random Round State (No Manual Map/Mode Picking)
+  const ROUND_DURATION_SEC = 75.0;
   let currentMapId = 'forest';
   let currentModeId = 'infection';
+  let roundTimer = ROUND_DURATION_SEC;
   let waitTimer = 30.0;
   let botsEnabled = false;
   let bots = [];
@@ -81,7 +83,7 @@ window.GorillaGame = (function () {
   let subModalTab = 'skins';
 
   // Mode-specific runtime timers & scores
-  let huntTimer = 90.0;
+  let huntTimer = ROUND_DURATION_SEC;
   let huntMyScore = 0;
   let lavaPhase = 'safe'; // 'safe' | 'warn' | 'lava'
   let lavaPhaseTimer = 10.0;
@@ -157,7 +159,8 @@ window.GorillaGame = (function () {
   }
 
   function resetModeState() {
-    huntTimer = 90.0;
+    roundTimer = ROUND_DURATION_SEC;
+    huntTimer = ROUND_DURATION_SEC;
     huntMyScore = 0;
     lavaPhase = 'safe';
     lavaPhaseTimer = 10.0;
@@ -175,11 +178,36 @@ window.GorillaGame = (function () {
     });
   }
 
-  function switchMap(mapId, silent) {
+  function pickRandomOther(list, prevId) {
+    if (!list || list.length === 0) return null;
+    if (list.length === 1) return list[0];
+    const pool = list.filter(item => item.id !== prevId);
+    const arr = pool.length > 0 ? pool : list;
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function pickSyncedStartRound() {
+    const bucket = Math.floor(Date.now() / (ROUND_DURATION_SEC * 1000));
+    const hash = Math.abs((bucket * 2654435761) >>> 0);
+    const mapIdx = hash % GW.MAPS.length;
+    const modeIdx = ((hash >>> 4) + (bucket % MODES.length)) % MODES.length;
+    const nextMap = GW.MAPS[mapIdx] || GW.MAPS[0];
+    const nextMode = MODES[modeIdx] || MODES[0];
+    currentMapId = nextMap.id;
+    currentModeId = nextMode.id;
+    const gs = getGState();
+    gs.mapId = currentMapId;
+    gs.modeId = currentModeId;
+  }
+
+  function applyRoundMapAndMode(mapId, modeId, silent, toastPrefix) {
     const m = getMapById(mapId);
+    const md = getModeById(modeId);
     currentMapId = m.id;
+    currentModeId = md.id;
     const gs = getGState();
     gs.mapId = m.id;
+    gs.modeId = md.id;
     ensureMeshes(m.id);
     me.x = m.spawn[0]; me.y = m.spawn[1]; me.z = m.spawn[2];
     me.vx = 0; me.vy = 0; me.vz = 0;
@@ -191,18 +219,17 @@ window.GorillaGame = (function () {
     else resetModeState();
     hostApi.scheduleSave();
     updateHud();
-    if (!silent) hostApi.showToast('Карта: ' + m.name + '!', 'gold');
+    if (window.SupabaseOnline) window.SupabaseOnline.syncNow();
+    if (!silent) {
+      hostApi.showToast((toastPrefix ? (toastPrefix + ' ') : '') + 'Карта: ' + m.name + ' • Режим: ' + md.name + '!', 'gold');
+    }
   }
 
-  function switchMode(modeId, silent) {
-    const md = getModeById(modeId);
-    currentModeId = md.id;
-    const gs = getGState();
-    gs.modeId = md.id;
-    resetModeState();
-    hostApi.scheduleSave();
-    updateHud();
-    if (!silent) hostApi.showToast('Режим: ' + md.name + '!', 'gold');
+  function advanceRandomRound(reasonPrefix) {
+    const nextMap = pickRandomOther(GW.MAPS, currentMapId);
+    const nextMode = pickRandomOther(MODES, currentModeId);
+    window.GameAudio.playHatch();
+    applyRoundMapAndMode(nextMap.id, nextMode.id, false, reasonPrefix || 'Новый раунд!');
   }
 
   function spawnParticles(x, y, z, colorHex, count) {
@@ -549,20 +576,33 @@ window.GorillaGame = (function () {
     }
   }
 
-  /* ==================== MODE-SPECIFIC TIMERS (BANANA HUNT & FLOOR IS LAVA) ==================== */
+  /* ==================== MODE-SPECIFIC TIMERS & AUTO ROUND ROTATION ==================== */
   function updateModeRules(dt, remoteCount) {
-    if (currentModeId === 'infection' && infectionRoundResetTimer > 0) {
-      infectionRoundResetTimer -= dt;
-      if (infectionRoundResetTimer <= 0) {
-        resetModeState();
-        if (bots.length > 0) bots[Math.floor(Math.random() * bots.length)].isLava = true;
-        hostApi.showToast('Новый раунд Заражения начался! Убегай!', 'gold');
+    roundTimer -= dt;
+
+    if (currentModeId === 'infection') {
+      if (infectionRoundResetTimer > 0) {
+        infectionRoundResetTimer -= dt;
+        if (infectionRoundResetTimer <= 0) {
+          advanceRandomRound('Новый раунд!');
+          return;
+        }
+      } else if (roundTimer <= 0) {
+        if (!me.isLava) {
+          const gs = getGState();
+          gs.wins = (gs.wins || 0) + 1;
+          hostApi.addBonusCoins(75);
+        } else {
+          hostApi.addBonusCoins(35);
+        }
+        advanceRandomRound('Время вышло!');
+        return;
       }
     }
 
     if (currentModeId === 'hunt') {
       huntTimer -= dt;
-      if (huntTimer <= 0) {
+      if (huntTimer <= 0 || roundTimer <= 0) {
         const bestBot = bots.reduce((mx, b) => Math.max(mx, b.huntScore || 0), 0);
         const won = huntMyScore >= bestBot && huntMyScore > 0;
         const reward = won ? 250 : 60;
@@ -570,9 +610,8 @@ window.GorillaGame = (function () {
         if (won) gs.wins = (gs.wins || 0) + 1;
         hostApi.addBonusCoins(reward);
         hostApi.scheduleSave();
-        window.GameAudio.playHatch();
-        hostApi.showToast(won ? ('ПОБЕДА в Охоте! ' + huntMyScore + ' очков (+250 монет!)') : ('Раунд окончен! Твои очки: ' + huntMyScore + ' (+60 монет)'), 'gold');
-        resetModeState();
+        advanceRandomRound(won ? ('Победа в Охоте (+' + reward + ' мон.)!') : ('Охота: ' + huntMyScore + ' очков!'));
+        return;
       }
     } else if (currentModeId === 'floorlava') {
       if (lavaHitCd > 0) lavaHitCd -= dt;
@@ -610,16 +649,30 @@ window.GorillaGame = (function () {
           }
         }
       }
-    } else if ((botsEnabled || remoteCount > 0) && !me.isLava) {
-      survivalTick += dt;
-      if (survivalTick >= 15.0) {
-        survivalTick = 0;
-        const gs = getGState();
-        gs.wins = (gs.wins || 0) + 1;
-        hostApi.addBonusCoins(35);
-        hostApi.scheduleSave();
-        hostApi.showToast('Выживание +15с! +35 монет', 'gold');
+      if (roundTimer <= 0) {
+        hostApi.addBonusCoins(40);
+        advanceRandomRound('Смена карты!');
+        return;
       }
+    } else if (currentModeId === 'tag') {
+      if ((botsEnabled || remoteCount > 0) && !me.isLava) {
+        survivalTick += dt;
+        if (survivalTick >= 15.0) {
+          survivalTick = 0;
+          const gs = getGState();
+          gs.wins = (gs.wins || 0) + 1;
+          hostApi.addBonusCoins(35);
+          hostApi.scheduleSave();
+          hostApi.showToast('Выживание +15с! +35 монет', 'gold');
+        }
+      }
+      if (roundTimer <= 0) {
+        if (!me.isLava) hostApi.addBonusCoins(65);
+        advanceRandomRound('Новый раунд!');
+        return;
+      }
+    } else if (roundTimer <= 0) {
+      advanceRandomRound('Новый раунд!');
     }
   }
 
@@ -1027,10 +1080,13 @@ window.GorillaGame = (function () {
       }
     }
 
-    const mapBtn = $('btnGorillaMaps');
-    if (mapBtn) mapBtn.textContent = 'Карта: ' + getMapById(currentMapId).name.split(' ')[0];
-    const modeBtn = $('btnGorillaModes');
-    if (modeBtn) modeBtn.textContent = 'Режим: ' + getModeById(currentModeId).name.split(' ')[0];
+    const mapBadge = $('gorillaMapBadge');
+    if (mapBadge) mapBadge.textContent = 'Карта: ' + getMapById(currentMapId).name.split(' ')[0];
+    const modeBadge = $('gorillaModeBadge');
+    if (modeBadge) {
+      const remSec = Math.max(0, Math.ceil(roundTimer));
+      modeBadge.textContent = 'Режим: ' + getModeById(currentModeId).name.split(' ')[0] + ' • ' + remSec + 'с';
+    }
 
     const climbHint = $('gorillaWallHint');
     if (climbHint) {
@@ -1144,7 +1200,7 @@ window.GorillaGame = (function () {
 
   function openSubModal(tab) {
     subModalOpen = true;
-    subModalTab = tab || 'skins';
+    subModalTab = (tab === 'hats') ? 'hats' : 'skins';
     $('gorillaSubBackdrop').classList.remove('hidden');
     renderSubModal();
   }
@@ -1168,7 +1224,8 @@ window.GorillaGame = (function () {
     const statusInfo = document.createElement('div');
     statusInfo.className = 'gorilla-wardrobe-info';
     statusInfo.textContent = 'Монеты: ' + Math.floor(st.coins || 0).toLocaleString('ru-RU') +
-      ' • Скин: ' + curSkin.name + ' • Декор: ' + curHat.name;
+      ' • Скин: ' + curSkin.name + ' • Декор: ' + curHat.name +
+      ' • Раунд (авто): ' + getMapById(currentMapId).name + ' / ' + getModeById(currentModeId).name;
     const camQuickBtn = document.createElement('button');
     camQuickBtn.className = 'btn-game ' + (me.firstPerson ? 'btn-blue' : 'btn-green');
     camQuickBtn.textContent = me.firstPerson ? 'Вид: 1-е лицо (сменить)' : 'Вид: 3-е лицо (видно всё)';
@@ -1183,8 +1240,6 @@ window.GorillaGame = (function () {
     const tabs = document.createElement('div');
     tabs.className = 'boutique-tabs gorilla-sub-tabs';
     [
-      { id: 'maps', label: 'Карты (' + GW.MAPS.length + ')' },
-      { id: 'modes', label: 'Режимы (' + MODES.length + ')' },
       { id: 'skins', label: 'Скины (' + gs.ownedSkins.length + '/' + GW.SKINS.length + ')' },
       { id: 'hats', label: 'Украшения (' + gs.ownedHats.length + '/' + GW.HATS.length + ')' }
     ].forEach(t => {
@@ -1196,66 +1251,17 @@ window.GorillaGame = (function () {
     });
     body.appendChild(tabs);
 
-    if (subModalTab === 'skins' || subModalTab === 'hats') {
-      const tip = document.createElement('div');
-      tip.className = 'gorilla-wardrobe-tip';
-      tip.textContent = subModalTab === 'hats'
-        ? 'Украшения видны на запястьях в 1-м лице и на голове в 3-м лице!'
-        : 'Скины меняют руки в 1-м лице и всю гориллу в 3-м лице!';
-      body.appendChild(tip);
-    }
+    const tip = document.createElement('div');
+    tip.className = 'gorilla-wardrobe-tip';
+    tip.textContent = subModalTab === 'hats'
+      ? 'Украшения видны на запястьях в 1-м лице и на голове в 3-м лице! Карта и режим меняются случайно каждый раунд.'
+      : 'Скины меняют руки в 1-м лице и всю гориллу в 3-м лице! Карта и режим меняются случайно каждый раунд.';
+    body.appendChild(tip);
 
     const grid = document.createElement('div');
     grid.className = 'gorilla-skins-grid';
 
-    if (subModalTab === 'maps') {
-      GW.MAPS.forEach(m => {
-        const isCur = currentMapId === m.id;
-        const card = document.createElement('div');
-        card.className = 'gorilla-skin-card' + (isCur ? ' equipped' : '');
-        const sw = document.createElement('div');
-        sw.className = 'gorilla-skin-swatch';
-        sw.style.background = m.color;
-        const nm = document.createElement('div');
-        nm.className = 'gorilla-skin-name';
-        nm.textContent = m.name;
-        const desc = document.createElement('div');
-        desc.className = 'gorilla-skin-rar';
-        desc.textContent = m.desc;
-        const btn = document.createElement('button');
-        btn.className = 'btn-game ' + (isCur ? 'btn-green' : 'btn-blue');
-        btn.textContent = isCur ? 'Выбрана' : 'Играть тут';
-        btn.addEventListener('click', () => {
-          window.GameAudio.playClick();
-          switchMap(m.id, false);
-          closeSubModal();
-        });
-        card.append(sw, nm, desc, btn);
-        grid.appendChild(card);
-      });
-    } else if (subModalTab === 'modes') {
-      MODES.forEach(md => {
-        const isCur = currentModeId === md.id;
-        const card = document.createElement('div');
-        card.className = 'gorilla-skin-card' + (isCur ? ' equipped' : '');
-        const nm = document.createElement('div');
-        nm.className = 'gorilla-skin-name';
-        nm.textContent = md.name;
-        const desc = document.createElement('div');
-        desc.className = 'gorilla-skin-rar';
-        desc.textContent = md.desc;
-        const btn = document.createElement('button');
-        btn.className = 'btn-game ' + (isCur ? 'btn-green' : 'btn-purple');
-        btn.textContent = isCur ? 'Активен' : 'Выбрать режим';
-        btn.addEventListener('click', () => {
-          window.GameAudio.playClick();
-          switchMode(md.id, false);
-          closeSubModal();
-        });
-        card.append(nm, desc, btn);
-        grid.appendChild(card);
-      });
-    } else if (subModalTab === 'skins') {
+    if (subModalTab === 'skins') {
       GW.SKINS.forEach(sk => {
         const owned = gs.ownedSkins.includes(sk.id);
         const equipped = gs.skinId === sk.id;
@@ -1366,10 +1372,6 @@ window.GorillaGame = (function () {
       });
     }
     $('btnGorillaSkins').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('skins'); });
-    const mapsBtn = $('btnGorillaMaps');
-    if (mapsBtn) mapsBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('maps'); });
-    const modesBtn = $('btnGorillaModes');
-    if (modesBtn) modesBtn.addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('modes'); });
     $('btnGorillaSubClose').addEventListener('click', () => { window.GameAudio.playClick(); closeSubModal(); });
     $('gorillaSubBackdrop').addEventListener('click', e => {
       if (e.target === $('gorillaSubBackdrop')) { window.GameAudio.playClick(); closeSubModal(); }
@@ -1505,8 +1507,7 @@ window.GorillaGame = (function () {
       holdClimbBtn = false; holdJumpBtn = false;
 
       const gs = getGState();
-      currentMapId = gs.mapId || 'forest';
-      currentModeId = gs.modeId || 'infection';
+      pickSyncedStartRound();
       const m = getMapById(currentMapId);
       me.x = m.spawn[0]; me.y = m.spawn[1]; me.z = m.spawn[2];
       me.vx = 0; me.vy = 0; me.vz = 0;
@@ -1527,6 +1528,7 @@ window.GorillaGame = (function () {
       $('gorillaSubBackdrop').classList.add('hidden');
       ensureMeshes(currentMapId);
       updateHud();
+      hostApi.showToast('Раунд: ' + m.name + ' • ' + getModeById(currentModeId).name + '!', 'gold');
       if (window.SupabaseOnline) window.SupabaseOnline.syncNow();
     } catch (e) {
       console.error('Gorilla start error:', e);
@@ -1570,8 +1572,6 @@ window.GorillaGame = (function () {
     updateAndRender,
     handleBack,
     getOnlineSyncPayload,
-    switchMap,
-    switchMode,
     unlockAllCosmetics,
     updateHud
   };

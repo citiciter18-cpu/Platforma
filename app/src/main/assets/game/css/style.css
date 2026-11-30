@@ -533,6 +533,9 @@ html, body, #app {
 .gorilla-modes-btn {
   background: linear-gradient(180deg, #FB923C, #EA580C); border-color: #FED7AA;
 }
+.gorilla-readonly-pill {
+  pointer-events: none; cursor: default; user-select: none;
+}
 .gorilla-top-bar .ps99-top-left { flex-wrap: wrap; gap: 5px; }
 .gorilla-top-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .curr-banana { border-color: rgba(250, 204, 21, 0.85); }

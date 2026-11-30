@@ -320,25 +320,30 @@ window.SupabaseOnline = (function () {
     };
 
     const upsertUrl = cfg.url + '/rest/v1/online_players?on_conflict=player_id';
-    fetchWithTimeout(upsertUrl, {
+    const cutoff = new Date(Date.now() - 20000).toISOString();
+    const selectUrl = cfg.url + '/rest/v1/online_players?select=player_id,nickname,game_mode,x,y,z,yaw,pet_id,pet_neon,hero_outfit,hero_hat,coins,ps99_power,ps99_zone,updated_at&updated_at=gte.' + encodeURIComponent(cutoff) + '&order=updated_at.desc&limit=30';
+
+    const postPromise = fetchWithTimeout(upsertUrl, {
       method: 'POST',
       headers: buildBrowserHeaders(cfg.key, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal'
       }),
       body: JSON.stringify(body)
-    }, 5000)
-      .then(resp => {
-        if (!resp.ok) throw new Error('http_' + resp.status);
-        const cutoff = new Date(Date.now() - 25000).toISOString();
-        const selectUrl = cfg.url + '/rest/v1/online_players?select=player_id,nickname,game_mode,x,y,z,yaw,pet_id,pet_neon,hero_outfit,hero_hat,coins,ps99_power,ps99_zone,updated_at&updated_at=gte.' + encodeURIComponent(cutoff) + '&order=updated_at.desc&limit=30';
-        return fetchWithTimeout(selectUrl, { headers: buildBrowserHeaders(cfg.key) }, 5000);
-      })
-      .then(resp => {
-        if (!resp.ok) throw new Error('http_' + resp.status);
-        return resp.json();
-      })
-      .then(players => {
+    }, 4500).then(resp => {
+      if (!resp.ok) throw new Error('http_' + resp.status);
+      return true;
+    });
+
+    const getPromise = fetchWithTimeout(selectUrl, {
+      headers: buildBrowserHeaders(cfg.key)
+    }, 4500).then(resp => {
+      if (!resp.ok) throw new Error('http_' + resp.status);
+      return resp.json();
+    });
+
+    Promise.all([postPromise, getPromise])
+      .then(([, players]) => {
         _onNativeEvent('presence', { configured: true, ok: true, players: Array.isArray(players) ? players : [] });
       })
       .catch(err => {
@@ -542,8 +547,8 @@ window.SupabaseOnline = (function () {
       }
     } catch (e) {}
     if (!inWorld) return 1500;
-    if (now - lastMovementAt < 2500 || remotePlayers.length > 1) return 280;
-    return 900;
+    if (now - lastMovementAt < 2500 || remotePlayers.length > 1) return 90;
+    return 700;
   }
 
   function scheduleNextSync(customMs) {
@@ -734,7 +739,7 @@ window.SupabaseOnline = (function () {
     return d - Math.PI;
   }
 
-  /* Smooth velocity dead-reckoning + dt-independent interpolation for remote players/cars */
+  /* Smooth velocity dead-reckoning using sender server timestamps + monotonic prediction */
   function stepRemoteInterp(cacheObj, list, dt, opts) {
     const o = opts || {};
     const minX = o.minX !== undefined ? o.minX : -175;
@@ -745,8 +750,8 @@ window.SupabaseOnline = (function () {
     const maxZ = o.maxZ !== undefined ? o.maxZ : 175;
     const maxSpeed = o.maxSpeed || 36;
     const teleportDist = o.teleportDist || 48;
-    const smoothRate = o.smoothRate || 10.5;
-    const yawRate = o.yawRate || 12.0;
+    const smoothRate = o.smoothRate || 12.5;
+    const yawRate = o.yawRate || 14.0;
     const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
     const posAlpha = 1 - Math.exp(-smoothRate * safeDt);
@@ -760,6 +765,8 @@ window.SupabaseOnline = (function () {
       const tz = Math.max(minZ, Math.min(maxZ, Number(rp.z) || 0));
       const tyaw = Number(rp.yaw) || 0;
       const recvAt = rp._recvAt || nowMs;
+      const srvMs = rp.updated_at ? Date.parse(rp.updated_at) : NaN;
+      const srvStamp = (rp.updated_at || '') + '|' + tx + '|' + ty + '|' + tz;
 
       let ri = cacheObj[id];
       if (!ri) {
@@ -768,13 +775,18 @@ window.SupabaseOnline = (function () {
           tx: tx, ty: ty, tz: tz, tyaw: tyaw,
           vx: 0, vy: 0, vz: 0, vyaw: 0,
           speed: 0, armCycle: 0, wheelSpin: 0,
-          packetAt: recvAt, seenAt: nowMs
+          predTime: 0,
+          packetAt: recvAt, seenAt: nowMs,
+          srvStamp: srvStamp, srvMs: Number.isFinite(srvMs) ? srvMs : 0
         };
         cacheObj[id] = ri;
       } else {
         ri.seenAt = nowMs;
-        if (recvAt !== ri.packetAt) {
-          const pDt = Math.max(0.12, Math.min(2.2, (recvAt - ri.packetAt) / 1000));
+        if (srvStamp !== ri.srvStamp) {
+          let pDt = Math.max(0.09, Math.min(2.0, (recvAt - ri.packetAt) / 1000));
+          if (Number.isFinite(srvMs) && ri.srvMs > 0 && srvMs > ri.srvMs) {
+            pDt = Math.max(0.08, Math.min(2.0, (srvMs - ri.srvMs) / 1000));
+          }
           const dx = tx - ri.tx;
           const dy = ty - ri.ty;
           const dz = tz - ri.tz;
@@ -791,21 +803,27 @@ window.SupabaseOnline = (function () {
               const s = maxSpeed / nspd;
               nvx *= s; nvz *= s;
             }
-            ri.vx = ri.vx * 0.3 + nvx * 0.7;
-            ri.vy = ri.vy * 0.3 + Math.max(-25, Math.min(25, nvy)) * 0.7;
-            ri.vz = ri.vz * 0.3 + nvz * 0.7;
+            ri.vx = ri.vx * 0.25 + nvx * 0.75;
+            ri.vy = ri.vy * 0.25 + Math.max(-25, Math.min(25, nvy)) * 0.75;
+            ri.vz = ri.vz * 0.25 + nvz * 0.75;
             const dYaw = wrapAngleDelta(tyaw - ri.tyaw);
             ri.vyaw = Math.max(-6, Math.min(6, dYaw / pDt));
           }
           ri.tx = tx; ri.ty = ty; ri.tz = tz; ri.tyaw = tyaw;
+          ri.predTime = 0;
           ri.packetAt = recvAt;
+          ri.srvStamp = srvStamp;
+          if (Number.isFinite(srvMs)) ri.srvMs = srvMs;
         }
         const ageSec = Math.max(0, (nowMs - ri.packetAt) / 1000);
-        const predSec = Math.min(0.45, ageSec) * Math.exp(-1.8 * ageSec);
-        const targetX = Math.max(minX, Math.min(maxX, ri.tx + ri.vx * predSec));
-        const targetY = Math.max(minY, Math.min(maxY, ri.ty + ri.vy * predSec));
-        const targetZ = Math.max(minZ, Math.min(maxZ, ri.tz + ri.vz * predSec));
-        const targetYaw = ri.tyaw + ri.vyaw * predSec;
+        // Monotonic forward extrapolation (never pulls backward between packets!)
+        if (ageSec < 0.85) {
+          ri.predTime = Math.min(0.45, ri.predTime + safeDt * Math.exp(-2.1 * ageSec));
+        }
+        const targetX = Math.max(minX, Math.min(maxX, ri.tx + ri.vx * ri.predTime));
+        const targetY = Math.max(minY, Math.min(maxY, ri.ty + ri.vy * ri.predTime));
+        const targetZ = Math.max(minZ, Math.min(maxZ, ri.tz + ri.vz * ri.predTime));
+        const targetYaw = ri.tyaw + ri.vyaw * ri.predTime;
 
         const prevX = ri.x, prevZ = ri.z;
         ri.x += (targetX - ri.x) * posAlpha;
