@@ -241,6 +241,51 @@
     saveTimer = setTimeout(saveNow, 300);
   }
 
+  let pendingGiftTx = null;
+
+  function syncAllSubGameHuds() {
+    saveNow();
+    UI.refreshAll();
+    if (PS99 && PS99.updateHud) PS99.updateHud();
+    if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
+    if (Drive && Drive.updateHud) Drive.updateHud();
+    if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
+  }
+
+  function ensureMmorpgBagSynced() {
+    if (!MMORPGData) return null;
+    if (!state.mmorpg || typeof state.mmorpg !== 'object') {
+      state.mmorpg = MMORPGData.createDefaultMmorpgState();
+    }
+    const mm = state.mmorpg;
+    if (!mm.foodBag || typeof mm.foodBag !== 'object') mm.foodBag = {};
+    if (!Array.isArray(mm.ownedMounts) || mm.ownedMounts.length === 0) mm.ownedMounts = ['m_horse'];
+    if (!mm.equippedMountId) mm.equippedMountId = 'm_horse';
+    if (typeof mm.potions !== 'number' || mm.potions < 0) mm.potions = 0;
+    if (typeof mm.manaPotions !== 'number' || mm.manaPotions < 0) mm.manaPotions = 0;
+    if (!Array.isArray(mm.bag) || mm.bag.length === 0) {
+      mm.bag = [];
+      const legacyIds = Array.isArray(mm.ownedItemIds) && mm.ownedItemIds.length > 0
+        ? mm.ownedItemIds
+        : ['mm_item_001', 'mm_t1_armor'];
+      legacyIds.forEach((rawId, idx) => {
+        const it = MMORPGData.getItemById(rawId);
+        if (it) {
+          mm.bag.push({
+            uid: rawId === 'mm_item_001' ? 'bag_start_sword' : rawId === 'mm_t1_armor' ? 'bag_start_armor' : ('bag_mig_' + idx),
+            itemId: it.id,
+            enchant: 0
+          });
+        }
+      });
+    }
+    if (!mm.equippedSlots || typeof mm.equippedSlots !== 'object') {
+      mm.equippedSlots = { weapon: null, helmet: null, armor: null, boots: null, shield: null, ring: null, amulet: null, relic: null };
+    }
+    mm.ownedItemIds = Array.from(new Set(mm.bag.map(e => e.itemId)));
+    return mm;
+  }
+
   function saveNow() {
     try {
       const json = JSON.stringify(state);
@@ -597,27 +642,23 @@
 
     applyGrantLocally(cmd, payload) {
       const p = payload && typeof payload === 'object' ? payload : {};
+      const isGift = !!p.isGift;
       if (cmd === 'aisiki') {
         const amt = Math.max(1, Math.min(1000000000, Math.floor(Number(p.amount ?? payload) || 10000)));
         state.aisiki = Math.floor(state.aisiki || 0) + amt;
-        saveNow(); UI.refreshAll();
-        if (PS99 && PS99.updateHud) PS99.updateHud();
-        if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
-        if (Drive && Drive.updateHud) Drive.updateHud();
-        if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
+        syncAllSubGameHuds();
         return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' Айсиков!' };
       }
       if (cmd === 'adopt_coins') {
         const amt = Math.max(1, Math.min(1000000000, Math.floor(Number(p.amount ?? payload) || 250000)));
         state.coins = Math.floor(state.coins || 0) + amt;
-        saveNow(); UI.refreshAll();
-        if (Drive && Drive.updateHud) Drive.updateHud();
+        syncAllSubGameHuds();
         return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' монет!' };
       }
       if (cmd === 'adopt_gems') {
         const amt = Math.max(1, Math.min(100000000, Math.floor(Number(p.amount ?? payload) || 5000)));
         state.gems = Math.floor(state.gems || 0) + amt;
-        saveNow(); UI.refreshAll();
+        syncAllSubGameHuds();
         return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' кристаллов!' };
       }
       if (cmd === 'adopt_potions') {
@@ -625,53 +666,67 @@
         state.potions.ride = (state.potions.ride || 0) + cnt;
         state.potions.fly = (state.potions.fly || 0) + cnt;
         state.potions.luck = (state.potions.luck || 0) + cnt;
-        saveNow(); UI.refreshAll();
+        syncAllSubGameHuds();
         return { ok: true, msg: '+' + cnt + ' зелий Райда, Полёта и Удачи!' };
+      }
+      if (cmd === 'adopt_potion') {
+        const pType = ['ride', 'fly', 'luck'].includes(p.potionType) ? p.potionType : 'ride';
+        const cnt = Math.max(1, Math.min(999, Math.floor(Number(p.amount) || 1)));
+        state.potions[pType] = (state.potions[pType] || 0) + cnt;
+        syncAllSubGameHuds();
+        const label = pType === 'fly' ? 'Полёта (F)' : pType === 'luck' ? 'Удачи' : 'Райда (R)';
+        return { ok: true, msg: '+' + cnt + ' зелий ' + label + '!' };
       }
       if (cmd === 'adopt_pet') {
         const petId = String(p.petId || 'astral_crown_dragon');
         const neonTier = Math.max(0, Math.min(2, Number(p.neonTier) || 0));
-        const canRide = p.canRide !== undefined ? !!p.canRide : true;
-        const canFly = p.canFly !== undefined ? !!p.canFly : true;
-        const entry = makePetEntry(petId, neonTier, canRide, canFly, 'none');
+        const canRide = p.canRide !== undefined ? !!p.canRide : !isGift;
+        const canFly = p.canFly !== undefined ? !!p.canFly : !isGift;
+        const acc = typeof p.accessory === 'string' && p.accessory ? p.accessory : 'none';
+        const entry = makePetEntry(petId, neonTier, canRide, canFly, acc);
+        if (typeof p.stage === 'number' && isFinite(p.stage)) {
+          entry.stage = Math.max(0, Math.min(4, Math.floor(p.stage)));
+        }
+        if (typeof p.xp === 'number' && isFinite(p.xp)) {
+          entry.xp = Math.max(0, Math.floor(p.xp));
+        }
         state.ownedPets.unshift(entry);
-        state.equippedPetUid = entry.uid;
-        saveNow(); UI.refreshAll();
+        if (!isGift || !state.equippedPetUid) {
+          state.equippedPetUid = entry.uid;
+        }
+        syncAllSubGameHuds();
         const def = Data.getPetById(petId);
-        return { ok: true, msg: 'Питомец ' + (def ? def.name : petId) + ' добавлен!' };
+        return { ok: true, msg: 'Питомец ' + (def ? def.name : petId) + '!' };
       }
       if (cmd === 'ps99_coins') {
         if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
         const amt = Math.max(1, Number(p.amount ?? payload) || 1e15);
         state.ps99.coins = (state.ps99.coins || 0) + amt;
-        saveNow(); UI.refreshAll();
-        if (PS99 && PS99.updateHud) PS99.updateHud();
-        return { ok: true, msg: 'Выданы монеты PS99!' };
+        syncAllSubGameHuds();
+        return { ok: true, msg: '+' + Math.floor(amt).toLocaleString('ru-RU') + ' монет PS99!' };
       }
       if (cmd === 'ps99_diamonds') {
         if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
         const amt = Math.max(1, Math.floor(Number(p.amount ?? payload) || 1000000));
         state.ps99.diamonds = (state.ps99.diamonds || 0) + amt;
-        saveNow(); UI.refreshAll();
-        if (PS99 && PS99.updateHud) PS99.updateHud();
+        syncAllSubGameHuds();
         return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' алмазов PS99!' };
       }
       if (cmd === 'ps99_wealth') {
         if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
         state.ps99.coins = (state.ps99.coins || 0) + 1e15;
         state.ps99.diamonds = (state.ps99.diamonds || 0) + 1000000;
-        saveNow(); UI.refreshAll();
-        if (PS99 && PS99.updateHud) PS99.updateHud();
+        syncAllSubGameHuds();
         return { ok: true, msg: 'Выдано +1Qa монет и +1M алмазов PS99!' };
       }
       if (cmd === 'ps99_zones') {
         if (PS99 && PS99.unlockAllZones) PS99.unlockAllZones();
-        saveNow(); UI.refreshAll();
+        syncAllSubGameHuds();
         return { ok: true, msg: 'Все 50 локаций PS99 открыты, барьеры сняты!' };
       }
       if (cmd === 'ps99_passes') {
         if (PS99 && PS99.grantAllPassesAndBoards) PS99.grantAllPassesAndBoards();
-        saveNow(); UI.refreshAll();
+        syncAllSubGameHuds();
         return { ok: true, msg: 'Выданы все 8 Геймпасов и 6 3D Ховербордов!' };
       }
       if (cmd === 'ps99_rebirth') {
@@ -682,8 +737,7 @@
         state.ps99.upgrades.petSpeed = 18;
         state.ps99.upgrades.eggLuck = 20;
         state.ps99.upgrades.magnet = 20;
-        saveNow(); UI.refreshAll();
-        if (PS99 && PS99.updateHud) PS99.updateHud();
+        syncAllSubGameHuds();
         return { ok: true, msg: 'Перерождение #' + state.ps99.rebirths + ' и макс. улучшения PS99!' };
       }
       if (cmd === 'ps99_pet') {
@@ -691,18 +745,172 @@
         const variant = Math.max(0, Math.min(3, Number(p.variant) || 0));
         if (PS99 && PS99.spawnAdminPet) {
           const def = PS99.spawnAdminPet(petId, variant);
-          saveNow(); UI.refreshAll();
-          return { ok: true, msg: 'Выдан питомец PS99: ' + (def ? def.name : petId) + '!' };
+          syncAllSubGameHuds();
+          return { ok: true, msg: 'Питомец PS99: ' + (def ? def.name : petId) + '!' };
         }
+      }
+      if (cmd === 'ps99_hoverboard') {
+        if (!state.ps99 && PS99) state.ps99 = PS99.createDefaultPs99State();
+        const psData = window.PS99Data;
+        const boardId = String(p.boardId || '');
+        const hb = psData && Array.isArray(psData.HOVERBOARDS) ? psData.HOVERBOARDS.find(b => b.id === boardId) : null;
+        if (!hb) return { ok: false, msg: 'Неизвестный ховерборд' };
+        if (!Array.isArray(state.ps99.ownedHoverboards)) state.ps99.ownedHoverboards = [];
+        if (state.ps99.ownedHoverboards.includes(hb.id)) {
+          const comp = Math.max(1000, Math.round((hb.cost || 100) * 150));
+          state.ps99.diamonds = (state.ps99.diamonds || 0) + comp;
+          syncAllSubGameHuds();
+          return { ok: true, msg: hb.name + ' (уже есть — компенсация +' + comp.toLocaleString('ru-RU') + ' алмазов PS99!)' };
+        }
+        state.ps99.ownedHoverboards.push(hb.id);
+        if (!state.ps99.equippedHoverboard) state.ps99.equippedHoverboard = hb.id;
+        syncAllSubGameHuds();
+        return { ok: true, msg: 'Ховерборд ' + hb.name + '!' };
+      }
+      if (cmd === 'mmo_gold') {
+        const mm = ensureMmorpgBagSynced();
+        if (!mm) return { ok: false, msg: 'MMORPG не загружен' };
+        const amt = Math.max(1, Math.min(1000000000, Math.floor(Number(p.amount) || 0)));
+        if (amt <= 0) return { ok: false, msg: 'Некорректная сумма' };
+        mm.gold = Math.floor(mm.gold || 0) + amt;
+        syncAllSubGameHuds();
+        return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' серебра в Albion MMORPG!' };
+      }
+      if (cmd === 'mmo_item') {
+        const mm = ensureMmorpgBagSynced();
+        if (!mm || !MMORPGData) return { ok: false, msg: 'MMORPG не загружен' };
+        const item = MMORPGData.getItemById(String(p.itemId || ''));
+        if (!item) return { ok: false, msg: 'Неизвестный предмет MMORPG' };
+        const ench = Math.max(0, Math.min(4, Math.floor(Number(p.enchant) || 0)));
+        const uid = 'bg_gift_' + Date.now() + '_' + Math.floor(Math.random() * 99999);
+        mm.bag.push({ uid, itemId: item.id, enchant: ench });
+        mm.ownedItemIds = Array.from(new Set(mm.bag.map(e => e.itemId)));
+        syncAllSubGameHuds();
+        return { ok: true, msg: item.name + (ench > 0 ? ' .' + ench : '') + ' (Albion MMORPG)!' };
+      }
+      if (cmd === 'mmo_food') {
+        const mm = ensureMmorpgBagSynced();
+        if (!mm || !MMORPGData) return { ok: false, msg: 'MMORPG не загружен' };
+        const food = MMORPGData.getFoodDef(String(p.foodId || ''));
+        const amt = Math.max(1, Math.min(999, Math.floor(Number(p.amount) || 1)));
+        if (!food) return { ok: false, msg: 'Неизвестная еда' };
+        mm.foodBag[food.id] = Math.floor(mm.foodBag[food.id] || 0) + amt;
+        syncAllSubGameHuds();
+        return { ok: true, msg: '+' + amt + 'x ' + food.name + ' (Albion MMORPG)!' };
+      }
+      if (cmd === 'mmo_potions') {
+        const mm = ensureMmorpgBagSynced();
+        if (!mm) return { ok: false, msg: 'MMORPG не загружен' };
+        const kind = p.kind === 'mp' ? 'mp' : 'hp';
+        const amt = Math.max(1, Math.min(999, Math.floor(Number(p.amount) || 1)));
+        if (kind === 'mp') {
+          mm.manaPotions = Math.floor(mm.manaPotions || 0) + amt;
+        } else {
+          mm.potions = Math.floor(mm.potions || 0) + amt;
+        }
+        syncAllSubGameHuds();
+        return { ok: true, msg: '+' + amt + (kind === 'mp' ? ' зелий маны (MP)' : ' зелий здоровья (HP)') + ' в Albion MMORPG!' };
+      }
+      if (cmd === 'mmo_mount') {
+        const mm = ensureMmorpgBagSynced();
+        if (!mm || !MMORPGData) return { ok: false, msg: 'MMORPG не загружен' };
+        const mountId = String(p.mountId || '');
+        const mDef = Array.isArray(MMORPGData.MOUNTS_15) ? MMORPGData.MOUNTS_15.find(m => m.id === mountId) : null;
+        if (!mDef) return { ok: false, msg: 'Неизвестный маунт' };
+        if (mm.ownedMounts.includes(mDef.id)) {
+          const comp = Math.max(500, Math.round((mDef.costGold || 1000) * 0.5));
+          mm.gold = Math.floor(mm.gold || 0) + comp;
+          syncAllSubGameHuds();
+          return { ok: true, msg: mDef.name + ' (уже есть — компенсация +' + comp.toLocaleString('ru-RU') + ' серебра!)' };
+        }
+        mm.ownedMounts.push(mDef.id);
+        syncAllSubGameHuds();
+        return { ok: true, msg: 'Маунт ' + mDef.name + ' (Albion MMORPG)!' };
+      }
+      if (cmd === 'drive_car') {
+        const DW = window.DriveWorld3D;
+        if (!state.drive && Drive) state.drive = Drive.createDefaultDriveState();
+        const carId = String(p.carId || '');
+        const carDef = DW && DW.CARS ? DW.CARS.find(c => c.id === carId) : null;
+        if (!carDef || !state.drive) return { ok: false, msg: 'Неизвестная машина' };
+        if (!Array.isArray(state.drive.ownedCars)) state.drive.ownedCars = ['street_hatch'];
+        if (state.drive.ownedCars.includes(carDef.id)) {
+          const comp = Math.max(1500, Math.round((carDef.costCoins || 3000) * 0.5));
+          state.coins = Math.floor(state.coins || 0) + comp;
+          syncAllSubGameHuds();
+          return { ok: true, msg: carDef.name + ' (уже есть — компенсация +' + comp.toLocaleString('ru-RU') + ' монет!)' };
+        }
+        state.drive.ownedCars.push(carDef.id);
+        syncAllSubGameHuds();
+        return { ok: true, msg: 'Машина ' + carDef.name + ' (Мега Драйв 3D)!' };
+      }
+      if (cmd === 'drive_paint') {
+        const DW = window.DriveWorld3D;
+        if (!state.drive && Drive) state.drive = Drive.createDefaultDriveState();
+        const paintId = String(p.paintId || '');
+        const paintDef = DW && DW.PAINTS ? DW.PAINTS.find(pt => pt.id === paintId) : null;
+        if (!paintDef || !state.drive) return { ok: false, msg: 'Неизвестная краска' };
+        if (!Array.isArray(state.drive.ownedPaints)) state.drive.ownedPaints = ['sky', 'crimson', 'amber'];
+        if (state.drive.ownedPaints.includes(paintDef.id)) {
+          const comp = Math.max(1000, Math.round((paintDef.cost || 2000) * 0.5));
+          state.coins = Math.floor(state.coins || 0) + comp;
+          syncAllSubGameHuds();
+          return { ok: true, msg: 'Краска «' + paintDef.name + '» (уже есть — компенсация +' + comp.toLocaleString('ru-RU') + ' монет!)' };
+        }
+        state.drive.ownedPaints.push(paintDef.id);
+        syncAllSubGameHuds();
+        return { ok: true, msg: 'Краска «' + paintDef.name + '» (Мега Драйв 3D)!' };
+      }
+      if (cmd === 'gorilla_bananas') {
+        if (!state.gorilla && Gorilla) state.gorilla = Gorilla.createDefaultGorillaState();
+        const amt = Math.max(1, Math.min(10000000, Math.floor(Number(p.amount) || 0)));
+        if (!state.gorilla || amt <= 0) return { ok: false, msg: 'Некорректное количество бананов' };
+        state.gorilla.bananas = Math.floor(state.gorilla.bananas || 0) + amt;
+        syncAllSubGameHuds();
+        return { ok: true, msg: '+' + amt.toLocaleString('ru-RU') + ' бананов (Горилла 3D)!' };
+      }
+      if (cmd === 'gorilla_skin') {
+        const GW = window.GorillaWorld3D;
+        if (!state.gorilla && Gorilla) state.gorilla = Gorilla.createDefaultGorillaState();
+        const skinId = String(p.skinId || '');
+        const sk = GW && GW.SKINS ? GW.SKINS.find(s => s.id === skinId) : null;
+        if (!sk || !state.gorilla) return { ok: false, msg: 'Неизвестный скин гориллы' };
+        if (!Array.isArray(state.gorilla.ownedSkins)) state.gorilla.ownedSkins = ['classic'];
+        if (state.gorilla.ownedSkins.includes(sk.id)) {
+          const comp = Math.max(60, Math.round((sk.cost || 150) * 0.5));
+          state.gorilla.bananas = Math.floor(state.gorilla.bananas || 0) + comp;
+          syncAllSubGameHuds();
+          return { ok: true, msg: 'Скин «' + sk.name + '» (уже есть — компенсация +' + comp + ' бананов!)' };
+        }
+        state.gorilla.ownedSkins.push(sk.id);
+        syncAllSubGameHuds();
+        return { ok: true, msg: 'Скин «' + sk.name + '» (Горилла 3D)!' };
+      }
+      if (cmd === 'gorilla_hat') {
+        const GW = window.GorillaWorld3D;
+        if (!state.gorilla && Gorilla) state.gorilla = Gorilla.createDefaultGorillaState();
+        const hatId = String(p.hatId || '');
+        const ht = GW && GW.HATS ? GW.HATS.find(h => h.id === hatId) : null;
+        if (!ht || !state.gorilla) return { ok: false, msg: 'Неизвестная шапка гориллы' };
+        if (!Array.isArray(state.gorilla.ownedHats)) state.gorilla.ownedHats = ['none'];
+        if (state.gorilla.ownedHats.includes(ht.id)) {
+          const comp = Math.max(50, Math.round((ht.cost || 120) * 0.5));
+          state.gorilla.bananas = Math.floor(state.gorilla.bananas || 0) + comp;
+          syncAllSubGameHuds();
+          return { ok: true, msg: 'Украшение «' + ht.name + '» (уже есть — компенсация +' + comp + ' бананов!)' };
+        }
+        state.gorilla.ownedHats.push(ht.id);
+        syncAllSubGameHuds();
+        return { ok: true, msg: 'Украшение «' + ht.name + '» (Горилла 3D)!' };
       }
       if (cmd === 'gorilla_all') {
         if (Gorilla && Gorilla.unlockAllCosmetics) Gorilla.unlockAllCosmetics();
-        saveNow(); UI.refreshAll();
+        syncAllSubGameHuds();
         return { ok: true, msg: 'Открыты все скины, шапки и +500 бананов в Горилла 3D!' };
       }
       if (cmd === 'drive_all') {
         if (Drive && Drive.unlockAllCars) Drive.unlockAllCars();
-        saveNow(); UI.refreshAll();
+        syncAllSubGameHuds();
         return { ok: true, msg: 'Открыты все машины и краски в Мега Драйв 3D!' };
       }
       return { ok: false, msg: 'Неизвестная команда' };
@@ -713,7 +921,7 @@
       if (cmd === 'adopt_coins' && (payload === undefined || payload === null)) {
         state.coins += 250000;
         state.gems += 5000;
-        saveNow(); UI.refreshAll();
+        syncAllSubGameHuds();
         return { ok: true, msg: '+250 000 монет и +5 000 кристаллов!' };
       }
       return this.applyGrantLocally(cmd, payload);
@@ -732,6 +940,419 @@
       const res = Online.sendAdminGrant(cleanId, grantType, payloadObj || {}, state.playerId);
       if (!res.ok) return res;
       return { ok: true, msg: `Отправляем награду игроку ${cleanId}...` };
+    },
+
+    ensureMmorpgBagSynced,
+
+    isGiftSending() {
+      return !!pendingGiftTx;
+    },
+
+    handleGrantSent(data) {
+      if (!pendingGiftTx) return false;
+      const tx = pendingGiftTx;
+      pendingGiftTx = null;
+      if (tx.timerId) clearTimeout(tx.timerId);
+      if (data && data.ok) {
+        Audio.playCoin();
+        saveNow();
+        UI.showToast(`Подарок отправлен (${tx.summary}) игроку ${tx.targetId}!`, 'gold');
+      } else {
+        try { tx.rollback(); } catch (e) {}
+        syncAllSubGameHuds();
+        const err = (data && data.error) || '';
+        UI.showToast(
+          err === 'http_404' || err === 'http_403'
+            ? 'Ошибка Supabase (таблица player_grants) — подарок возвращён!'
+            : 'Не удалось доставить подарок — предмет возвращён!',
+          'violet'
+        );
+      }
+      if (UI && UI.onGiftTxSettled) UI.onGiftTxSettled(!!(data && data.ok));
+      return true;
+    },
+
+    sendPlayerGift(targetPlayerId, giftSpec) {
+      const cleanId = String(targetPlayerId || '').trim();
+      if (!/^[a-zA-Z0-9_-]{6,48}$/.test(cleanId)) {
+        return { ok: false, msg: 'Укажи корректный ID получателя (например ID_1234567)' };
+      }
+      if (cleanId === state.playerId) {
+        return { ok: false, msg: 'Нельзя отправить подарок самому себе!' };
+      }
+      if (!Online || !Online.isConfigured()) {
+        return { ok: false, msg: 'Сначала подключи Supabase в разделе «Онлайн»!' };
+      }
+      if (pendingGiftTx) {
+        return { ok: false, msg: 'Подожди завершения предыдущей отправки!' };
+      }
+
+      const spec = giftSpec && typeof giftSpec === 'object' ? giftSpec : {};
+      const type = String(spec.type || '');
+      let grantPayload = null;
+      let summary = '';
+      let rollback = null;
+
+      if (type === 'aisiki') {
+        const amt = Math.floor(Number(spec.amount) || 0);
+        if (amt < 1) return { ok: false, msg: 'Укажи сумму от 1 Айсика' };
+        if (Math.floor(state.aisiki || 0) < amt) return { ok: false, msg: 'Недостаточно Айсиков!' };
+        state.aisiki = Math.floor(state.aisiki || 0) - amt;
+        grantPayload = { amount: amt };
+        summary = `${amt.toLocaleString('ru-RU')} Айсиков`;
+        rollback = () => { state.aisiki = Math.floor(state.aisiki || 0) + amt; };
+      } else if (type === 'adopt_coins') {
+        const amt = Math.floor(Number(spec.amount) || 0);
+        if (amt < 1) return { ok: false, msg: 'Укажи сумму от 1 монеты' };
+        if (Math.floor(state.coins || 0) < amt) return { ok: false, msg: 'Недостаточно монет!' };
+        state.coins = Math.floor(state.coins || 0) - amt;
+        grantPayload = { amount: amt };
+        summary = `${amt.toLocaleString('ru-RU')} монет`;
+        rollback = () => { state.coins = Math.floor(state.coins || 0) + amt; };
+      } else if (type === 'adopt_gems') {
+        const amt = Math.floor(Number(spec.amount) || 0);
+        if (amt < 1) return { ok: false, msg: 'Укажи сумму от 1 кристалла' };
+        if (Math.floor(state.gems || 0) < amt) return { ok: false, msg: 'Недостаточно кристаллов!' };
+        state.gems = Math.floor(state.gems || 0) - amt;
+        grantPayload = { amount: amt };
+        summary = `${amt.toLocaleString('ru-RU')} кристаллов`;
+        rollback = () => { state.gems = Math.floor(state.gems || 0) + amt; };
+      } else if (type === 'adopt_potion') {
+        const pType = ['ride', 'fly', 'luck'].includes(spec.potionType) ? spec.potionType : '';
+        const amt = Math.floor(Number(spec.amount) || 1);
+        if (!pType || amt < 1) return { ok: false, msg: 'Некорректное зелье' };
+        if ((state.potions[pType] || 0) < amt) return { ok: false, msg: 'Недостаточно зелий!' };
+        state.potions[pType] = (state.potions[pType] || 0) - amt;
+        const label = pType === 'fly' ? 'Полёта' : pType === 'luck' ? 'Удачи' : 'Райда';
+        grantPayload = { potionType: pType, amount: amt };
+        summary = `${amt}x зелье ${label}`;
+        rollback = () => { state.potions[pType] = (state.potions[pType] || 0) + amt; };
+      } else if (type === 'adopt_pet') {
+        if (!Array.isArray(state.ownedPets) || state.ownedPets.length <= 1) {
+          return { ok: false, msg: 'Нельзя подарить последнего питомца в Драконьем Крае!' };
+        }
+        const idx = state.ownedPets.findIndex(p => p.uid === spec.uid);
+        if (idx < 0) return { ok: false, msg: 'Питомец не найден!' };
+        const entry = state.ownedPets[idx];
+        const prevEquipped = state.equippedPetUid;
+        state.ownedPets.splice(idx, 1);
+        if (state.equippedPetUid === entry.uid) {
+          state.equippedPetUid = state.ownedPets[0] ? state.ownedPets[0].uid : null;
+        }
+        const def = Data.getPetById(entry.petId);
+        grantPayload = {
+          petId: entry.petId,
+          neonTier: entry.neonTier || 0,
+          stage: entry.stage || 0,
+          xp: entry.xp || 0,
+          canRide: !!entry.canRide,
+          canFly: !!entry.canFly,
+          accessory: entry.accessory || 'none'
+        };
+        summary = (entry.neonTier === 2 ? 'Мега ' : entry.neonTier === 1 ? 'Неон ' : '') + (def ? def.name : entry.petId);
+        rollback = () => {
+          state.ownedPets.splice(Math.min(idx, state.ownedPets.length), 0, entry);
+          state.equippedPetUid = prevEquipped;
+        };
+      } else if (type === 'ps99_coins') {
+        if (!state.ps99) return { ok: false, msg: 'Данные Pet Sim 99 не найдены' };
+        const amt = Math.floor(Number(spec.amount) || 0);
+        if (amt < 1) return { ok: false, msg: 'Укажи сумму от 1 монеты PS99' };
+        if (Math.floor(state.ps99.coins || 0) < amt) return { ok: false, msg: 'Недостаточно монет PS99!' };
+        state.ps99.coins = Math.floor(state.ps99.coins || 0) - amt;
+        grantPayload = { amount: amt };
+        summary = `${amt.toLocaleString('ru-RU')} монет PS99`;
+        rollback = () => { state.ps99.coins = Math.floor(state.ps99.coins || 0) + amt; };
+      } else if (type === 'ps99_diamonds') {
+        if (!state.ps99) return { ok: false, msg: 'Данные Pet Sim 99 не найдены' };
+        const amt = Math.floor(Number(spec.amount) || 0);
+        if (amt < 1) return { ok: false, msg: 'Укажи сумму от 1 алмаза PS99' };
+        if (Math.floor(state.ps99.diamonds || 0) < amt) return { ok: false, msg: 'Недостаточно алмазов PS99!' };
+        state.ps99.diamonds = Math.floor(state.ps99.diamonds || 0) - amt;
+        grantPayload = { amount: amt };
+        summary = `${amt.toLocaleString('ru-RU')} алмазов PS99`;
+        rollback = () => { state.ps99.diamonds = Math.floor(state.ps99.diamonds || 0) + amt; };
+      } else if (type === 'ps99_pet') {
+        if (!state.ps99 || !Array.isArray(state.ps99.pets) || state.ps99.pets.length <= 1) {
+          return { ok: false, msg: 'Нельзя подарить последнего питомца в Pet Sim 99!' };
+        }
+        const idx = state.ps99.pets.findIndex(p => p.uid === spec.uid);
+        if (idx < 0) return { ok: false, msg: 'Питомец PS99 не найден!' };
+        const entry = state.ps99.pets[idx];
+        const prevEquipped = Array.isArray(state.ps99.equippedUids) ? state.ps99.equippedUids.slice() : [];
+        const prevMounted = state.ps99.mountedTitanicUid || null;
+        const prevRiding = !!state.ps99.ridingTitanic;
+        state.ps99.pets.splice(idx, 1);
+        if (Array.isArray(state.ps99.equippedUids)) {
+          state.ps99.equippedUids = state.ps99.equippedUids.filter(u => u !== entry.uid);
+        }
+        if (state.ps99.mountedTitanicUid === entry.uid) {
+          state.ps99.mountedTitanicUid = null;
+          state.ps99.ridingTitanic = false;
+        }
+        if (PS99 && PS99.autoEquipBest) PS99.autoEquipBest(true);
+        const psData = window.PS99Data;
+        const def = psData && psData.ALL_PETS_MAP ? psData.ALL_PETS_MAP[entry.petId] : null;
+        grantPayload = { petId: entry.petId, variant: entry.variant || 0 };
+        summary = (def ? def.name : entry.petId) + ' (PS99)';
+        rollback = () => {
+          state.ps99.pets.splice(Math.min(idx, state.ps99.pets.length), 0, entry);
+          state.ps99.equippedUids = prevEquipped;
+          state.ps99.mountedTitanicUid = prevMounted;
+          state.ps99.ridingTitanic = prevRiding;
+          if (PS99 && PS99.autoEquipBest) PS99.autoEquipBest(true);
+        };
+      } else if (type === 'ps99_hoverboard') {
+        if (!state.ps99 || !Array.isArray(state.ps99.ownedHoverboards)) {
+          return { ok: false, msg: 'Ховерборд не найден!' };
+        }
+        const boardId = String(spec.boardId || '');
+        const idx = state.ps99.ownedHoverboards.indexOf(boardId);
+        if (idx < 0) return { ok: false, msg: 'У тебя нет этого ховерборда!' };
+        const prevBoards = state.ps99.ownedHoverboards.slice();
+        const prevEq = state.ps99.equippedHoverboard || null;
+        const prevActive = !!state.ps99.hoverboardActive;
+        state.ps99.ownedHoverboards.splice(idx, 1);
+        if (state.ps99.equippedHoverboard === boardId) {
+          state.ps99.equippedHoverboard = state.ps99.ownedHoverboards[0] || null;
+          if (!state.ps99.equippedHoverboard) state.ps99.hoverboardActive = false;
+        }
+        const psData = window.PS99Data;
+        const hb = psData && psData.HOVERBOARDS ? psData.HOVERBOARDS.find(b => b.id === boardId) : null;
+        grantPayload = { boardId };
+        summary = hb ? hb.name : boardId;
+        rollback = () => {
+          state.ps99.ownedHoverboards = prevBoards;
+          state.ps99.equippedHoverboard = prevEq;
+          state.ps99.hoverboardActive = prevActive;
+        };
+      } else if (type === 'mmo_gold') {
+        const mm = ensureMmorpgBagSynced();
+        const amt = Math.floor(Number(spec.amount) || 0);
+        if (!mm || amt < 1) return { ok: false, msg: 'Укажи сумму от 1 серебра' };
+        if (Math.floor(mm.gold || 0) < amt) return { ok: false, msg: 'Недостаточно серебра в Albion MMORPG!' };
+        mm.gold = Math.floor(mm.gold || 0) - amt;
+        grantPayload = { amount: amt };
+        summary = `${amt.toLocaleString('ru-RU')} серебра (MMORPG)`;
+        rollback = () => { mm.gold = Math.floor(mm.gold || 0) + amt; };
+      } else if (type === 'mmo_item') {
+        const mm = ensureMmorpgBagSynced();
+        if (!mm || !MMORPGData) return { ok: false, msg: 'Инвентарь MMORPG не найден' };
+        const idx = mm.bag.findIndex(e => e.uid === spec.uid);
+        if (idx < 0) return { ok: false, msg: 'Предмет не найден в рюкзаке!' };
+        const entry = mm.bag[idx];
+        const item = MMORPGData.getItemById(entry.itemId);
+        if (!item) return { ok: false, msg: 'Предмет не найден!' };
+        if (mm.bag.length <= 1) return { ok: false, msg: 'Нельзя подарить последний предмет!' };
+        if (item.slot === 'weapon') {
+          const wCount = mm.bag.filter(e => {
+            const it = MMORPGData.getItemById(e.itemId);
+            return it && it.slot === 'weapon';
+          }).length;
+          if (wCount <= 1) return { ok: false, msg: 'Нельзя подарить последнее оружие!' };
+        }
+        if (item.slot === 'armor') {
+          const aCount = mm.bag.filter(e => {
+            const it = MMORPGData.getItemById(e.itemId);
+            return it && it.slot === 'armor';
+          }).length;
+          if (aCount <= 1) return { ok: false, msg: 'Нельзя подарить последнюю броню!' };
+        }
+        const prevSlots = Object.assign({}, mm.equippedSlots);
+        const prevWepType = mm.equippedWeaponTypeId;
+        mm.bag.splice(idx, 1);
+        mm.ownedItemIds = Array.from(new Set(mm.bag.map(e => e.itemId)));
+        Object.keys(mm.equippedSlots).forEach(sl => {
+          if (mm.equippedSlots[sl] === entry.uid) {
+            const fallback = mm.bag.find(e => {
+              const it = MMORPGData.getItemById(e.itemId);
+              return it && it.slot === sl && MMORPGData.canEquipItem(mm, it).ok;
+            });
+            mm.equippedSlots[sl] = fallback ? fallback.uid : null;
+          }
+        });
+        const eqWep = mm.equippedSlots.weapon ? mm.bag.find(e => e.uid === mm.equippedSlots.weapon) : null;
+        const eqWepItem = eqWep ? MMORPGData.getItemById(eqWep.itemId) : null;
+        mm.equippedWeaponTypeId = (eqWepItem && eqWepItem.weaponTypeId) ? eqWepItem.weaponTypeId : 'sword';
+        grantPayload = { itemId: entry.itemId, enchant: entry.enchant || 0 };
+        summary = item.name + (entry.enchant > 0 ? ' .' + entry.enchant : '');
+        rollback = () => {
+          mm.bag.splice(Math.min(idx, mm.bag.length), 0, entry);
+          mm.ownedItemIds = Array.from(new Set(mm.bag.map(e => e.itemId)));
+          mm.equippedSlots = prevSlots;
+          mm.equippedWeaponTypeId = prevWepType;
+        };
+      } else if (type === 'mmo_food') {
+        const mm = ensureMmorpgBagSynced();
+        const foodId = String(spec.foodId || '');
+        const amt = Math.floor(Number(spec.amount) || 1);
+        const food = MMORPGData ? MMORPGData.getFoodDef(foodId) : null;
+        if (!mm || !food || amt < 1) return { ok: false, msg: 'Еда не найдена' };
+        if (Math.floor(mm.foodBag[foodId] || 0) < amt) return { ok: false, msg: 'Недостаточно еды!' };
+        mm.foodBag[foodId] = Math.floor(mm.foodBag[foodId] || 0) - amt;
+        if (mm.foodBag[foodId] <= 0) delete mm.foodBag[foodId];
+        grantPayload = { foodId, amount: amt };
+        summary = `${amt}x ${food.name}`;
+        rollback = () => { mm.foodBag[foodId] = Math.floor(mm.foodBag[foodId] || 0) + amt; };
+      } else if (type === 'mmo_potions') {
+        const mm = ensureMmorpgBagSynced();
+        const kind = spec.kind === 'mp' ? 'mp' : 'hp';
+        const amt = Math.floor(Number(spec.amount) || 1);
+        if (!mm || amt < 1) return { ok: false, msg: 'Некорректное количество' };
+        const cur = kind === 'mp' ? Math.floor(mm.manaPotions || 0) : Math.floor(mm.potions || 0);
+        if (cur < amt) return { ok: false, msg: 'Недостаточно зелий MMORPG!' };
+        if (kind === 'mp') mm.manaPotions = cur - amt;
+        else mm.potions = cur - amt;
+        grantPayload = { kind, amount: amt };
+        summary = `${amt}x зелье ${kind === 'mp' ? 'MP' : 'HP'}`;
+        rollback = () => {
+          if (kind === 'mp') mm.manaPotions = Math.floor(mm.manaPotions || 0) + amt;
+          else mm.potions = Math.floor(mm.potions || 0) + amt;
+        };
+      } else if (type === 'mmo_mount') {
+        const mm = ensureMmorpgBagSynced();
+        const mountId = String(spec.mountId || '');
+        if (!mm || !mountId || mountId === 'm_horse') {
+          return { ok: false, msg: 'Стартового скакуна подарить нельзя!' };
+        }
+        const idx = mm.ownedMounts.indexOf(mountId);
+        if (idx < 0) return { ok: false, msg: 'Маунт не найден!' };
+        const prevMounts = mm.ownedMounts.slice();
+        const prevEq = mm.equippedMountId;
+        const prevAct = !!mm.mountActive;
+        mm.ownedMounts.splice(idx, 1);
+        if (mm.equippedMountId === mountId) {
+          mm.equippedMountId = mm.ownedMounts[0] || 'm_horse';
+          mm.mountActive = false;
+        }
+        const mDef = MMORPGData && MMORPGData.MOUNTS_15 ? MMORPGData.MOUNTS_15.find(m => m.id === mountId) : null;
+        grantPayload = { mountId };
+        summary = mDef ? mDef.name : mountId;
+        rollback = () => {
+          mm.ownedMounts = prevMounts;
+          mm.equippedMountId = prevEq;
+          mm.mountActive = prevAct;
+        };
+      } else if (type === 'drive_car') {
+        const DW = window.DriveWorld3D;
+        const carId = String(spec.carId || '');
+        if (!state.drive || !Array.isArray(state.drive.ownedCars) || carId === 'street_hatch') {
+          return { ok: false, msg: 'Стартовую машину подарить нельзя!' };
+        }
+        const idx = state.drive.ownedCars.indexOf(carId);
+        if (idx < 0) return { ok: false, msg: 'Машина не найдена в гараже!' };
+        const prevCars = state.drive.ownedCars.slice();
+        const prevCarId = state.drive.carId;
+        state.drive.ownedCars.splice(idx, 1);
+        if (state.drive.carId === carId) {
+          state.drive.carId = state.drive.ownedCars[0] || 'street_hatch';
+        }
+        const carDef = DW && DW.CARS ? DW.CARS.find(c => c.id === carId) : null;
+        grantPayload = { carId };
+        summary = carDef ? carDef.name : carId;
+        rollback = () => {
+          state.drive.ownedCars = prevCars;
+          state.drive.carId = prevCarId;
+        };
+      } else if (type === 'drive_paint') {
+        const DW = window.DriveWorld3D;
+        const paintId = String(spec.paintId || '');
+        if (['sky', 'crimson', 'amber'].includes(paintId)) {
+          return { ok: false, msg: 'Стартовую краску подарить нельзя!' };
+        }
+        if (!state.drive || !Array.isArray(state.drive.ownedPaints)) return { ok: false, msg: 'Краска не найдена!' };
+        const idx = state.drive.ownedPaints.indexOf(paintId);
+        if (idx < 0) return { ok: false, msg: 'Краска не куплена!' };
+        const paintDef = DW && DW.PAINTS ? DW.PAINTS.find(pt => pt.id === paintId) : null;
+        const prevPaints = state.drive.ownedPaints.slice();
+        const prevHex = state.drive.paintHex;
+        state.drive.ownedPaints.splice(idx, 1);
+        if (paintDef && state.drive.paintHex === paintDef.hex) {
+          state.drive.paintHex = '#38BDF8';
+        }
+        grantPayload = { paintId };
+        summary = paintDef ? ('Краска «' + paintDef.name + '»') : paintId;
+        rollback = () => {
+          state.drive.ownedPaints = prevPaints;
+          state.drive.paintHex = prevHex;
+        };
+      } else if (type === 'gorilla_bananas') {
+        if (!state.gorilla) return { ok: false, msg: 'Данные Горилла 3D не найдены' };
+        const amt = Math.floor(Number(spec.amount) || 0);
+        if (amt < 1) return { ok: false, msg: 'Укажи от 1 банана' };
+        if (Math.floor(state.gorilla.bananas || 0) < amt) return { ok: false, msg: 'Недостаточно бананов!' };
+        state.gorilla.bananas = Math.floor(state.gorilla.bananas || 0) - amt;
+        grantPayload = { amount: amt };
+        summary = `${amt.toLocaleString('ru-RU')} бананов`;
+        rollback = () => { state.gorilla.bananas = Math.floor(state.gorilla.bananas || 0) + amt; };
+      } else if (type === 'gorilla_skin') {
+        const GW = window.GorillaWorld3D;
+        const skinId = String(spec.skinId || '');
+        if (!state.gorilla || !Array.isArray(state.gorilla.ownedSkins) || skinId === 'classic') {
+          return { ok: false, msg: 'Базовый скин подарить нельзя!' };
+        }
+        const idx = state.gorilla.ownedSkins.indexOf(skinId);
+        if (idx < 0) return { ok: false, msg: 'Скин не найден!' };
+        const prevSkins = state.gorilla.ownedSkins.slice();
+        const prevSkinId = state.gorilla.skinId;
+        state.gorilla.ownedSkins.splice(idx, 1);
+        if (state.gorilla.skinId === skinId) state.gorilla.skinId = 'classic';
+        const sk = GW && GW.SKINS ? GW.SKINS.find(s => s.id === skinId) : null;
+        grantPayload = { skinId };
+        summary = sk ? ('Скин «' + sk.name + '»') : skinId;
+        rollback = () => {
+          state.gorilla.ownedSkins = prevSkins;
+          state.gorilla.skinId = prevSkinId;
+        };
+      } else if (type === 'gorilla_hat') {
+        const GW = window.GorillaWorld3D;
+        const hatId = String(spec.hatId || '');
+        if (!state.gorilla || !Array.isArray(state.gorilla.ownedHats) || hatId === 'none') {
+          return { ok: false, msg: 'Базовый вид подарить нельзя!' };
+        }
+        const idx = state.gorilla.ownedHats.indexOf(hatId);
+        if (idx < 0) return { ok: false, msg: 'Украшение не найдено!' };
+        const prevHats = state.gorilla.ownedHats.slice();
+        const prevHatId = state.gorilla.hatId;
+        state.gorilla.ownedHats.splice(idx, 1);
+        if (state.gorilla.hatId === hatId) state.gorilla.hatId = 'none';
+        const ht = GW && GW.HATS ? GW.HATS.find(h => h.id === hatId) : null;
+        grantPayload = { hatId };
+        summary = ht ? ('Шапка «' + ht.name + '»') : hatId;
+        rollback = () => {
+          state.gorilla.ownedHats = prevHats;
+          state.gorilla.hatId = prevHatId;
+        };
+      } else {
+        return { ok: false, msg: 'Неизвестный тип подарка!' };
+      }
+
+      const txId = 'gift_' + Date.now() + '_' + Math.floor(Math.random() * 99999);
+      const fullPayload = Object.assign({}, grantPayload, {
+        isGift: true,
+        senderId: state.playerId,
+        senderNick: state.nickname || 'Игрок',
+        txId
+      });
+
+      const timerId = setTimeout(() => {
+        if (pendingGiftTx && pendingGiftTx.txId === txId) {
+          gameApi.handleGrantSent({ ok: false, error: 'timeout' });
+        }
+      }, 10000);
+
+      pendingGiftTx = { txId, targetId: cleanId, summary, rollback, timerId };
+      syncAllSubGameHuds();
+
+      const res = Online.sendAdminGrant(cleanId, type, fullPayload, 'gift:' + state.playerId);
+      if (!res || !res.ok) {
+        clearTimeout(timerId);
+        pendingGiftTx = null;
+        try { rollback(); } catch (e) {}
+        syncAllSubGameHuds();
+        return { ok: false, msg: (res && res.msg) || 'Не удалось отправить подарок!' };
+      }
+      return { ok: true, pending: true, msg: `Отправляем подарок (${summary}) игроку ${cleanId}...` };
     },
 
     addBonusCoins(amount) {
@@ -1814,7 +2435,13 @@
             Online.markGrantClaimed(g.id);
             if (res && res.ok) {
               appliedAny = true;
-              UI.showToast('Админ выдал вам: ' + res.msg, 'gold');
+              const gp = g.grant_payload && typeof g.grant_payload === 'object' ? g.grant_payload : {};
+              if (gp.isGift) {
+                const fromNick = gp.senderNick ? String(gp.senderNick) : 'друга';
+                UI.showToast('Подарок от ' + fromNick + ': ' + res.msg, 'gold');
+              } else {
+                UI.showToast('Админ выдал вам: ' + res.msg, 'gold');
+              }
             }
           });
           if (appliedAny) {

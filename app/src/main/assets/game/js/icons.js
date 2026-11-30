@@ -483,6 +483,14 @@ window.GameIcons = (function () {
     rune: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <polygon points="16,3 26,10 23,27 9,27 6,10" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
       <path d="M16 8v15M16 11l5 4-5 4" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+
+    gift: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="13" width="24" height="15" rx="3" fill="#EC4899" stroke="#FCE7F3" stroke-width="1.6"/>
+      <rect x="3" y="9" width="26" height="6" rx="2.2" fill="#F472B6" stroke="#FDF2F8" stroke-width="1.5"/>
+      <rect x="13.5" y="9" width="5" height="19" fill="#FDE047"/>
+      <rect x="4" y="13" width="24" height="2" fill="#DB2777" opacity="0.55"/>
+      <path d="M16 9c-2.5-4.5-7.5-4.8-7.5-1.6C8.5 9.8 13.2 9.4 16 9zm0 0c2.5-4.5 7.5-4.8 7.5-1.6C23.5 9.8 18.8 9.4 16 9z" fill="#FEF08A" stroke="#F59E0B" stroke-width="1.4" stroke-linejoin="round"/>
     </svg>`
   };
 

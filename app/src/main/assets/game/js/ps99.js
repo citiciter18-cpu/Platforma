@@ -2427,6 +2427,7 @@ window.PetSim99 = (function () {
     unlockAllZones,
     grantAllPassesAndBoards,
     spawnAdminPet,
+    autoEquipBest,
     updateHud
   };
 })();

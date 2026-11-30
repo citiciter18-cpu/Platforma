@@ -22,6 +22,9 @@ window.GameUI = (function () {
   let selectedFriendId = '';
   let selectedFriendNick = '';
   let dmPollTimer = null;
+  let giftTargetId = '';
+  let giftTargetNick = '';
+  let giftGameTab = 'mmorpg';
 
   function fmt(n) {
     return Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -432,6 +435,14 @@ window.GameUI = (function () {
         gameApi.enterMmorpg();
       });
     }
+    const btnHubGift = $('btnHubGift');
+    if (btnHubGift) {
+      btnHubGift.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        openModal('gift');
+      });
+    }
     const btnHubFriends = $('btnHubFriends');
     if (btnHubFriends) {
       btnHubFriends.addEventListener('click', () => {
@@ -598,6 +609,7 @@ window.GameUI = (function () {
         if (activeModal === 'admin') renderAdminPlayersList();
       });
       Online.on('grantSent', data => {
+        if (gameApi && gameApi.handleGrantSent && gameApi.handleGrantSent(data)) return;
         if (data && data.ok) {
           window.GameAudio.playCoin();
           showToast(`Награда отправлена игроку ${data.targetPlayerId}!`, 'gold');
@@ -632,6 +644,7 @@ window.GameUI = (function () {
       Online.on('friends', () => {
         updateFriendsBadge();
         if (activeModal === 'friends') renderFriendsModal();
+        if (activeModal === 'gift') renderGiftModal();
       });
       Online.on('friendAction', data => {
         if (data && data.ok) {
@@ -737,6 +750,43 @@ window.GameUI = (function () {
     if ($('friendDmInput')) {
       $('friendDmInput').addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); submitDm(); }
+      });
+    }
+
+    // Cross-Game Gift Modal Controls
+    if ($('btnGiftOpenOnline')) {
+      $('btnGiftOpenOnline').addEventListener('click', () => {
+        window.GameAudio.playClick();
+        openModal('online');
+      });
+    }
+    const giftTargetInp = $('giftTargetIdInput');
+    if (giftTargetInp) {
+      giftTargetInp.addEventListener('input', e => {
+        giftTargetId = String(e.target.value || '').trim();
+        giftTargetNick = '';
+        if (Online && Online.getFriends && gameApi) {
+          const myId = gameApi.getState().playerId;
+          const match = (Online.getFriends() || []).find(rel => {
+            if (rel.status !== 'accepted') return false;
+            const oid = rel.requester_id === myId ? rel.target_id : rel.requester_id;
+            return oid === giftTargetId;
+          });
+          if (match) {
+            giftTargetNick = (match.requester_id === myId ? match.target_nick : match.requester_nick) || '';
+          }
+        }
+        updateGiftRecipientHighlight();
+      });
+    }
+    const giftTabsEl = $('giftGameTabs');
+    if (giftTabsEl) {
+      giftTabsEl.querySelectorAll('[data-gift-game]').forEach(tabBtn => {
+        tabBtn.addEventListener('click', () => {
+          window.GameAudio.playClick();
+          giftGameTab = tabBtn.dataset.giftGame || 'mmorpg';
+          renderGiftModal();
+        });
       });
     }
 
@@ -1151,6 +1201,22 @@ window.GameUI = (function () {
           const acts = document.createElement('div');
           acts.className = 'friend-card-acts';
           if (isAccepted) {
+            const giftBtn = document.createElement('button');
+            giftBtn.type = 'button';
+            giftBtn.className = 'btn-game btn-gold';
+            giftBtn.style.minHeight = '30px';
+            giftBtn.style.padding = '4px 8px';
+            giftBtn.style.fontSize = '11px';
+            giftBtn.textContent = 'Подарок';
+            giftBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              window.GameAudio.playClick();
+              giftTargetId = otherId;
+              giftTargetNick = otherNick;
+              openModal('gift');
+            });
+            acts.appendChild(giftBtn);
+
             const chatBtn = document.createElement('button');
             chatBtn.type = 'button';
             chatBtn.className = 'btn-game btn-blue';
@@ -1210,7 +1276,7 @@ window.GameUI = (function () {
     if (name !== 'friends') stopDmPoll();
     $('petOverheadTag').classList.add('hidden');
     $('modalBackdrop').classList.remove('hidden');
-    ['modalStarter', 'modalOnline', 'modalFriends', 'modalHubSettings', 'modalAdminPanel', 'modalBigMap', 'modalNeon', 'modalBoutique', 'modalPets', 'modalEggs', 'modalHatchReveal', 'modalPotions', 'modalShop', 'modalQuests', 'modalSettings'].forEach(id => {
+    ['modalStarter', 'modalOnline', 'modalFriends', 'modalGift', 'modalHubSettings', 'modalAdminPanel', 'modalBigMap', 'modalNeon', 'modalBoutique', 'modalPets', 'modalEggs', 'modalHatchReveal', 'modalPotions', 'modalShop', 'modalQuests', 'modalSettings'].forEach(id => {
       const el = $(id);
       if (el) el.classList.add('hidden');
     });
@@ -1226,6 +1292,13 @@ window.GameUI = (function () {
       }
       renderFriendsModal();
       startDmPoll();
+    } else if (name === 'gift') {
+      $('modalGift').classList.remove('hidden');
+      const st = gameApi.getState();
+      if (Online && Online.isConfigured()) {
+        Online.fetchFriends(st.playerId);
+      }
+      renderGiftModal();
     } else if (name === 'hubSettings') {
       $('modalHubSettings').classList.remove('hidden');
       renderHubSettingsModal();
@@ -2469,9 +2542,714 @@ window.GameUI = (function () {
     ctx.restore();
   }
 
+  function updateGiftRecipientHighlight() {
+    const pill = $('giftSelectedPill');
+    const chips = $('giftFriendsChips');
+    if (pill) {
+      if (giftTargetId) {
+        pill.classList.remove('hidden');
+        pill.textContent = giftTargetNick
+          ? `Получатель: ${giftTargetNick} (${giftTargetId})`
+          : `Получатель по ID: ${giftTargetId}`;
+      } else {
+        pill.classList.add('hidden');
+        pill.textContent = '';
+      }
+    }
+    if (chips) {
+      chips.querySelectorAll('.gift-friend-chip').forEach(ch => {
+        ch.classList.toggle('active', ch.dataset.friendId === giftTargetId);
+      });
+    }
+  }
+
+  function execSendGift(spec) {
+    if (!gameApi || !gameApi.sendPlayerGift) return;
+    const inp = $('giftTargetIdInput');
+    const targetId = inp ? inp.value.trim() : giftTargetId;
+    giftTargetId = targetId;
+    const res = gameApi.sendPlayerGift(targetId, spec);
+    if (res && res.ok) {
+      window.GameAudio.playClick();
+      showToast(res.msg, 'gold');
+    } else {
+      showToast((res && res.msg) || 'Не удалось отправить подарок!', 'violet');
+    }
+    renderGiftModal();
+  }
+
+  function makeGiftCurrencyCard({ title, iconName, balance, presets, defaultAmt, onSend, disabled }) {
+    const card = document.createElement('div');
+    card.className = 'gift-currency-card';
+
+    const top = document.createElement('div');
+    top.className = 'gift-card-top';
+    const lbl = document.createElement('div');
+    lbl.className = 'gift-card-label';
+    const ic = document.createElement('span');
+    ic.className = 'svg-ic ic-xs';
+    ic.innerHTML = Icons.get(iconName);
+    const tSpan = document.createElement('span');
+    tSpan.textContent = title;
+    lbl.appendChild(ic);
+    lbl.appendChild(tSpan);
+
+    const balEl = document.createElement('span');
+    balEl.className = 'gift-card-bal';
+    balEl.textContent = 'Есть: ' + fmt(balance);
+    top.appendChild(lbl);
+    top.appendChild(balEl);
+    card.appendChild(top);
+
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.min = '1';
+    inp.max = String(Math.max(1, Math.floor(balance)));
+    inp.value = String(Math.min(Math.max(1, defaultAmt || 100), Math.max(1, Math.floor(balance))));
+    inp.setAttribute('aria-label', title);
+
+    if (Array.isArray(presets) && presets.length > 0) {
+      const pRow = document.createElement('div');
+      pRow.className = 'gift-presets-row';
+      presets.forEach(p => {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = 'gift-preset-btn';
+        pb.textContent = p.label;
+        pb.addEventListener('click', () => {
+          window.GameAudio.playClick();
+          const v = typeof p.fn === 'function' ? p.fn(balance) : p.val;
+          inp.value = String(Math.max(1, Math.floor(v || 1)));
+        });
+        pRow.appendChild(pb);
+      });
+      card.appendChild(pRow);
+    }
+
+    const row = document.createElement('div');
+    row.className = 'gift-send-row';
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.className = 'btn-game gift-item-btn ' + (balance < 1 || disabled ? 'btn-locked' : 'btn-gold');
+    sendBtn.disabled = balance < 1 || !!disabled;
+    sendBtn.textContent = disabled ? 'Отправка...' : 'Подарить';
+    sendBtn.addEventListener('click', () => {
+      onSend(Math.floor(Number(inp.value) || 0));
+    });
+    row.appendChild(inp);
+    row.appendChild(sendBtn);
+    card.appendChild(row);
+
+    return card;
+  }
+
+  function makeGiftItemCard({ title, sub, thumbHtml, borderCol, btnText, disabled, onSend }) {
+    const card = document.createElement('div');
+    card.className = 'gift-item-card';
+    if (borderCol) card.style.borderColor = borderCol;
+
+    const left = document.createElement('div');
+    left.className = 'gift-item-left';
+    const thumb = document.createElement('div');
+    thumb.className = 'gift-item-thumb';
+    if (borderCol) thumb.style.borderColor = borderCol;
+    thumb.innerHTML = thumbHtml || Icons.get('gift');
+
+    const info = document.createElement('div');
+    info.className = 'gift-item-info';
+    const nm = document.createElement('div');
+    nm.className = 'gift-item-name';
+    nm.textContent = title;
+    const sb = document.createElement('div');
+    sb.className = 'gift-item-sub';
+    sb.textContent = sub;
+    info.appendChild(nm);
+    info.appendChild(sb);
+    left.appendChild(thumb);
+    left.appendChild(info);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-game gift-item-btn ' + (disabled ? 'btn-locked' : 'btn-gold');
+    btn.disabled = !!disabled;
+    btn.textContent = btnText || 'Подарить';
+    if (!disabled) {
+      btn.addEventListener('click', onSend);
+    }
+
+    card.appendChild(left);
+    card.appendChild(btn);
+    return card;
+  }
+
+  function renderGiftModal() {
+    if (!gameApi) return;
+    const st = gameApi.getState();
+    const isBusy = gameApi.isGiftSending ? gameApi.isGiftSending() : false;
+    const sbNotice = $('giftSupabaseNotice');
+    if (sbNotice) sbNotice.classList.toggle('hidden', !!(Online && Online.isConfigured()));
+
+    const ownIdEl = $('giftOwnIdVal');
+    if (ownIdEl) ownIdEl.textContent = st.playerId || 'ID_0000000';
+
+    const inp = $('giftTargetIdInput');
+    if (inp && document.activeElement !== inp && inp.value !== giftTargetId) {
+      inp.value = giftTargetId;
+    }
+
+    const chipsWrap = $('giftFriendsChips');
+    if (chipsWrap) {
+      chipsWrap.replaceChildren();
+      const rawFriends = (Online && Online.getFriends ? Online.getFriends() : []) || [];
+      const accepted = rawFriends.filter(f => f.status === 'accepted');
+      if (accepted.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'gift-friends-empty';
+        empty.textContent = (Online && Online.isConfigured())
+          ? 'Список друзей пуст — введи ID игрока сверху или добавь друзей в разделе «Друзья».'
+          : 'Подключи Supabase, чтобы видеть список друзей.';
+        chipsWrap.appendChild(empty);
+      } else {
+        accepted.forEach(rel => {
+          const isReq = rel.requester_id === st.playerId;
+          const oid = isReq ? rel.target_id : rel.requester_id;
+          const onick = (isReq ? rel.target_nick : rel.requester_nick) || 'Игрок';
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'gift-friend-chip' + (giftTargetId === oid ? ' active' : '');
+          chip.dataset.friendId = oid;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = onick;
+          const idSmall = document.createElement('small');
+          idSmall.textContent = oid;
+          chip.appendChild(nameSpan);
+          chip.appendChild(idSmall);
+
+          chip.addEventListener('click', () => {
+            window.GameAudio.playClick();
+            giftTargetId = oid;
+            giftTargetNick = onick;
+            if ($('giftTargetIdInput')) $('giftTargetIdInput').value = oid;
+            updateGiftRecipientHighlight();
+          });
+          chipsWrap.appendChild(chip);
+        });
+      }
+    }
+    updateGiftRecipientHighlight();
+
+    const tabsEl = $('giftGameTabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('[data-gift-game]').forEach(tb => {
+        tb.classList.toggle('active', tb.dataset.giftGame === giftGameTab);
+      });
+    }
+
+    const body = $('giftCatalogBody');
+    if (!body) return;
+    body.replaceChildren();
+
+    const addSection = (titleText) => {
+      const sec = document.createElement('div');
+      sec.className = 'gift-section';
+      const hd = document.createElement('div');
+      hd.className = 'gift-sec-title';
+      hd.textContent = titleText;
+      sec.appendChild(hd);
+      body.appendChild(sec);
+      return sec;
+    };
+
+    if (giftGameTab === 'mmorpg') {
+      const MMORPGData = window.MMORPGData;
+      const mm = gameApi.ensureMmorpgBagSynced ? gameApi.ensureMmorpgBagSynced() : st.mmorpg;
+      if (!mm || !MMORPGData) {
+        const empty = document.createElement('div');
+        empty.className = 'admin-player-empty';
+        empty.textContent = 'Данные Albion MMORPG не найдены.';
+        body.appendChild(empty);
+        return;
+      }
+
+      const secCur = addSection('Серебро и зелья (Albion MMORPG)');
+      const cGrid = document.createElement('div');
+      cGrid.className = 'gift-currency-grid';
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Серебро',
+        iconName: 'coin',
+        balance: mm.gold || 0,
+        defaultAmt: 500,
+        disabled: isBusy,
+        presets: [
+          { label: '500', val: 500 },
+          { label: '2.5K', val: 2500 },
+          { label: '10K', val: 10000 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'mmo_gold', amount: amt })
+      }));
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Зелья здоровья (HP)',
+        iconName: 'hpPotion',
+        balance: mm.potions || 0,
+        defaultAmt: 1,
+        disabled: isBusy,
+        presets: [{ label: '1', val: 1 }, { label: '3', val: 3 }, { label: '5', val: 5 }],
+        onSend: amt => execSendGift({ type: 'mmo_potions', kind: 'hp', amount: amt })
+      }));
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Зелья маны (MP)',
+        iconName: 'mpPotion',
+        balance: mm.manaPotions || 0,
+        defaultAmt: 1,
+        disabled: isBusy,
+        presets: [{ label: '1', val: 1 }, { label: '3', val: 3 }, { label: '5', val: 5 }],
+        onSend: amt => execSendGift({ type: 'mmo_potions', kind: 'mp', amount: amt })
+      }));
+      secCur.appendChild(cGrid);
+
+      const bag = Array.isArray(mm.bag) ? mm.bag : [];
+      const secGear = addSection(`Снаряжение и оружие в рюкзаке (${bag.length})`);
+      const gGrid = document.createElement('div');
+      gGrid.className = 'gift-items-grid';
+      const weaponCount = bag.filter(e => {
+        const it = MMORPGData.getItemById(e.itemId);
+        return it && it.slot === 'weapon';
+      }).length;
+      const armorCount = bag.filter(e => {
+        const it = MMORPGData.getItemById(e.itemId);
+        return it && it.slot === 'armor';
+      }).length;
+      const eqSet = new Set(Object.values(mm.equippedSlots || {}).filter(Boolean));
+      const slotIcons = { weapon: 'sword', helmet: 'helmet', armor: 'armor', boots: 'boots', shield: 'shield', ring: 'ring', amulet: 'amulet', relic: 'relic' };
+
+      bag.forEach(entry => {
+        const item = MMORPGData.getItemById(entry.itemId);
+        if (!item) return;
+        const tDef = MMORPGData.getTierDef(item.tier);
+        const eDef = MMORPGData.getEnchantDef(entry.enchant || 0);
+        const ip = MMORPGData.getItemPower(item, entry.enchant || 0);
+        const isLastWep = item.slot === 'weapon' && weaponCount <= 1;
+        const isLastArm = item.slot === 'armor' && armorCount <= 1;
+        const blocked = isBusy || bag.length <= 1 || isLastWep || isLastArm;
+        const eqTag = eqSet.has(entry.uid) ? ' • Надето' : '';
+        gGrid.appendChild(makeGiftItemCard({
+          title: item.name + (entry.enchant > 0 ? ' ' + eDef.tag : ''),
+          sub: `${tDef.code} • ${ip} IP${eqTag}`,
+          thumbHtml: Icons.get(slotIcons[item.slot] || 'sword'),
+          borderCol: (entry.enchant > 0 ? eDef.color : tDef.color),
+          btnText: isLastWep || isLastArm ? 'База' : isBusy ? '...' : 'Подарить',
+          disabled: blocked,
+          onSend: () => execSendGift({ type: 'mmo_item', uid: entry.uid })
+        }));
+      });
+      secGear.appendChild(gGrid);
+
+      const foodEntries = Object.entries(mm.foodBag || {}).filter(([, q]) => q > 0);
+      const secFood = addSection('Еда в рюкзаке');
+      if (foodEntries.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'gift-friends-empty';
+        empty.textContent = 'Нет еды в рюкзаке Albion MMORPG.';
+        secFood.appendChild(empty);
+      } else {
+        const fGrid = document.createElement('div');
+        fGrid.className = 'gift-items-grid';
+        foodEntries.forEach(([fid, qty]) => {
+          const fDef = MMORPGData.getFoodDef(fid);
+          if (!fDef) return;
+          fGrid.appendChild(makeGiftItemCard({
+            title: `${fDef.name} (x${qty})`,
+            sub: `T${fDef.tier} • +${fDef.hpFlat} HP`,
+            thumbHtml: Icons.get('food'),
+            borderCol: fDef.color,
+            btnText: isBusy ? '...' : 'Подарить 1',
+            disabled: isBusy || qty < 1,
+            onSend: () => execSendGift({ type: 'mmo_food', foodId: fid, amount: 1 })
+          }));
+        });
+        secFood.appendChild(fGrid);
+      }
+
+      const giftMounts = (mm.ownedMounts || []).filter(mid => mid !== 'm_horse');
+      const secMounts = addSection('Маунты Albion MMORPG');
+      if (giftMounts.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'gift-friends-empty';
+        empty.textContent = 'Только стартовый скакун (его нельзя подарить). Купи маунтов в Стойле!';
+        secMounts.appendChild(empty);
+      } else {
+        const mGrid = document.createElement('div');
+        mGrid.className = 'gift-items-grid';
+        giftMounts.forEach(mid => {
+          const mDef = MMORPGData.MOUNTS_15.find(m => m.id === mid);
+          if (!mDef) return;
+          mGrid.appendChild(makeGiftItemCard({
+            title: mDef.name,
+            sub: `T${mDef.tier} • Скорость x${mDef.speedMul.toFixed(2)}`,
+            thumbHtml: Icons.get('saddle'),
+            borderCol: mDef.accent,
+            btnText: isBusy ? '...' : 'Подарить',
+            disabled: isBusy,
+            onSend: () => execSendGift({ type: 'mmo_mount', mountId: mid })
+          }));
+        });
+        secMounts.appendChild(mGrid);
+      }
+    } else if (giftGameTab === 'adopt') {
+      const secCur = addSection('Валюта и зелья (Драконий Край 3D)');
+      const cGrid = document.createElement('div');
+      cGrid.className = 'gift-currency-grid';
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Монеты',
+        iconName: 'coin',
+        balance: st.coins || 0,
+        defaultAmt: 500,
+        disabled: isBusy,
+        presets: [
+          { label: '500', val: 500 },
+          { label: '5K', val: 5000 },
+          { label: '25K', val: 25000 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'adopt_coins', amount: amt })
+      }));
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Кристаллы',
+        iconName: 'gem',
+        balance: st.gems || 0,
+        defaultAmt: 100,
+        disabled: isBusy,
+        presets: [
+          { label: '50', val: 50 },
+          { label: '250', val: 250 },
+          { label: '1K', val: 1000 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'adopt_gems', amount: amt })
+      }));
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Зелья Райда (R)',
+        iconName: 'saddle',
+        balance: (st.potions && st.potions.ride) || 0,
+        defaultAmt: 1,
+        disabled: isBusy,
+        presets: [{ label: '1', val: 1 }, { label: '3', val: 3 }],
+        onSend: amt => execSendGift({ type: 'adopt_potion', potionType: 'ride', amount: amt })
+      }));
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Зелья Полёта (F)',
+        iconName: 'wing',
+        balance: (st.potions && st.potions.fly) || 0,
+        defaultAmt: 1,
+        disabled: isBusy,
+        presets: [{ label: '1', val: 1 }, { label: '3', val: 3 }],
+        onSend: amt => execSendGift({ type: 'adopt_potion', potionType: 'fly', amount: amt })
+      }));
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Зелья Удачи',
+        iconName: 'clover',
+        balance: (st.potions && st.potions.luck) || 0,
+        defaultAmt: 1,
+        disabled: isBusy,
+        presets: [{ label: '1', val: 1 }, { label: '3', val: 3 }],
+        onSend: amt => execSendGift({ type: 'adopt_potion', potionType: 'luck', amount: amt })
+      }));
+      secCur.appendChild(cGrid);
+
+      const pets = Array.isArray(st.ownedPets) ? st.ownedPets : [];
+      const secPets = addSection(`Питомцы Драконьего Края (${pets.length})`);
+      const pGrid = document.createElement('div');
+      pGrid.className = 'gift-items-grid';
+      const canGiftPet = pets.length > 1;
+      pets.forEach(entry => {
+        const def = Data.getPetById(entry.petId);
+        const rar = Data.getRarity(def.rarity);
+        const stage = Data.getStageInfo(entry);
+        const tags = [];
+        if (entry.neonTier === 2) tags.push('M');
+        else if (entry.neonTier === 1) tags.push('N');
+        if (entry.canRide) tags.push('R');
+        if (entry.canFly) tags.push('F');
+        pGrid.appendChild(makeGiftItemCard({
+          title: (entry.neonTier === 2 ? 'Мега ' : entry.neonTier === 1 ? 'Неон ' : '') + def.name,
+          sub: `${rar.name} • ${stage.name}${tags.length ? ' • ' + tags.join('/') : ''}`,
+          thumbHtml: Data.getPetSvg(def, entry.neonTier),
+          borderCol: rar.color,
+          btnText: !canGiftPet ? 'Посл.' : isBusy ? '...' : 'Подарить',
+          disabled: isBusy || !canGiftPet,
+          onSend: () => execSendGift({ type: 'adopt_pet', uid: entry.uid })
+        }));
+      });
+      secPets.appendChild(pGrid);
+    } else if (giftGameTab === 'ps99') {
+      const psData = window.PS99Data;
+      const ps = st.ps99;
+      if (!ps || !psData) {
+        const empty = document.createElement('div');
+        empty.className = 'admin-player-empty';
+        empty.textContent = 'Данные Pet Simulator 99 не найдены.';
+        body.appendChild(empty);
+        return;
+      }
+
+      const secCur = addSection('Валюта (Pet Simulator 99)');
+      const cGrid = document.createElement('div');
+      cGrid.className = 'gift-currency-grid';
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Монеты PS99',
+        iconName: 'coin',
+        balance: ps.coins || 0,
+        defaultAmt: 1000,
+        disabled: isBusy,
+        presets: [
+          { label: '1K', val: 1000 },
+          { label: '100K', val: 100000 },
+          { label: '10M', val: 10000000 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'ps99_coins', amount: amt })
+      }));
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Алмазы PS99',
+        iconName: 'gem',
+        balance: ps.diamonds || 0,
+        defaultAmt: 100,
+        disabled: isBusy,
+        presets: [
+          { label: '100', val: 100 },
+          { label: '5K', val: 5000 },
+          { label: '50K', val: 50000 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'ps99_diamonds', amount: amt })
+      }));
+      secCur.appendChild(cGrid);
+
+      const boards = Array.isArray(ps.ownedHoverboards) ? ps.ownedHoverboards : [];
+      if (boards.length > 0) {
+        const secHb = addSection(`Ховерборды PS99 (${boards.length})`);
+        const hbGrid = document.createElement('div');
+        hbGrid.className = 'gift-items-grid';
+        boards.forEach(bid => {
+          const hb = psData.HOVERBOARDS.find(b => b.id === bid);
+          if (!hb) return;
+          hbGrid.appendChild(makeGiftItemCard({
+            title: hb.name,
+            sub: `Скорость x${hb.speedMul.toFixed(2)}`,
+            thumbHtml: psData.getHoverboardSvg(hb),
+            borderCol: hb.accent,
+            btnText: isBusy ? '...' : 'Подарить',
+            disabled: isBusy,
+            onSend: () => execSendGift({ type: 'ps99_hoverboard', boardId: bid })
+          }));
+        });
+        secHb.appendChild(hbGrid);
+      }
+
+      const psPets = Array.isArray(ps.pets) ? ps.pets : [];
+      const secPets = addSection(`Питомцы PS99 (${psPets.length})`);
+      const pGrid = document.createElement('div');
+      pGrid.className = 'gift-items-grid';
+      const canGiftPsPet = psPets.length > 1;
+      const vNames = ['', 'Золотой', 'Радужный', 'Тёмная Материя'];
+      psPets.slice(0, 60).forEach(entry => {
+        const def = psData.ALL_PETS_MAP[entry.petId] || psData.ALL_PETS[0];
+        if (!def) return;
+        const vTag = entry.variant ? ` • ${vNames[entry.variant] || ''}` : '';
+        pGrid.appendChild(makeGiftItemCard({
+          title: def.name,
+          sub: `${def.rarity || 'Обычный'}${vTag}`,
+          thumbHtml: psData.getPetSvg(def, entry.variant || 0),
+          borderCol: def.acc || def.color,
+          btnText: !canGiftPsPet ? 'Посл.' : isBusy ? '...' : 'Подарить',
+          disabled: isBusy || !canGiftPsPet,
+          onSend: () => execSendGift({ type: 'ps99_pet', uid: entry.uid })
+        }));
+      });
+      secPets.appendChild(pGrid);
+    } else if (giftGameTab === 'drive') {
+      const DW = window.DriveWorld3D;
+      const ds = st.drive;
+      if (!ds || !DW) {
+        const empty = document.createElement('div');
+        empty.className = 'admin-player-empty';
+        empty.textContent = 'Данные Мега Драйв 3D не найдены.';
+        body.appendChild(empty);
+        return;
+      }
+
+      const secCur = addSection('Монеты (Мега Драйв 3D)');
+      const cGrid = document.createElement('div');
+      cGrid.className = 'gift-currency-grid';
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Монеты',
+        iconName: 'coin',
+        balance: st.coins || 0,
+        defaultAmt: 1000,
+        disabled: isBusy,
+        presets: [
+          { label: '1K', val: 1000 },
+          { label: '10K', val: 10000 },
+          { label: '50K', val: 50000 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'adopt_coins', amount: amt })
+      }));
+      secCur.appendChild(cGrid);
+
+      const giftCars = (ds.ownedCars || []).filter(cid => cid !== 'street_hatch');
+      const secCars = addSection(`Машины в гараже (${giftCars.length})`);
+      if (giftCars.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'gift-friends-empty';
+        empty.textContent = 'Только стартовая машина (её нельзя подарить). Купи авто в Гараже!';
+        secCars.appendChild(empty);
+      } else {
+        const carGrid = document.createElement('div');
+        carGrid.className = 'gift-items-grid';
+        giftCars.forEach(cid => {
+          const car = DW.getCarById(cid);
+          if (!car) return;
+          carGrid.appendChild(makeGiftItemCard({
+            title: car.name,
+            sub: `Класс ${car.cls} • Макс ${car.maxSpeed} км/ч`,
+            thumbHtml: Icons.get('car'),
+            borderCol: car.defaultColor,
+            btnText: isBusy ? '...' : 'Подарить',
+            disabled: isBusy,
+            onSend: () => execSendGift({ type: 'drive_car', carId: cid })
+          }));
+        });
+        secCars.appendChild(carGrid);
+      }
+
+      const giftPaints = (ds.ownedPaints || []).filter(pid => !['sky', 'crimson', 'amber'].includes(pid));
+      if (giftPaints.length > 0) {
+        const secPaints = addSection(`Премиум краски (${giftPaints.length})`);
+        const ptGrid = document.createElement('div');
+        ptGrid.className = 'gift-items-grid';
+        giftPaints.forEach(pid => {
+          const pt = DW.PAINTS.find(x => x.id === pid);
+          if (!pt) return;
+          ptGrid.appendChild(makeGiftItemCard({
+            title: 'Краска «' + pt.name + '»',
+            sub: 'Эксклюзивный цвет кузова',
+            thumbHtml: `<div style="width:24px;height:24px;border-radius:50%;background:${pt.hex};border:2px solid #FFF;"></div>`,
+            borderCol: pt.hex,
+            btnText: isBusy ? '...' : 'Подарить',
+            disabled: isBusy,
+            onSend: () => execSendGift({ type: 'drive_paint', paintId: pid })
+          }));
+        });
+        secPaints.appendChild(ptGrid);
+      }
+    } else if (giftGameTab === 'gorilla') {
+      const GW = window.GorillaWorld3D;
+      const gs = st.gorilla;
+      if (!gs || !GW) {
+        const empty = document.createElement('div');
+        empty.className = 'admin-player-empty';
+        empty.textContent = 'Данные Горилла 3D не найдены.';
+        body.appendChild(empty);
+        return;
+      }
+
+      const secCur = addSection('Бананы (Горилла 3D)');
+      const cGrid = document.createElement('div');
+      cGrid.className = 'gift-currency-grid';
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Бананы',
+        iconName: 'banana',
+        balance: gs.bananas || 0,
+        defaultAmt: 50,
+        disabled: isBusy,
+        presets: [
+          { label: '50', val: 50 },
+          { label: '200', val: 200 },
+          { label: '500', val: 500 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'gorilla_bananas', amount: amt })
+      }));
+      secCur.appendChild(cGrid);
+
+      const giftSkins = (gs.ownedSkins || []).filter(sid => sid !== 'classic');
+      const secSkins = addSection(`Скины гориллы (${giftSkins.length})`);
+      if (giftSkins.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'gift-friends-empty';
+        empty.textContent = 'Только базовый скин. Купи новые скины в Горилла 3D!';
+        secSkins.appendChild(empty);
+      } else {
+        const sGrid = document.createElement('div');
+        sGrid.className = 'gift-items-grid';
+        giftSkins.forEach(sid => {
+          const sk = GW.SKINS.find(s => s.id === sid);
+          if (!sk) return;
+          sGrid.appendChild(makeGiftItemCard({
+            title: sk.name,
+            sub: sk.rarity || 'Скин',
+            thumbHtml: `<div style="width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,${sk.fur},${sk.belly});border:2px solid ${sk.accent};"></div>`,
+            borderCol: sk.accent,
+            btnText: isBusy ? '...' : 'Подарить',
+            disabled: isBusy,
+            onSend: () => execSendGift({ type: 'gorilla_skin', skinId: sid })
+          }));
+        });
+        secSkins.appendChild(sGrid);
+      }
+
+      const giftHats = (gs.ownedHats || []).filter(hid => hid !== 'none');
+      if (giftHats.length > 0) {
+        const secHats = addSection(`Шапки и украшения (${giftHats.length})`);
+        const hGrid = document.createElement('div');
+        hGrid.className = 'gift-items-grid';
+        giftHats.forEach(hid => {
+          const ht = GW.HATS.find(h => h.id === hid);
+          if (!ht) return;
+          hGrid.appendChild(makeGiftItemCard({
+            title: ht.name,
+            sub: ht.desc || 'Украшение',
+            thumbHtml: Icons.get('crown'),
+            borderCol: ht.color,
+            btnText: isBusy ? '...' : 'Подарить',
+            disabled: isBusy,
+            onSend: () => execSendGift({ type: 'gorilla_hat', hatId: hid })
+          }));
+        });
+        secHats.appendChild(hGrid);
+      }
+    } else if (giftGameTab === 'portal') {
+      const secCur = addSection('Общая донатная валюта Портала');
+      const cGrid = document.createElement('div');
+      cGrid.className = 'gift-currency-grid';
+      cGrid.appendChild(makeGiftCurrencyCard({
+        title: 'Айсики',
+        iconName: 'aisik',
+        balance: st.aisiki || 0,
+        defaultAmt: 50,
+        disabled: isBusy,
+        presets: [
+          { label: '50', val: 50 },
+          { label: '250', val: 250 },
+          { label: '1K', val: 1000 },
+          { label: '50%', fn: b => Math.floor(b * 0.5) }
+        ],
+        onSend: amt => execSendGift({ type: 'aisiki', amount: amt })
+      }));
+      secCur.appendChild(cGrid);
+    }
+  }
+
+  function onGiftTxSettled() {
+    if (activeModal === 'gift') renderGiftModal();
+  }
+
   return {
     init, setMode, openModal, closeModal, getActiveModal,
     refreshAll, showToast, updateMovementHud, updatePortalPrompt,
-    updateCareProgress, updateOverheadTag, drawMinimap
+    updateCareProgress, updateOverheadTag, drawMinimap, onGiftTxSettled
   };
 })();

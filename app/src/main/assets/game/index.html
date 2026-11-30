@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Драконий Край 3D & Мега Драйв 3D</title>
-  <link rel="stylesheet" href="css/style.css?v=25" />
+  <link rel="stylesheet" href="css/style.css?v=26" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -55,6 +55,10 @@
           </div>
         </div>
         <div class="menu-currencies">
+          <button id="btnHubGift" class="curr-pill curr-gift" aria-label="Подарок другу или по ID">
+            <span class="svg-ic ic-sm" data-icon="gift"></span>
+            <span>Подарок</span>
+          </button>
           <button id="btnHubFriends" class="curr-pill curr-friends" aria-label="Друзья и личные сообщения">
             <span class="svg-ic ic-sm" data-icon="friends"></span>
             <span>Друзья</span>
@@ -1143,6 +1147,66 @@
         </div>
       </div>
 
+      <!-- 0D. CROSS-GAME GIFT MODAL -->
+      <div id="modalGift" class="fantasy-modal modal-gift hidden" role="dialog" aria-label="Подарок игроку">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="svg-ic ic-md" data-icon="gift"></span>
+            <h2>Подарок игроку</h2>
+          </div>
+          <button class="modal-close" data-close-modal aria-label="Закрыть">
+            <span class="svg-ic ic-sm" data-icon="close"></span>
+          </button>
+        </div>
+        <div class="gift-body">
+          <div id="giftSupabaseNotice" class="friends-sb-notice hidden">
+            <span>Supabase не подключён — для отправки подарков нужно подключение</span>
+            <button id="btnGiftOpenOnline" type="button" class="btn-game btn-blue" style="min-height:30px;padding:4px 10px;font-size:11px;">Подключить</button>
+          </div>
+
+          <div class="gift-recipient-box">
+            <div class="gift-recipient-row">
+              <div class="gift-id-input-wrap">
+                <label class="gift-field-label" for="giftTargetIdInput">Кому подарить (ID игрока)</label>
+                <input id="giftTargetIdInput" type="text" maxlength="48" placeholder="Введи ID_... или выбери друга ниже" aria-label="ID получателя подарка" />
+              </div>
+              <div class="gift-self-id-chip" title="Твой постоянный ID">
+                <span>Твой ID:</span>
+                <code id="giftOwnIdVal">ID_0000000</code>
+              </div>
+            </div>
+            <div id="giftSelectedPill" class="gift-selected-pill hidden"></div>
+            <div class="gift-friends-strip-wrap">
+              <div class="gift-strip-title">Друзья (нажми для выбора):</div>
+              <div id="giftFriendsChips" class="gift-friends-chips"></div>
+            </div>
+          </div>
+
+          <div id="giftGameTabs" class="gift-game-tabs" role="tablist" aria-label="Выбор игры для подарка">
+            <button type="button" class="gift-game-tab active" data-gift-game="mmorpg">
+              <span class="svg-ic ic-xs" data-icon="sword"></span><span>Albion MMORPG</span>
+            </button>
+            <button type="button" class="gift-game-tab" data-gift-game="adopt">
+              <span class="svg-ic ic-xs" data-icon="crown"></span><span>Драконий Край</span>
+            </button>
+            <button type="button" class="gift-game-tab" data-gift-game="ps99">
+              <span class="svg-ic ic-xs" data-icon="chest"></span><span>Pet Sim 99</span>
+            </button>
+            <button type="button" class="gift-game-tab" data-gift-game="drive">
+              <span class="svg-ic ic-xs" data-icon="car"></span><span>Мега Драйв</span>
+            </button>
+            <button type="button" class="gift-game-tab" data-gift-game="gorilla">
+              <span class="svg-ic ic-xs" data-icon="gorilla"></span><span>Горилла 3D</span>
+            </button>
+            <button type="button" class="gift-game-tab" data-gift-game="portal">
+              <span class="svg-ic ic-xs" data-icon="aisik"></span><span>Айсики</span>
+            </button>
+          </div>
+
+          <div id="giftCatalogBody" class="gift-catalog-body"></div>
+        </div>
+      </div>
+
       <!-- 1. BIG INTERACTIVE WORLD MAP MODAL -->
       <div id="modalBigMap" class="fantasy-modal modal-bigmap hidden" role="dialog" aria-label="Большая карта острова">
         <div class="modal-header">
@@ -1467,24 +1531,24 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=25"></script>
-  <script src="js/data.js?v=25"></script>
-  <script src="js/audio.js?v=25"></script>
-  <script src="js/engine3d.js?v=25"></script>
-  <script src="js/world3d.js?v=25"></script>
-  <script src="js/online.js?v=25"></script>
-  <script src="js/ps99_data.js?v=25"></script>
-  <script src="js/ps99_world3d.js?v=25"></script>
-  <script src="js/ps99.js?v=25"></script>
-  <script src="js/gorilla_world3d.js?v=25"></script>
-  <script src="js/gorilla.js?v=25"></script>
-  <script src="js/drive_world3d.js?v=25"></script>
-  <script src="js/drive.js?v=25"></script>
-  <script src="js/mmorpg_data.js?v=25"></script>
-  <script src="js/mmorpg_world3d.js?v=25"></script>
-  <script src="js/mmorpg.js?v=25"></script>
-  <script src="js/hud_editor.js?v=25"></script>
-  <script src="js/ui.js?v=25"></script>
-  <script src="js/game.js?v=25"></script>
+  <script src="js/icons.js?v=26"></script>
+  <script src="js/data.js?v=26"></script>
+  <script src="js/audio.js?v=26"></script>
+  <script src="js/engine3d.js?v=26"></script>
+  <script src="js/world3d.js?v=26"></script>
+  <script src="js/online.js?v=26"></script>
+  <script src="js/ps99_data.js?v=26"></script>
+  <script src="js/ps99_world3d.js?v=26"></script>
+  <script src="js/ps99.js?v=26"></script>
+  <script src="js/gorilla_world3d.js?v=26"></script>
+  <script src="js/gorilla.js?v=26"></script>
+  <script src="js/drive_world3d.js?v=26"></script>
+  <script src="js/drive.js?v=26"></script>
+  <script src="js/mmorpg_data.js?v=26"></script>
+  <script src="js/mmorpg_world3d.js?v=26"></script>
+  <script src="js/mmorpg.js?v=26"></script>
+  <script src="js/hud_editor.js?v=26"></script>
+  <script src="js/ui.js?v=26"></script>
+  <script src="js/game.js?v=26"></script>
 </body>
 </html>
