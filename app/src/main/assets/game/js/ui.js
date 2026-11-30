@@ -143,6 +143,7 @@ window.GameUI = (function () {
     return 'Игровой Портал';
   }
 
+  let lastOnlineBadgeLabel = '';
   function updateOnlineBadges() {
     if (!Online) return;
     const status = Online.getStatus();
@@ -152,6 +153,8 @@ window.GameUI = (function () {
     } else if (status.configured) {
       label = status.error ? `Ошибка (${status.error.replace('http_', '')})` : 'Подключение...';
     }
+    if (label === lastOnlineBadgeLabel) return;
+    lastOnlineBadgeLabel = label;
     const hubEl = $('hubOnlineLabel');
     const hudEl = $('hudOnlineCount');
     const psEl = $('ps99OnlineCount');

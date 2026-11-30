@@ -93,6 +93,9 @@ window.GorillaGame = (function () {
   const matWorld = Mat4.create();
   const matTemp = Mat4.create();
   const matChild = Mat4.create();
+  const matArmL = Mat4.create();
+  const matArmR = Mat4.create();
+  let cachedGorillaOvCtx = null;
 
   function getGState() {
     const st = hostApi.getState();
@@ -831,15 +834,13 @@ window.GorillaGame = (function () {
       Mat4.fromTRS(matTemp, ent.x, ent.y, ent.z, climbPitch, ent.yaw, 0, 1.0, 1.0, 1.0);
       renderer.drawMesh(rig.body, matTemp, rig.neonMode, rig.neonColor);
 
-      const mAL = Mat4.create();
       Mat4.fromTRS(matChild, -0.76, 1.32, 0.04, armSwingL, 0, 0.12, 1, 1, 1);
-      Mat4.multiply(mAL, matTemp, matChild);
-      renderer.drawMesh(rig.armL, mAL, rig.neonMode, rig.neonColor);
+      Mat4.multiply(matArmL, matTemp, matChild);
+      renderer.drawMesh(rig.armL, matArmL, rig.neonMode, rig.neonColor);
 
-      const mAR = Mat4.create();
       Mat4.fromTRS(matChild, 0.76, 1.32, 0.04, armSwingR, 0, -0.12, 1, 1, 1);
-      Mat4.multiply(mAR, matTemp, matChild);
-      renderer.drawMesh(rig.armR, mAR, rig.neonMode, rig.neonColor);
+      Mat4.multiply(matArmR, matTemp, matChild);
+      renderer.drawMesh(rig.armR, matArmR, rig.neonMode, rig.neonColor);
     }
 
     function drawFirstPersonHands(skinId, hatId, isLava) {
@@ -904,23 +905,17 @@ window.GorillaGame = (function () {
     if (!me.firstPerson) drawGorilla(me, gs.skinId, gs.hatId, me.isLava);
     for (const b of bots) drawGorilla(b, b.skinId, b.hatId, b.isLava);
 
+    const Online = window.SupabaseOnline;
+    if (Online && Online.stepRemoteInterp) {
+      Online.stepRemoteInterp(remoteInterp, remoteGorillas, dt, {
+        minX: -82, maxX: 82, minY: 0.12, maxY: 55, minZ: -82, maxZ: 82,
+        maxSpeed: 38, teleportDist: 45, smoothRate: 11.5, yawRate: 13
+      });
+    }
     const renderedRemotes = [];
     for (const rp of remoteGorillas) {
-      const id = rp.player_id;
-      const tx = Math.max(-82, Math.min(82, Number(rp.x) || 0));
-      const ty = Math.max(0.12, Math.min(55, Number(rp.y) || 0.25));
-      const tz = Math.max(-82, Math.min(82, Number(rp.z) || 0));
-      const tyaw = Number(rp.yaw) || 0;
-      if (!remoteInterp[id]) {
-        remoteInterp[id] = { x: tx, y: ty, z: tz, yaw: tyaw, armCycle: 0 };
-      } else {
-        const ri = remoteInterp[id];
-        const moveD = Math.hypot(tx - ri.x, tz - ri.z);
-        ri.x += (tx - ri.x) * 0.16; ri.y += (ty - ri.y) * 0.16; ri.z += (tz - ri.z) * 0.16;
-        ri.yaw += (tyaw - ri.yaw) * 0.18;
-        ri.armCycle += dt * (moveD > 0.15 ? 11 : 2.5);
-      }
-      const ri = remoteInterp[id];
+      const ri = remoteInterp[rp.player_id];
+      if (!ri) continue;
       const skinId = String(rp.pet_id || '').startsWith('gorilla_tag:')
         ? String(rp.pet_id).slice('gorilla_tag:'.length) : 'classic';
       const isLava = Number(rp.pet_neon) === 1;
@@ -945,8 +940,13 @@ window.GorillaGame = (function () {
     const ov = $('gorillaOverlayCanvas');
     if (!ov) return;
     const w = window.innerWidth || 640, h = window.innerHeight || 360;
-    if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
-    const ctx = ov.getContext('2d');
+    if (ov.width !== w || ov.height !== h) {
+      ov.width = w;
+      ov.height = h;
+      cachedGorillaOvCtx = ov.getContext('2d');
+    }
+    if (!cachedGorillaOvCtx) cachedGorillaOvCtx = ov.getContext('2d');
+    const ctx = cachedGorillaOvCtx;
     ctx.clearRect(0, 0, w, h);
     if (subModalOpen) return;
 

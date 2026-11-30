@@ -1,12 +1,19 @@
 /* Dragon Realm 3D — Sculptural WebGL Engine (Smooth Spheres/Capsules, GPU Neon & Mega Neon Rainbow Shaders, 3D-to-Screen Projection) */
 window.Engine3D = (function () {
+  const _rgbCache = Object.create(null);
   function hexToRgb(hex) {
     if (Array.isArray(hex)) return hex;
-    const h = String(hex || '#FFFFFF').replace('#', '');
+    const key = String(hex || '#FFFFFF');
+    const cached = _rgbCache[key];
+    if (cached) return cached;
+    const h = key.replace('#', '');
     const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
     const num = parseInt(full, 16) || 0;
-    return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
+    const out = [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
+    _rgbCache[key] = out;
+    return out;
   }
+  const DEFAULT_NEON_RGB = [0.2, 0.9, 1.0];
 
   const Mat4 = {
     create() {
@@ -477,8 +484,8 @@ window.Engine3D = (function () {
   class Renderer {
     constructor(canvas) {
       this.canvas = canvas;
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.highQuality = true;
+      this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       this.time = 0;
       this.camPos = [0, 14, 30];
       this.viewMatrix = Mat4.create();
@@ -487,6 +494,8 @@ window.Engine3D = (function () {
       this.gl = null;
       this.ctx2d = null;
       this.useWebGL = false;
+      this.activeProgName = '';
+      this.partScratch = new Float32Array(256 * 7);
       this.fallbackTris = [];
       this.initContext();
       this.resize();
@@ -548,7 +557,7 @@ window.Engine3D = (function () {
     }
 
     resize() {
-      const cap = this.highQuality ? 2 : 1.15;
+      const cap = this.highQuality ? 1.5 : 1.0;
       this.dpr = Math.min(window.devicePixelRatio || 1, cap);
       const w = Math.max(1, Math.floor(window.innerWidth * this.dpr));
       const h = Math.max(1, Math.floor(window.innerHeight * this.dpr));
@@ -570,6 +579,19 @@ window.Engine3D = (function () {
       return { tris };
     }
 
+    _useMainProg() {
+      if (this.activeProgName === 'main') return;
+      const gl = this.gl;
+      const loc = this.mainLoc;
+      gl.useProgram(this.mainProg);
+      gl.enableVertexAttribArray(loc.aPos);
+      gl.enableVertexAttribArray(loc.aNorm);
+      gl.enableVertexAttribArray(loc.aColor);
+      gl.enableVertexAttribArray(loc.aEmissive);
+      gl.enableVertexAttribArray(loc.aNeon);
+      this.activeProgName = 'main';
+    }
+
     beginFrame(eye, target, timeSec) {
       this.time = timeSec;
       this.camPos = eye;
@@ -584,6 +606,7 @@ window.Engine3D = (function () {
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
         gl.useProgram(this.skyProg);
+        this.activeProgName = 'sky';
         gl.bindBuffer(gl.ARRAY_BUFFER, this.skyBuf);
         gl.enableVertexAttribArray(this.skyLoc.aPos);
         gl.vertexAttribPointer(this.skyLoc.aPos, 2, gl.FLOAT, false, 0, 0);
@@ -591,7 +614,7 @@ window.Engine3D = (function () {
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
         gl.enable(gl.DEPTH_TEST);
-        gl.useProgram(this.mainProg);
+        this._useMainProg();
         gl.uniformMatrix4fv(this.mainLoc.uVP, false, this.vpMatrix);
         gl.uniform3fv(this.mainLoc.uCamPos, eye);
         gl.uniform1f(this.mainLoc.uTime, timeSec);
@@ -619,26 +642,21 @@ window.Engine3D = (function () {
     drawMesh(mesh, modelMat, neonMode, neonColorHex) {
       if (!mesh) return;
       const nMode = neonMode || 0;
-      const nRgb = neonColorHex ? hexToRgb(neonColorHex) : [0.2, 0.9, 1.0];
+      const nRgb = neonColorHex ? hexToRgb(neonColorHex) : DEFAULT_NEON_RGB;
 
       if (this.useWebGL) {
         const gl = this.gl;
         const loc = this.mainLoc;
-        gl.useProgram(this.mainProg);
+        this._useMainProg();
         gl.uniformMatrix4fv(loc.uModel, false, modelMat);
         gl.uniform1f(loc.uNeonMode, nMode);
         gl.uniform3f(loc.uNeonColor, nRgb[0], nRgb[1], nRgb[2]);
         gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
         const stride = 44; // 11 floats * 4 bytes
-        gl.enableVertexAttribArray(loc.aPos);
         gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
-        gl.enableVertexAttribArray(loc.aNorm);
         gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 12);
-        gl.enableVertexAttribArray(loc.aColor);
         gl.vertexAttribPointer(loc.aColor, 3, gl.FLOAT, false, stride, 24);
-        gl.enableVertexAttribArray(loc.aEmissive);
         gl.vertexAttribPointer(loc.aEmissive, 1, gl.FLOAT, false, stride, 36);
-        gl.enableVertexAttribArray(loc.aNeon);
         gl.vertexAttribPointer(loc.aNeon, 1, gl.FLOAT, false, stride, 40);
         gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
       } else if (mesh.tris) {
@@ -683,7 +701,11 @@ window.Engine3D = (function () {
       if (!particles || particles.length === 0) return;
       if (this.useWebGL) {
         const gl = this.gl;
-        const data = new Float32Array(particles.length * 7);
+        const needFloats = particles.length * 7;
+        if (this.partScratch.length < needFloats) {
+          this.partScratch = new Float32Array(Math.max(needFloats, this.partScratch.length * 2));
+        }
+        const data = this.partScratch;
         for (let i = 0; i < particles.length; i++) {
           const p = particles[i];
           const o = i * 7;
@@ -694,25 +716,29 @@ window.Engine3D = (function () {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
         gl.depthMask(false);
-        const usedByPart = new Set([this.partLoc.aPos, this.partLoc.aColor, this.partLoc.aSize]);
-        [this.mainLoc.aPos, this.mainLoc.aNorm, this.mainLoc.aColor, this.mainLoc.aEmissive, this.mainLoc.aNeon].forEach(attr => {
-          if (attr >= 0 && !usedByPart.has(attr)) gl.disableVertexAttribArray(attr);
-        });
+        const mLoc = this.mainLoc;
+        const pLoc = this.partLoc;
+        if (mLoc.aPos >= 0 && mLoc.aPos !== pLoc.aPos && mLoc.aPos !== pLoc.aColor && mLoc.aPos !== pLoc.aSize) gl.disableVertexAttribArray(mLoc.aPos);
+        if (mLoc.aNorm >= 0 && mLoc.aNorm !== pLoc.aPos && mLoc.aNorm !== pLoc.aColor && mLoc.aNorm !== pLoc.aSize) gl.disableVertexAttribArray(mLoc.aNorm);
+        if (mLoc.aColor >= 0 && mLoc.aColor !== pLoc.aPos && mLoc.aColor !== pLoc.aColor && mLoc.aColor !== pLoc.aSize) gl.disableVertexAttribArray(mLoc.aColor);
+        if (mLoc.aEmissive >= 0 && mLoc.aEmissive !== pLoc.aPos && mLoc.aEmissive !== pLoc.aColor && mLoc.aEmissive !== pLoc.aSize) gl.disableVertexAttribArray(mLoc.aEmissive);
+        if (mLoc.aNeon >= 0 && mLoc.aNeon !== pLoc.aPos && mLoc.aNeon !== pLoc.aColor && mLoc.aNeon !== pLoc.aSize) gl.disableVertexAttribArray(mLoc.aNeon);
         gl.useProgram(this.partProg);
-        gl.uniformMatrix4fv(this.partLoc.uVP, false, this.vpMatrix);
+        this.activeProgName = 'part';
+        gl.uniformMatrix4fv(pLoc.uVP, false, this.vpMatrix);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, needFloats), gl.DYNAMIC_DRAW);
         const stride = 28;
-        gl.enableVertexAttribArray(this.partLoc.aPos);
-        gl.vertexAttribPointer(this.partLoc.aPos, 3, gl.FLOAT, false, stride, 0);
-        gl.enableVertexAttribArray(this.partLoc.aColor);
-        gl.vertexAttribPointer(this.partLoc.aColor, 3, gl.FLOAT, false, stride, 12);
-        gl.enableVertexAttribArray(this.partLoc.aSize);
-        gl.vertexAttribPointer(this.partLoc.aSize, 1, gl.FLOAT, false, stride, 24);
+        gl.enableVertexAttribArray(pLoc.aPos);
+        gl.vertexAttribPointer(pLoc.aPos, 3, gl.FLOAT, false, stride, 0);
+        gl.enableVertexAttribArray(pLoc.aColor);
+        gl.vertexAttribPointer(pLoc.aColor, 3, gl.FLOAT, false, stride, 12);
+        gl.enableVertexAttribArray(pLoc.aSize);
+        gl.vertexAttribPointer(pLoc.aSize, 1, gl.FLOAT, false, stride, 24);
         gl.drawArrays(gl.POINTS, 0, particles.length);
         gl.depthMask(true);
         gl.disable(gl.BLEND);
-        gl.useProgram(this.mainProg);
+        this._useMainProg();
       }
     }
 

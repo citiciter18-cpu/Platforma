@@ -1293,6 +1293,16 @@
   const matWorld = Mat4.create();
   const matTemp = Mat4.create();
   const matChild = Mat4.create();
+  const matLegA = Mat4.create();
+  const matLegB = Mat4.create();
+  const matWL = Mat4.create();
+  const matWR = Mat4.create();
+  const matTail = Mat4.create();
+  const matAcc = Mat4.create();
+  const matHA = Mat4.create();
+  const matHB = Mat4.create();
+  let cachedNeedsKey = '';
+  let cachedNeedStations = new Set();
 
   function drawPetRig(rig, px, py, pz, yaw, pitch, flap, swing, showWings, neonMode, neonColor, accessoryId) {
     Mat4.fromTRS(matTemp, px, py, pz, pitch, yaw, 0, 1, 1, 1);
@@ -1300,47 +1310,41 @@
 
     if (rig.legsA) {
       Mat4.fromTRS(matChild, 0, 0.35, 0, swing, 0, 0, 1, 1, 1);
-      const mLegA = Mat4.create();
-      Mat4.multiply(mLegA, matTemp, matChild);
+      Mat4.multiply(matLegA, matTemp, matChild);
       Mat4.fromTRS(matChild, 0, -0.35, 0, 0, 0, 0, 1, 1, 1);
-      Mat4.multiply(mLegA, mLegA, matChild);
-      renderer.drawMesh(rig.legsA, mLegA, neonMode, neonColor);
+      Mat4.multiply(matLegA, matLegA, matChild);
+      renderer.drawMesh(rig.legsA, matLegA, neonMode, neonColor);
     }
     if (rig.legsB) {
       Mat4.fromTRS(matChild, 0, 0.35, 0, -swing, 0, 0, 1, 1, 1);
-      const mLegB = Mat4.create();
-      Mat4.multiply(mLegB, matTemp, matChild);
+      Mat4.multiply(matLegB, matTemp, matChild);
       Mat4.fromTRS(matChild, 0, -0.35, 0, 0, 0, 0, 1, 1, 1);
-      Mat4.multiply(mLegB, mLegB, matChild);
-      renderer.drawMesh(rig.legsB, mLegB, neonMode, neonColor);
+      Mat4.multiply(matLegB, matLegB, matChild);
+      renderer.drawMesh(rig.legsB, matLegB, neonMode, neonColor);
     }
 
     if (showWings && rig.wingL && rig.wingR) {
-      const mWL = Mat4.create();
       Mat4.fromTRS(matChild, -rig.wingX, rig.wingY, 0, 0, 0, flap, 1, 1, 1);
-      Mat4.multiply(mWL, matTemp, matChild);
-      renderer.drawMesh(rig.wingL, mWL, neonMode, neonColor);
+      Mat4.multiply(matWL, matTemp, matChild);
+      renderer.drawMesh(rig.wingL, matWL, neonMode, neonColor);
 
-      const mWR = Mat4.create();
       Mat4.fromTRS(matChild, rig.wingX, rig.wingY, 0, 0, 0, -flap, 1, 1, 1);
-      Mat4.multiply(mWR, matTemp, matChild);
-      renderer.drawMesh(rig.wingR, mWR, neonMode, neonColor);
+      Mat4.multiply(matWR, matTemp, matChild);
+      renderer.drawMesh(rig.wingR, matWR, neonMode, neonColor);
     }
     if (rig.tail) {
-      const mTail = Mat4.create();
       Mat4.fromTRS(matChild, 0, rig.tailY, rig.tailZ, 0, Math.sin(swing * 2.2) * 0.32, 0, 1, 1, 1);
-      Mat4.multiply(mTail, matTemp, matChild);
-      renderer.drawMesh(rig.tail, mTail, neonMode, neonColor);
+      Mat4.multiply(matTail, matTemp, matChild);
+      renderer.drawMesh(rig.tail, matTail, neonMode, neonColor);
     }
 
     // LIVE 3D Pet Accessory rendered right onto the pet!
     if (accessoryId && accessoryId !== 'none' && props && props.petAccessories && props.petAccessories[accessoryId]) {
-      const mAcc = Mat4.create();
       const ay = accessoryId === 'wings_cape' ? (rig.accY - 0.65) : rig.accY;
       const az = accessoryId === 'wings_cape' ? -0.35 : rig.accZ;
       Mat4.fromTRS(matChild, 0, ay, az, 0, 0, 0, 1, 1, 1);
-      Mat4.multiply(mAcc, matTemp, matChild);
-      renderer.drawMesh(props.petAccessories[accessoryId], mAcc);
+      Mat4.multiply(matAcc, matTemp, matChild);
+      renderer.drawMesh(props.petAccessories[accessoryId], matAcc);
     }
   }
 
@@ -1361,7 +1365,7 @@
     return remoteHeroRigCache[key];
   }
 
-  function renderScene(timeSec) {
+  function renderScene(dt, timeSec) {
     if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
@@ -1397,10 +1401,16 @@
     }
 
     // 3. Tall Golden Task Beacons + Cyan Map Waypoint Beacon
-    const needStations = new Set((state.activeNeeds || []).map(id => {
-      const n = Data.NEED_TYPES.find(t => t.id === id);
-      return n ? n.stationId : '';
-    }));
+    const needsArr = state.activeNeeds || [];
+    const needsKey = needsArr.join('|');
+    if (needsKey !== cachedNeedsKey) {
+      cachedNeedsKey = needsKey;
+      cachedNeedStations = new Set(needsArr.map(id => {
+        const n = Data.NEED_TYPES.find(t => t.id === id);
+        return n ? n.stationId : '';
+      }));
+    }
+    const needStations = cachedNeedStations;
     worldData.stations.forEach(st => {
       const isNeed = needStations.has(st.id);
       const isTracked = trackedStationId === st.id;
@@ -1471,19 +1481,17 @@
         Mat4.fromTRS(matTemp, player.x, heroY, player.z, 0, player.yaw, 0, heroScale, heroScale, heroScale);
         renderer.drawMesh(props.heroMesh, matTemp);
 
-        const mHA = Mat4.create();
         Mat4.fromTRS(matChild, 0, 0.9, 0, heroWalkSwing, 0, 0, 1, 1, 1);
-        Mat4.multiply(mHA, matTemp, matChild);
+        Mat4.multiply(matHA, matTemp, matChild);
         Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
-        Mat4.multiply(mHA, mHA, matChild);
-        renderer.drawMesh(props.heroLimbsA, mHA);
+        Mat4.multiply(matHA, matHA, matChild);
+        renderer.drawMesh(props.heroLimbsA, matHA);
 
-        const mHB = Mat4.create();
         Mat4.fromTRS(matChild, 0, 0.9, 0, -heroWalkSwing, 0, 0, 1, 1, 1);
-        Mat4.multiply(mHB, matTemp, matChild);
+        Mat4.multiply(matHB, matTemp, matChild);
         Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
-        Mat4.multiply(mHB, mHB, matChild);
-        renderer.drawMesh(props.heroLimbsB, mHB);
+        Mat4.multiply(matHB, matHB, matChild);
+        renderer.drawMesh(props.heroLimbsB, matHB);
       } else {
         Mat4.fromTRS(matTemp, player.x, player.y, player.z, 0, player.yaw, 0, 1, 1, 1);
         renderer.drawMesh(props.heroMesh, matTemp);
@@ -1492,33 +1500,41 @@
         UI.updateOverheadTag(null, null, false);
       }
 
-      // 5. Render Live Remote Online Players (Supabase) in 3D World!
+      // 5. Render Live Remote Online Players (Supabase) in 3D World with Smooth Velocity Prediction!
       const remoteList = Online ? Online.getRemotePlayers(state.playerId) : [];
-      for (const rp of remoteList) {
-        if (rp.game_mode !== 'adopt') continue;
-        const id = rp.player_id;
-        const tx = Math.max(-175, Math.min(175, Number(rp.x) || 0));
-        const ty = Math.max(0.25, Math.min(80, Number(rp.y) || 0.25));
-        const tz = Math.max(-175, Math.min(175, Number(rp.z) || 0));
-        const tyaw = Number(rp.yaw) || 0;
-        if (!remoteInterp[id]) {
-          remoteInterp[id] = { x: tx, y: ty, z: tz, yaw: tyaw };
-        } else {
-          const ri = remoteInterp[id];
-          ri.x += (tx - ri.x) * 0.14;
-          ri.y += (ty - ri.y) * 0.14;
-          ri.z += (tz - ri.z) * 0.14;
-          ri.yaw += (tyaw - ri.yaw) * 0.16;
-        }
-        const ri = remoteInterp[id];
+      const adoptRemotes = remoteList.filter(rp => rp.game_mode === 'adopt');
+      if (Online && Online.stepRemoteInterp) {
+        Online.stepRemoteInterp(remoteInterp, adoptRemotes, dt, {
+          minX: -175, maxX: 175, minY: 0.25, maxY: 80, minZ: -175, maxZ: 175,
+          maxSpeed: 36, teleportDist: 50, smoothRate: 11, yawRate: 12
+        });
+      }
+      for (const rp of adoptRemotes) {
+        const ri = remoteInterp[rp.player_id];
+        if (!ri) continue;
         const rHero = getRemoteHeroRig(rp.hero_outfit, rp.hero_hat);
         Mat4.fromTRS(matTemp, ri.x, 0.22, ri.z, 0, 0, 0, 1.0, 1, 1.0);
         renderer.drawMesh(props.shadowMesh, matTemp);
 
+        const rSwing = ri.speed > 0.45 ? Math.sin(ri.armCycle) * 0.5 : 0;
         Mat4.fromTRS(matTemp, ri.x, ri.y, ri.z, 0, ri.yaw, 0, 1, 1, 1);
         renderer.drawMesh(rHero.heroMesh, matTemp);
-        renderer.drawMesh(rHero.heroLimbsA, matTemp);
-        renderer.drawMesh(rHero.heroLimbsB, matTemp);
+        if (rSwing !== 0) {
+          Mat4.fromTRS(matChild, 0, 0.9, 0, rSwing, 0, 0, 1, 1, 1);
+          Mat4.multiply(matHA, matTemp, matChild);
+          Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
+          Mat4.multiply(matHA, matHA, matChild);
+          renderer.drawMesh(rHero.heroLimbsA, matHA);
+
+          Mat4.fromTRS(matChild, 0, 0.9, 0, -rSwing, 0, 0, 1, 1, 1);
+          Mat4.multiply(matHB, matTemp, matChild);
+          Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
+          Mat4.multiply(matHB, matHB, matChild);
+          renderer.drawMesh(rHero.heroLimbsB, matHB);
+        } else {
+          renderer.drawMesh(rHero.heroLimbsA, matTemp);
+          renderer.drawMesh(rHero.heroLimbsB, matTemp);
+        }
 
         if (rp.pet_id) {
           const rPet = Data.getPetById(rp.pet_id);
@@ -1527,7 +1543,8 @@
             const rpx = ri.x - Math.sin(ri.yaw) * 3.0 + Math.cos(ri.yaw) * 1.3;
             const rpz = ri.z - Math.cos(ri.yaw) * 3.0 - Math.sin(ri.yaw) * 1.3;
             const rNeon = Math.max(0, Math.min(2, Number(rp.pet_neon) || 0));
-            drawPetRig(rRig, rpx, 0.25 + Math.abs(Math.sin(timeSec * 4)) * 0.08, rpz, ri.yaw, 0, Math.sin(timeSec * 3.2) * 0.2, Math.sin(timeSec * 5) * 0.2, rRig.hasNaturalWings, rNeon, rPet.neonColor, 'none');
+            const rLeg = ri.speed > 0.45 ? Math.sin(ri.armCycle) * 0.42 : 0;
+            drawPetRig(rRig, rpx, 0.25 + Math.abs(Math.sin(timeSec * 4)) * 0.08, rpz, ri.yaw, 0, Math.sin(timeSec * 3.2) * 0.2, rLeg, rRig.hasNaturalWings, rNeon, rPet.neonColor, 'none');
           }
         }
       }
@@ -1553,7 +1570,7 @@
       Drive.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
-      renderScene(timeSec);
+      renderScene(dt, timeSec);
     }
     requestAnimationFrame(frame);
   }

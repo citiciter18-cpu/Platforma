@@ -45,7 +45,9 @@ window.DriveGame = (function () {
   let earnFraction = 0;
   let hudSaveAccum = 0;
   let hudTickAccum = 0;
+  let radarTickAccum = 0;
   let lastHudSyncAt = 0;
+  let cachedRadarCtx = null;
 
   // Controls
   const ctrl = {
@@ -253,14 +255,15 @@ window.DriveGame = (function () {
       const s = window.SupabaseOnline.getStatus();
       $('driveOnlineCount').textContent = s.connected
         ? `Онлайн: ${Math.max(1, s.onlineCount)}`
-        : (s.configured ? 'Подкл...' : 'Офлайн');
+        : (s.configured ? (s.error ? `Ошибка` : 'Подкл...') : 'Офлайн');
     }
   }
 
   function drawRadar() {
     const c = $('driveRadarCanvas');
     if (!c || !worldData) return;
-    const ctx = c.getContext('2d');
+    if (!cachedRadarCtx) cachedRadarCtx = c.getContext('2d');
+    const ctx = cachedRadarCtx;
     const w = c.width, h = c.height;
     const cx = w * 0.5, cy = h * 0.5;
     const sc = (w * 0.44) / World.WORLD_RADIUS;
@@ -727,6 +730,7 @@ window.DriveGame = (function () {
   const matWorld = Mat4.create();
   const matTemp = Mat4.create();
   const matWheel = Mat4.create();
+  const matWheelChild = Mat4.create();
 
   function updatePhysics(dt, timeSec) {
     const ds = ensureDriveState();
@@ -942,10 +946,14 @@ window.DriveGame = (function () {
     }
 
     hudTickAccum += dt;
+    radarTickAccum += dt;
     hudSaveAccum += dt;
-    if (hudTickAccum >= 0.06) {
+    if (hudTickAccum >= 0.08) {
       hudTickAccum = 0;
       updateHud();
+    }
+    if (radarTickAccum >= 0.12) {
+      radarTickAccum = 0;
       drawRadar();
     }
     if (hudSaveAccum >= 2.5) {
@@ -954,7 +962,7 @@ window.DriveGame = (function () {
     }
   }
 
-  function renderScene(timeSec) {
+  function renderScene(dt, timeSec) {
     const ds = ensureDriveState();
     const wd = ensureWorldBuilt(ds.mapId);
     const carDef = World.getCarById(ds.carId);
@@ -1015,31 +1023,24 @@ window.DriveGame = (function () {
         { mesh: rig.wheelRR, wx: rig.wheelOffsetX, wz: rig.wheelRearZ, front: false }
       ];
       for (const w of wList) {
-        const mChild = Mat4.create();
-        Mat4.fromTRS(mChild, w.wx, rig.wheelY, w.wz, car.wheelSpin, w.front ? steerRad : 0, 0, 1, 1, 1);
-        Mat4.multiply(matWheel, matTemp, mChild);
+        Mat4.fromTRS(matWheelChild, w.wx, rig.wheelY, w.wz, car.wheelSpin, w.front ? steerRad : 0, 0, 1, 1, 1);
+        Mat4.multiply(matWheel, matTemp, matWheelChild);
         renderer.drawMesh(w.mesh, matWheel);
       }
     }
 
-    // 5. Remote Online Players' 3D Cars on the Same Track
+    // 5. Remote Online Players' 3D Cars on the Same Track (Smooth Dead-Reckoning)
+    const Online = window.SupabaseOnline;
     const remotes = getRemoteDrivePlayers();
+    if (Online && Online.stepRemoteInterp) {
+      Online.stepRemoteInterp(remoteCarInterp, remotes, dt, {
+        minX: -210, maxX: 210, minY: 0.12, maxY: 30, minZ: -210, maxZ: 210,
+        maxSpeed: 95, teleportDist: 90, smoothRate: 11, yawRate: 12
+      });
+    }
     for (const rp of remotes) {
-      const id = rp.player_id;
-      const tx = Math.max(-210, Math.min(210, Number(rp.x) || 0));
-      const ty = Math.max(0.12, Math.min(30, Number(rp.y) || 0.15));
-      const tz = Math.max(-210, Math.min(210, Number(rp.z) || 0));
-      const tyaw = Number(rp.yaw) || 0;
-      if (!remoteCarInterp[id]) {
-        remoteCarInterp[id] = { x: tx, y: ty, z: tz, yaw: tyaw };
-      } else {
-        const ri = remoteCarInterp[id];
-        ri.x += (tx - ri.x) * 0.16;
-        ri.y += (ty - ri.y) * 0.16;
-        ri.z += (tz - ri.z) * 0.16;
-        ri.yaw += (tyaw - ri.yaw) * 0.18;
-      }
-      const ri = remoteCarInterp[id];
+      const ri = remoteCarInterp[rp.player_id];
+      if (!ri) continue;
       const remoteCarId = String(rp.pet_id || '').replace('drive_car:', '') || 'street_hatch';
       const remoteCarDef = World.getCarById(remoteCarId);
       const rRig = getCarRig(remoteCarDef.id, rp.hero_outfit || remoteCarDef.defaultColor);
@@ -1052,9 +1053,8 @@ window.DriveGame = (function () {
         { mesh: rRig.wheelRR, wx: rRig.wheelOffsetX, wz: rRig.wheelRearZ }
       ];
       for (const rw of rwList) {
-        const mChild = Mat4.create();
-        Mat4.fromTRS(mChild, rw.wx, rRig.wheelY, rw.wz, timeSec * 4, 0, 0, 1, 1, 1);
-        Mat4.multiply(matWheel, matTemp, mChild);
+        Mat4.fromTRS(matWheelChild, rw.wx, rRig.wheelY, rw.wz, ri.wheelSpin, 0, 0, 1, 1, 1);
+        Mat4.multiply(matWheel, matTemp, matWheelChild);
         renderer.drawMesh(rw.mesh, matWheel);
       }
     }
@@ -1094,7 +1094,7 @@ window.DriveGame = (function () {
     if (!subModalOpen) {
       updatePhysics(dt, timeSec);
     }
-    renderScene(timeSec);
+    renderScene(dt, timeSec);
   }
 
   function handleBack() {

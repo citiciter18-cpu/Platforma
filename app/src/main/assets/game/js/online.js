@@ -26,7 +26,12 @@ window.SupabaseOnline = (function () {
   let lastError = null;
   let syncTimer = null;
   let chatTimer = null;
+  let leaderboardTimer = null;
   let payloadProvider = null;
+  let syncInFlight = false;
+  let syncStartedAt = 0;
+  let lastSentPosSig = '';
+  let lastMovementAt = 0;
 
   let preferBrowserOverride = false;
   let memBrowserConfig = { url: '', key: '' };
@@ -215,6 +220,7 @@ window.SupabaseOnline = (function () {
     if (!data) return;
 
     if (eventType === 'presence') {
+      syncInFlight = false;
       lastConnected = !!data.ok;
       lastError = data.ok ? null : (data.error || 'offline');
       if (!data.ok && lastError === 'http_403_secret_key' && !preferBrowserOverride) {
@@ -226,9 +232,14 @@ window.SupabaseOnline = (function () {
         }
       }
       if (data.ok && Array.isArray(data.players)) {
+        const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
         remotePlayers = data.players;
+        for (let i = 0; i < remotePlayers.length; i++) {
+          remotePlayers[i]._recvAt = nowMs;
+        }
       }
       emit('presence', { ok: data.ok, configured: !!data.configured, players: remotePlayers, error: lastError });
+      scheduleNextSync();
     } else if (eventType === 'leaderboard') {
       if (data.ok && Array.isArray(data.leaders)) {
         leaderboard = data.leaders;
@@ -271,6 +282,16 @@ window.SupabaseOnline = (function () {
     return cleaned || fallback;
   }
 
+  function fetchWithTimeout(url, options, timeoutMs) {
+    if (typeof AbortController !== 'function') {
+      return fetch(url, options);
+    }
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 5000);
+    const merged = Object.assign({ signal: ctrl.signal, cache: 'no-store' }, options || {});
+    return fetch(url, merged).finally(() => clearTimeout(tid));
+  }
+
   function browserSyncPresence(payload) {
     const cfg = readBrowserConfig();
     if (!cfg.url || !cfg.key || typeof fetch !== 'function') {
@@ -279,14 +300,15 @@ window.SupabaseOnline = (function () {
     }
     const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1 };
     const hexRe = /^#[0-9A-Fa-f]{6}$/;
+    const round2 = v => Math.round(v * 100) / 100;
     const body = {
       player_id: String(payload.playerId || '').trim().slice(0, 48),
       nickname: sanitizeText(payload.nickname, 20, 'Игрок'),
       game_mode: allowedModes[payload.gameMode] ? payload.gameMode : 'hub',
-      x: Number.isFinite(payload.x) ? Math.max(-220, Math.min(220, payload.x)) : 0,
-      y: Number.isFinite(payload.y) ? Math.max(-10, Math.min(120, payload.y)) : 0.25,
-      z: Number.isFinite(payload.z) ? Math.max(-220, Math.min(220, payload.z)) : 22,
-      yaw: Number.isFinite(payload.yaw) ? payload.yaw : 0,
+      x: Number.isFinite(payload.x) ? round2(Math.max(-220, Math.min(220, payload.x))) : 0,
+      y: Number.isFinite(payload.y) ? round2(Math.max(-10, Math.min(120, payload.y))) : 0.25,
+      z: Number.isFinite(payload.z) ? round2(Math.max(-220, Math.min(220, payload.z))) : 22,
+      yaw: Number.isFinite(payload.yaw) ? Math.round(payload.yaw * 1000) / 1000 : 0,
       pet_id: sanitizeText(payload.petId, 32, 'starter_cat'),
       pet_neon: Math.max(0, Math.min(2, Number(payload.petNeon) || 0)),
       hero_outfit: hexRe.test(String(payload.heroOutfit || '')) ? payload.heroOutfit : '#38BDF8',
@@ -298,19 +320,19 @@ window.SupabaseOnline = (function () {
     };
 
     const upsertUrl = cfg.url + '/rest/v1/online_players?on_conflict=player_id';
-    fetch(upsertUrl, {
+    fetchWithTimeout(upsertUrl, {
       method: 'POST',
       headers: buildBrowserHeaders(cfg.key, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal'
       }),
       body: JSON.stringify(body)
-    })
+    }, 5000)
       .then(resp => {
         if (!resp.ok) throw new Error('http_' + resp.status);
         const cutoff = new Date(Date.now() - 25000).toISOString();
         const selectUrl = cfg.url + '/rest/v1/online_players?select=player_id,nickname,game_mode,x,y,z,yaw,pet_id,pet_neon,hero_outfit,hero_hat,coins,ps99_power,ps99_zone,updated_at&updated_at=gte.' + encodeURIComponent(cutoff) + '&order=updated_at.desc&limit=30';
-        return fetch(selectUrl, { headers: buildBrowserHeaders(cfg.key) });
+        return fetchWithTimeout(selectUrl, { headers: buildBrowserHeaders(cfg.key) }, 5000);
       })
       .then(resp => {
         if (!resp.ok) throw new Error('http_' + resp.status);
@@ -320,7 +342,8 @@ window.SupabaseOnline = (function () {
         _onNativeEvent('presence', { configured: true, ok: true, players: Array.isArray(players) ? players : [] });
       })
       .catch(err => {
-        _onNativeEvent('presence', { configured: true, ok: false, error: (err && err.message) || 'network_error' });
+        const msg = (err && err.name === 'AbortError') ? 'timeout' : ((err && err.message) || 'network_error');
+        _onNativeEvent('presence', { configured: true, ok: false, error: msg });
       });
   }
 
@@ -504,17 +527,57 @@ window.SupabaseOnline = (function () {
     }).catch(() => {});
   }
 
+  function computeSyncDelayMs() {
+    if (typeof document !== 'undefined' && document.hidden) return 4500;
+    if (!lastConnected && lastError) return 2200;
+    const now = Date.now();
+    let inWorld = false;
+    try {
+      const p = payloadProvider ? payloadProvider() : null;
+      if (p) {
+        const pid = String(p.petId || '');
+        inWorld = (p.gameMode && p.gameMode !== 'hub') ||
+          pid.startsWith('gorilla_tag:') ||
+          pid.startsWith('drive_car:');
+      }
+    } catch (e) {}
+    if (!inWorld) return 1500;
+    if (now - lastMovementAt < 2500 || remotePlayers.length > 1) return 280;
+    return 900;
+  }
+
+  function scheduleNextSync(customMs) {
+    if (syncTimer) clearTimeout(syncTimer);
+    if (!isConfigured() || !payloadProvider) return;
+    const delay = typeof customMs === 'number' ? customMs : computeSyncDelayMs();
+    syncTimer = setTimeout(syncNow, delay);
+  }
+
   function syncNow() {
     if (!isConfigured() || !payloadProvider) return;
+    const now = Date.now();
+    if (syncInFlight && (now - syncStartedAt) < 7500) {
+      return;
+    }
     try {
       const payload = payloadProvider();
       if (!payload || !payload.playerId) return;
+      const sig = `${Math.round((payload.x || 0) * 10)}|${Math.round((payload.y || 0) * 10)}|${Math.round((payload.z || 0) * 10)}|${Math.round((payload.yaw || 0) * 20)}|${payload.gameMode}|${payload.petId}`;
+      if (sig !== lastSentPosSig) {
+        lastSentPosSig = sig;
+        lastMovementAt = now;
+      }
+      syncInFlight = true;
+      syncStartedAt = now;
       if (useBridge()) {
         window.AndroidBridge.supabaseSyncPresence(JSON.stringify(payload));
       } else {
         browserSyncPresence(payload);
       }
-    } catch (e) {}
+    } catch (e) {
+      syncInFlight = false;
+      scheduleNextSync(1200);
+    }
   }
 
   function fetchLeaderboard() {
@@ -635,26 +698,132 @@ window.SupabaseOnline = (function () {
 
   function startLoop(getPayloadFn) {
     payloadProvider = getPayloadFn;
-    if (syncTimer) clearInterval(syncTimer);
+    if (syncTimer) clearTimeout(syncTimer);
     if (chatTimer) clearInterval(chatTimer);
+    if (leaderboardTimer) clearInterval(leaderboardTimer);
+    syncInFlight = false;
     if (!isConfigured()) return;
 
     syncNow();
     fetchLeaderboard();
-    fetchAllPlayers();
     fetchChat();
     try {
       const initPayload = payloadProvider();
       if (initPayload && initPayload.playerId) fetchPendingGrants(initPayload.playerId);
     } catch (e) {}
-    syncTimer = setInterval(syncNow, 2000);
+
     chatTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       fetchChat();
       try {
         const p = payloadProvider ? payloadProvider() : null;
         if (p && p.playerId) fetchPendingGrants(p.playerId);
       } catch (e) {}
-    }, 4500);
+    }, 5500);
+
+    leaderboardTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchLeaderboard();
+    }, 18000);
+  }
+
+  function wrapAngleDelta(delta) {
+    const twoPi = Math.PI * 2;
+    let d = (delta + Math.PI) % twoPi;
+    if (d < 0) d += twoPi;
+    return d - Math.PI;
+  }
+
+  /* Smooth velocity dead-reckoning + dt-independent interpolation for remote players/cars */
+  function stepRemoteInterp(cacheObj, list, dt, opts) {
+    const o = opts || {};
+    const minX = o.minX !== undefined ? o.minX : -175;
+    const maxX = o.maxX !== undefined ? o.maxX : 175;
+    const minY = o.minY !== undefined ? o.minY : 0.12;
+    const maxY = o.maxY !== undefined ? o.maxY : 80;
+    const minZ = o.minZ !== undefined ? o.minZ : -175;
+    const maxZ = o.maxZ !== undefined ? o.maxZ : 175;
+    const maxSpeed = o.maxSpeed || 36;
+    const teleportDist = o.teleportDist || 48;
+    const smoothRate = o.smoothRate || 10.5;
+    const yawRate = o.yawRate || 12.0;
+    const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    const posAlpha = 1 - Math.exp(-smoothRate * safeDt);
+    const yawAlpha = 1 - Math.exp(-yawRate * safeDt);
+
+    for (let i = 0; i < list.length; i++) {
+      const rp = list[i];
+      const id = rp.player_id;
+      const tx = Math.max(minX, Math.min(maxX, Number(rp.x) || 0));
+      const ty = Math.max(minY, Math.min(maxY, Number(rp.y) || minY));
+      const tz = Math.max(minZ, Math.min(maxZ, Number(rp.z) || 0));
+      const tyaw = Number(rp.yaw) || 0;
+      const recvAt = rp._recvAt || nowMs;
+
+      let ri = cacheObj[id];
+      if (!ri) {
+        ri = {
+          x: tx, y: ty, z: tz, yaw: tyaw,
+          tx: tx, ty: ty, tz: tz, tyaw: tyaw,
+          vx: 0, vy: 0, vz: 0, vyaw: 0,
+          speed: 0, armCycle: 0, wheelSpin: 0,
+          packetAt: recvAt, seenAt: nowMs
+        };
+        cacheObj[id] = ri;
+      } else {
+        ri.seenAt = nowMs;
+        if (recvAt !== ri.packetAt) {
+          const pDt = Math.max(0.12, Math.min(2.2, (recvAt - ri.packetAt) / 1000));
+          const dx = tx - ri.tx;
+          const dy = ty - ri.ty;
+          const dz = tz - ri.tz;
+          const jumpDist = Math.hypot(dx, dy, dz);
+          if (jumpDist > teleportDist) {
+            ri.x = tx; ri.y = ty; ri.z = tz; ri.yaw = tyaw;
+            ri.vx = 0; ri.vy = 0; ri.vz = 0; ri.vyaw = 0;
+          } else {
+            let nvx = dx / pDt;
+            let nvy = dy / pDt;
+            let nvz = dz / pDt;
+            const nspd = Math.hypot(nvx, nvz);
+            if (nspd > maxSpeed) {
+              const s = maxSpeed / nspd;
+              nvx *= s; nvz *= s;
+            }
+            ri.vx = ri.vx * 0.3 + nvx * 0.7;
+            ri.vy = ri.vy * 0.3 + Math.max(-25, Math.min(25, nvy)) * 0.7;
+            ri.vz = ri.vz * 0.3 + nvz * 0.7;
+            const dYaw = wrapAngleDelta(tyaw - ri.tyaw);
+            ri.vyaw = Math.max(-6, Math.min(6, dYaw / pDt));
+          }
+          ri.tx = tx; ri.ty = ty; ri.tz = tz; ri.tyaw = tyaw;
+          ri.packetAt = recvAt;
+        }
+        const ageSec = Math.max(0, (nowMs - ri.packetAt) / 1000);
+        const predSec = Math.min(0.45, ageSec) * Math.exp(-1.8 * ageSec);
+        const targetX = Math.max(minX, Math.min(maxX, ri.tx + ri.vx * predSec));
+        const targetY = Math.max(minY, Math.min(maxY, ri.ty + ri.vy * predSec));
+        const targetZ = Math.max(minZ, Math.min(maxZ, ri.tz + ri.vz * predSec));
+        const targetYaw = ri.tyaw + ri.vyaw * predSec;
+
+        const prevX = ri.x, prevZ = ri.z;
+        ri.x += (targetX - ri.x) * posAlpha;
+        ri.y += (targetY - ri.y) * posAlpha;
+        ri.z += (targetZ - ri.z) * posAlpha;
+        ri.yaw += wrapAngleDelta(targetYaw - ri.yaw) * yawAlpha;
+        ri.speed = Math.hypot(ri.x - prevX, ri.z - prevZ) / safeDt;
+        ri.armCycle += safeDt * (ri.speed > 0.6 ? Math.min(13, 5 + ri.speed * 0.45) : 2.2);
+        ri.wheelSpin += ri.speed * safeDt * 1.9;
+      }
+    }
+
+    const keys = Object.keys(cacheObj);
+    for (let i = 0; i < keys.length; i++) {
+      if (nowMs - cacheObj[keys[i]].seenAt > 6000) {
+        delete cacheObj[keys[i]];
+      }
+    }
   }
 
   function getRemotePlayers(excludeId) {
@@ -703,6 +872,7 @@ window.SupabaseOnline = (function () {
     getLeaderboard: () => leaderboard,
     getChatMessages: () => chatMessages,
     getStatus,
+    stepRemoteInterp,
     on,
     _onNativeEvent
   };

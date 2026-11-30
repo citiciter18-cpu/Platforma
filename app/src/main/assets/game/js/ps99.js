@@ -95,6 +95,11 @@ window.PetSim99 = (function () {
   const matWorld = Mat4.create();
   const matTemp = Mat4.create();
   const matChild = Mat4.create();
+  const matWL = Mat4.create();
+  const matWR = Mat4.create();
+  const matHA = Mat4.create();
+  const matHB = Mat4.create();
+  let cachedPs99OvCtx = null;
 
   function fmt(n) {
     const v = Math.floor(Number(n) || 0);
@@ -1208,15 +1213,13 @@ window.PetSim99 = (function () {
 
       if (rig.wingL && rig.wingR) {
         const flap = Math.sin(timeSec * 9.5 + hopPhase) * 0.58 + 0.14;
-        const mWL = Mat4.create();
         Mat4.fromTRS(matChild, -0.68, 1.05, 0, 0, 0, flap, 1, 1, 1);
-        Mat4.multiply(mWL, matTemp, matChild);
-        renderer.drawMesh(rig.wingL, mWL, rig.neonMode, rig.neonColor);
+        Mat4.multiply(matWL, matTemp, matChild);
+        renderer.drawMesh(rig.wingL, matWL, rig.neonMode, rig.neonColor);
 
-        const mWR = Mat4.create();
         Mat4.fromTRS(matChild, 0.68, 1.05, 0, 0, 0, -flap, 1, 1, 1);
-        Mat4.multiply(mWR, matTemp, matChild);
-        renderer.drawMesh(rig.wingR, mWR, rig.neonMode, rig.neonColor);
+        Mat4.multiply(matWR, matTemp, matChild);
+        renderer.drawMesh(rig.wingR, matWR, rig.neonMode, rig.neonColor);
       }
     }
 
@@ -1263,19 +1266,17 @@ window.PetSim99 = (function () {
       Mat4.fromTRS(matTemp, hero.x, hero.y + mountLift + mountBob, hero.z, 0, hero.yaw, 0, 1.1, 1.1, 1.1);
       renderer.drawMesh(heroMeshes.heroMesh, matTemp);
 
-      const mHA = Mat4.create();
       Mat4.fromTRS(matChild, 0, 0.9, 0, swing, 0, 0, 1, 1, 1);
-      Mat4.multiply(mHA, matTemp, matChild);
+      Mat4.multiply(matHA, matTemp, matChild);
       Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
-      Mat4.multiply(mHA, mHA, matChild);
-      renderer.drawMesh(heroMeshes.heroLimbsA, mHA);
+      Mat4.multiply(matHA, matHA, matChild);
+      renderer.drawMesh(heroMeshes.heroLimbsA, matHA);
 
-      const mHB = Mat4.create();
       Mat4.fromTRS(matChild, 0, 0.9, 0, -swing, 0, 0, 1, 1, 1);
-      Mat4.multiply(mHB, matTemp, matChild);
+      Mat4.multiply(matHB, matTemp, matChild);
       Mat4.fromTRS(matChild, 0, -0.9, 0, 0, 0, 0, 1, 1, 1);
-      Mat4.multiply(mHB, mHB, matChild);
-      renderer.drawMesh(heroMeshes.heroLimbsB, mHB);
+      Mat4.multiply(matHB, matHB, matChild);
+      renderer.drawMesh(heroMeshes.heroLimbsB, matHB);
     }
 
     // Draw Live Remote Online Players in the Same PS99 Zone
@@ -1318,8 +1319,13 @@ window.PetSim99 = (function () {
     if (!ov) return;
     const w = window.innerWidth || 640;
     const h = window.innerHeight || 360;
-    if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
-    const ctx = ov.getContext('2d');
+    if (ov.width !== w || ov.height !== h) {
+      ov.width = w;
+      ov.height = h;
+      cachedPs99OvCtx = ov.getContext('2d');
+    }
+    if (!cachedPs99OvCtx) cachedPs99OvCtx = ov.getContext('2d');
+    const ctx = cachedPs99OvCtx;
     ctx.clearRect(0, 0, w, h);
     if (activeSubModal) return;
 
