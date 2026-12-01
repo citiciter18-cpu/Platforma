@@ -274,6 +274,10 @@ window.Engine3D = (function () {
       }
     }
 
+    addCone(cx, cy, cz, rBot, h, segs, colorHex, emissive, neon) {
+      this.addCylinder(cx, cy, cz, 0.0005, rBot, h, segs || 8, colorHex, emissive, neon);
+    }
+
     addOctahedron(cx, cy, cz, rx, ry, rz, colorHex, emissive, neon) {
       const top = [cx, cy + ry, cz], bot = [cx, cy - ry, cz];
       const p0 = [cx + rx, cy, cz], p1 = [cx, cy, cz + rz], p2 = [cx - rx, cy, cz], p3 = [cx, cy, cz - rz];

@@ -214,9 +214,9 @@ window.AceStrikeWorld3D = (function () {
     const len = isSniper ? 1.35 : wDef.id === 'rpg7' ? 1.42 : isPistol ? 0.46 : 0.92;
     bodyMb.addBox(0.10, 1.34, 0.62, 0.10, 0.14, len * 0.62, sk.body);
     bodyMb.addBox(0.10, 1.36, 0.66, 0.11, 0.05, len * 0.46, sk.accent, wEm, wNeonFlag);
-    bodyMb.addCylinder(0.10, 1.36, 0.62 + len * 0.52, 0.024, 0.024, len * 0.46, 6, '#94A3B8');
+    bodyMb.addCapsule(0.10, 1.36, 0.62 + len * 0.25, 0.10, 1.36, 0.62 + len * 0.78, 0.024, 0.024, 6, '#94A3B8');
     if (wDef.id === 'rpg7') {
-      bodyMb.addCone(0.10, 1.36, 1.35, 0.11, 0.34, 8, '#4D7C0F');
+      bodyMb.addCapsule(0.10, 1.36, 1.22, 0.10, 1.36, 1.56, 0.11, 0.015, 8, '#4D7C0F');
     } else if (!isPistol) {
       bodyMb.addBox(0.10, 1.32, 0.30, 0.08, 0.12, 0.28, sk.trim);
       bodyMb.addBox(0.10, 1.18, 0.68, 0.06, 0.22, 0.09, '#0F172A');
@@ -459,7 +459,7 @@ window.AceStrikeWorld3D = (function () {
     if (w.type === 'pistol') {
       if (w.id === 'revolver') {
         mb.addBox(0.22, -0.24, -0.43, 0.044, 0.13, 0.068, '#1E293B');
-        mb.addCylinder(0.22, -0.16, -0.52, 0.044, 0.044, 0.11, 10, '#CBD5E1');
+        mb.addCapsule(0.22, -0.16, -0.47, 0.22, -0.16, -0.57, 0.042, 0.042, 10, '#CBD5E1');
         mb.addBox(0.22, -0.15, -0.70, 0.042, 0.056, 0.28, sk.body);
         mb.addBox(0.22, -0.125, -0.70, 0.046, 0.020, 0.24, sk.accent, em, ne);
         return { mesh: mb.build(renderer), rainbow: !!sk.rainbow, accent: sk.accent };
@@ -467,7 +467,7 @@ window.AceStrikeWorld3D = (function () {
       if (w.id === 'tec9') {
         mb.addBox(0.22, -0.165, -0.58, 0.058, 0.070, 0.36, sk.body);
         mb.addBox(0.22, -0.155, -0.58, 0.062, 0.028, 0.30, sk.accent, em, ne);
-        mb.addCylinder(0.22, -0.16, -0.80, 0.024, 0.024, 0.18, 8, sk.trim);
+        mb.addCapsule(0.22, -0.16, -0.72, 0.22, -0.16, -0.90, 0.024, 0.024, 8, sk.trim);
         mb.addBox(0.22, -0.29, -0.60, 0.036, 0.22, 0.052, '#0F172A');
         mb.addBox(0.22, -0.24, -0.43, 0.044, 0.13, 0.065, sk.trim);
         return { mesh: mb.build(renderer), rainbow: !!sk.rainbow, accent: sk.accent };
@@ -478,7 +478,7 @@ window.AceStrikeWorld3D = (function () {
       mb.addBox(0.22, -0.15, -0.55, isDeagle ? 0.066 : 0.058, 0.030, isDeagle ? 0.32 : 0.26, sk.accent, em, ne);
       mb.addBox(0.22, -0.25, -0.43, 0.046, 0.14, 0.07, sk.trim);
       if (isUsp) {
-        mb.addCylinder(0.22, -0.16, -0.84, 0.024, 0.024, 0.30, 8, '#1E293B');
+        mb.addCapsule(0.22, -0.16, -0.69, 0.22, -0.16, -0.98, 0.024, 0.024, 8, '#1E293B');
         mb.addBox(0.22, -0.16, -0.88, 0.054, 0.016, 0.04, sk.accent, em, ne);
       }
       mb.addBox(0.20, -0.125, -0.39, 0.012, 0.018, 0.02, '#FFFFFF', 0.8);
@@ -494,22 +494,22 @@ window.AceStrikeWorld3D = (function () {
 
     // --- RPG-7 ---
     if (w.id === 'rpg7') {
-      mb.addCylinder(0.23, -0.14, -0.58, 0.052, 0.052, 0.96, 10, sk.body);
-      mb.addCylinder(0.23, -0.14, -0.62, 0.064, 0.064, 0.34, 10, '#9A4E24');
+      mb.addCapsule(0.23, -0.14, -0.14, 0.23, -0.14, -1.06, 0.048, 0.048, 10, sk.body);
+      mb.addCapsule(0.23, -0.14, -0.46, 0.23, -0.14, -0.80, 0.062, 0.062, 10, '#9A4E24');
       mb.addBox(0.23, -0.14, -0.62, 0.132, 0.025, 0.24, sk.accent, em, ne);
-      // Giant olive/skinned warhead protruding in front!
-      mb.addCylinder(0.23, -0.14, -1.16, 0.095, 0.052, 0.22, 10, '#4D7C0F', em * 0.25, ne);
-      mb.addCone(0.23, -0.14, -1.36, 0.095, 0.24, 10, '#4D7C0F', em * 0.25, ne);
-      mb.addCylinder(0.23, -0.14, -1.16, 0.098, 0.098, 0.03, 10, sk.accent, em, ne);
+      // Giant olive/skinned warhead protruding straight forward (-Z)!
+      mb.addCapsule(0.23, -0.14, -1.06, 0.23, -0.14, -1.24, 0.052, 0.092, 10, '#4D7C0F', em * 0.25, ne);
+      mb.addCapsule(0.23, -0.14, -1.24, 0.23, -0.14, -1.48, 0.092, 0.012, 10, '#4D7C0F', em * 0.25, ne);
+      mb.addCapsule(0.23, -0.14, -1.22, 0.23, -0.14, -1.26, 0.098, 0.098, 10, sk.accent, em, ne);
       return { mesh: mb.build(renderer), rainbow: !!sk.rainbow, accent: sk.accent };
     }
 
     // --- GRENADE LAUNCHER (6-Chamber Drum) ---
     if (w.id === 'glauncher') {
       mb.addBox(0.22, -0.18, -0.48, 0.076, 0.10, 0.28, sk.body);
-      mb.addCylinder(0.22, -0.19, -0.68, 0.092, 0.092, 0.22, 12, sk.trim);
-      mb.addCylinder(0.22, -0.19, -0.68, 0.096, 0.096, 0.04, 12, sk.accent, em, ne);
-      mb.addCylinder(0.22, -0.15, -0.96, 0.048, 0.048, 0.38, 10, '#1E293B');
+      mb.addCapsule(0.22, -0.19, -0.58, 0.22, -0.19, -0.78, 0.090, 0.090, 12, sk.trim);
+      mb.addCapsule(0.22, -0.19, -0.66, 0.22, -0.19, -0.70, 0.096, 0.096, 12, sk.accent, em, ne);
+      mb.addCapsule(0.22, -0.15, -0.76, 0.22, -0.15, -1.14, 0.044, 0.044, 10, '#1E293B');
       mb.addBox(0.22, -0.10, -0.64, 0.05, 0.04, 0.14, '#0F172A');
       return { mesh: mb.build(renderer), rainbow: !!sk.rainbow, accent: sk.accent };
     }
@@ -518,8 +518,8 @@ window.AceStrikeWorld3D = (function () {
     if (w.id === 'xm1014') {
       mb.addBox(0.22, -0.18, -0.56, 0.072, 0.092, 0.44, sk.body);
       mb.addBox(0.184, -0.17, -0.56, 0.016, 0.042, 0.32, sk.accent, em, ne);
-      mb.addCylinder(0.22, -0.155, -0.98, 0.022, 0.022, 0.56, 8, '#94A3B8');
-      mb.addCylinder(0.22, -0.205, -0.94, 0.020, 0.020, 0.48, 8, '#475569');
+      mb.addCapsule(0.22, -0.155, -0.72, 0.22, -0.155, -1.26, 0.022, 0.022, 8, '#94A3B8');
+      mb.addCapsule(0.22, -0.205, -0.72, 0.22, -0.205, -1.18, 0.020, 0.020, 8, '#475569');
       mb.addBox(0.22, -0.205, -0.84, 0.068, 0.062, 0.22, sk.trim);
       return { mesh: mb.build(renderer), rainbow: !!sk.rainbow, accent: sk.accent };
     }
@@ -530,7 +530,7 @@ window.AceStrikeWorld3D = (function () {
       mb.addBox(0.17, -0.16, -0.64, 0.018, 0.055, 0.44, sk.accent, em, ne);
       mb.addBox(0.22, -0.31, -0.68, 0.115, 0.16, 0.15, '#3F6212'); // 100-rd Ammo Box!
       mb.addBox(0.22, -0.31, -0.68, 0.12, 0.028, 0.12, sk.accent, em, ne);
-      mb.addCylinder(0.22, -0.16, -1.06, 0.024, 0.024, 0.42, 8, '#64748B');
+      mb.addCapsule(0.22, -0.16, -0.86, 0.22, -0.16, -1.28, 0.024, 0.024, 8, '#64748B');
       mb.addBox(0.22, -0.09, -0.64, 0.06, 0.04, 0.26, '#0F172A');
       return { mesh: mb.build(renderer), rainbow: !!sk.rainbow, accent: sk.accent };
     }
@@ -599,15 +599,15 @@ window.AceStrikeWorld3D = (function () {
     molMb.addCylinder(0, 0.16, 0, 0.05, 0.07, 0.16, 8, '#2F6E49');
     molMb.addOctahedron(0, 0.30, 0, 0.12, 0.18, 0.12, '#FB923C', 1.0);
 
-    // RPG-7 Rocket Projectile
+    // RPG-7 Rocket Projectile (pointing forward along +Z)
     const rktMb = new MeshBuilder();
-    rktMb.addCylinder(0, 0, -0.25, 0.06, 0.06, 0.55, 8, '#475569');
-    rktMb.addCone(0, 0, 0.25, 0.14, 0.42, 8, '#4D7C0F');
+    rktMb.addCapsule(0, 0, -0.52, 0, 0, 0.06, 0.06, 0.06, 8, '#475569');
+    rktMb.addCapsule(0, 0, 0.06, 0, 0, 0.46, 0.14, 0.015, 8, '#4D7C0F');
     rktMb.addOctahedron(0, 0, -0.62, 0.14, 0.14, 0.26, '#F97316', 1.0);
 
     // Grenade Launcher 40mm Shell
     const glMb = new MeshBuilder();
-    glMb.addCylinder(0, 0, 0, 0.09, 0.09, 0.26, 8, '#FACC15', 0.7);
+    glMb.addCapsule(0, 0, -0.13, 0, 0, 0.13, 0.09, 0.09, 8, '#FACC15', 0.7);
     glMb.addSphere(0, 0, 0.13, 0.09, 0.09, 0.11, 6, 8, '#EF4444', 0.8);
 
     // Dense 3D Smoke Cloud Volume

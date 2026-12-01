@@ -2639,7 +2639,14 @@ window.AceStrikeGame = (function () {
 
   function start() {
     active = true; subMode = 'lobby'; activeModal = null;
-    ensureRendererAssets(); syncScreenVisibility(); updateLobbyHud();
+    syncScreenVisibility();
+    updateLobbyHud();
+    try { ensureRendererAssets(); } catch (e) { console.error('AceStrike assets error:', e); }
+  }
+
+  function ensureMatchForHudEdit() {
+    if (!active) start();
+    if (subMode !== 'match') startMatch();
   }
 
   function stop() {
@@ -2664,7 +2671,7 @@ window.AceStrikeGame = (function () {
 
   return {
     createDefaultState: Data.createDefaultState,
-    init, start, stop, updateAndRender, handleBack, updateHud,
+    init, start, stop, updateAndRender, handleBack, updateHud, ensureMatchForHudEdit,
     isActive: () => active
   };
 })();
