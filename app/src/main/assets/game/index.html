@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=27" />
+  <link rel="stylesheet" href="css/style.css?v=28" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -110,9 +110,9 @@
             </div>
             <div class="hub-card-info">
               <h2>AceStrike 3D</h2>
-              <p>Тактический 3D шутер от 1-го лица: бои 5v5, 8 пушек, скины бойцов, кейсы с рулеткой и радар!</p>
+              <p>Тактический 3D шутер: 23 пушки, 7 ножей с трюками, 4 CS2-гранаты с хватами, скины и кейсы!</p>
               <div class="hub-tags">
-                <span>5v5 TDM</span><span>M4A1 • AWP</span><span>Кейсы</span>
+                <span>23 Оружия</span><span>7 Ножей</span><span>4 Гранаты</span>
               </div>
             </div>
             <div class="hub-card-cta">
@@ -331,6 +331,7 @@
       <div id="asMatchHud" class="as-match-hud hidden">
         <div id="asTouchLayer" class="as-touch-layer" aria-label="Обзор камеры AceStrike"></div>
         <div id="asDamageVignette" class="as-damage-vignette" aria-hidden="true"></div>
+        <div id="asFlashOverlay" class="as-flash-overlay" aria-hidden="true"></div>
 
         <!-- AWP Tactical Sniper Scope Overlay -->
         <div id="asSniperScope" class="as-sniper-scope hidden" aria-hidden="true">
@@ -403,18 +404,24 @@
               <small>1</small><span id="asSlot1Name">M4A1</span>
             </button>
             <button id="btnAsSlot2" class="as-slot-btn">
-              <small>2</small><span id="asSlot2Name">Glock</span>
+              <small>2</small><span id="asSlot2Name">Glock-18</span>
             </button>
             <button id="btnAsSlot3" class="as-slot-btn">
-              <small>3</small><span>Нож</span>
+              <small>3</small><span id="asSlot3Name">Бабочка</span>
+            </button>
+            <button id="btnAsSlot4" class="as-slot-btn">
+              <small>4</small><span id="asSlot4Name">HE</span>
             </button>
           </div>
 
           <div id="asCombatPad" class="as-combat-pad">
             <div class="as-combat-col-left">
-              <button id="btnAsGrenade" class="as-act-circle as-btn-sm" aria-label="Бросить гранату">
+              <button id="btnAsInspect" class="as-act-circle as-btn-sm as-btn-inspect" aria-label="Трюк / Осмотр оружия">
+                <span class="svg-ic ic-xs" data-icon="knife"></span>
+              </button>
+              <button id="btnAsGrenade" class="as-act-circle as-btn-sm" aria-label="Граната (взять или сменить)">
                 <span class="svg-ic ic-xs" data-icon="grenade"></span>
-                <span id="asGrenadeCount" class="as-mini-cnt">2</span>
+                <span id="asGrenadeCount" class="as-mini-cnt">4</span>
               </button>
               <button id="btnAsCrouch" class="as-act-circle as-btn-sm" aria-label="Присесть">
                 <span class="svg-ic ic-xs" data-icon="crouch"></span>
@@ -1846,25 +1853,25 @@
 
   <script src="js/icons.js?v=27"></script>
   <script src="js/data.js?v=27"></script>
-  <script src="js/audio.js?v=27"></script>
-  <script src="js/engine3d.js?v=27"></script>
-  <script src="js/world3d.js?v=27"></script>
-  <script src="js/online.js?v=27"></script>
-  <script src="js/ps99_data.js?v=27"></script>
-  <script src="js/ps99_world3d.js?v=27"></script>
-  <script src="js/ps99.js?v=27"></script>
-  <script src="js/gorilla_world3d.js?v=27"></script>
-  <script src="js/gorilla.js?v=27"></script>
-  <script src="js/drive_world3d.js?v=27"></script>
-  <script src="js/drive.js?v=27"></script>
-  <script src="js/mmorpg_data.js?v=27"></script>
-  <script src="js/mmorpg_world3d.js?v=27"></script>
-  <script src="js/mmorpg.js?v=27"></script>
-  <script src="js/acestrike_data.js?v=27"></script>
-  <script src="js/acestrike_world3d.js?v=27"></script>
-  <script src="js/acestrike.js?v=27"></script>
-  <script src="js/hud_editor.js?v=27"></script>
-  <script src="js/ui.js?v=27"></script>
-  <script src="js/game.js?v=27"></script>
+  <script src="js/audio.js?v=28"></script>
+  <script src="js/engine3d.js?v=28"></script>
+  <script src="js/world3d.js?v=28"></script>
+  <script src="js/online.js?v=28"></script>
+  <script src="js/ps99_data.js?v=28"></script>
+  <script src="js/ps99_world3d.js?v=28"></script>
+  <script src="js/ps99.js?v=28"></script>
+  <script src="js/gorilla_world3d.js?v=28"></script>
+  <script src="js/gorilla.js?v=28"></script>
+  <script src="js/drive_world3d.js?v=28"></script>
+  <script src="js/drive.js?v=28"></script>
+  <script src="js/mmorpg_data.js?v=28"></script>
+  <script src="js/mmorpg_world3d.js?v=28"></script>
+  <script src="js/mmorpg.js?v=28"></script>
+  <script src="js/acestrike_data.js?v=28"></script>
+  <script src="js/acestrike_world3d.js?v=28"></script>
+  <script src="js/acestrike.js?v=28"></script>
+  <script src="js/hud_editor.js?v=28"></script>
+  <script src="js/ui.js?v=28"></script>
+  <script src="js/game.js?v=28"></script>
 </body>
 </html>

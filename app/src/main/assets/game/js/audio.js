@@ -138,32 +138,38 @@ window.GameAudio = (function () {
       const isSilenced = kind === 'silenced';
       const isPistol = kind === 'pistol';
       const isKnife = kind === 'knife';
+      const isShotgun = kind === 'shotgun';
+      const isLauncher = kind === 'launcher';
       if (isKnife) {
-        playTone(420, 0.09, 'triangle', 0.08, 160);
+        playTone(460, 0.09, 'triangle', 0.09, 170);
         return;
       }
+      if (isLauncher) {
+        playTone(170, 0.22, 'sawtooth', 0.19, 55);
+        playTone(540, 0.26, 'triangle', 0.08, 180);
+      }
       // Noise burst for crisp gunshot snap
-      const dur = isSniper ? 0.28 : isSilenced ? 0.08 : isPistol ? 0.13 : 0.14;
+      const dur = isSniper ? 0.28 : isShotgun ? 0.24 : isLauncher ? 0.30 : isSilenced ? 0.08 : isPistol ? 0.13 : 0.14;
       const bufSize = Math.max(1, Math.floor(ac.sampleRate * dur));
       const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
       const ch = buf.getChannelData(0);
       for (let i = 0; i < bufSize; i++) {
-        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, isSniper ? 1.6 : 2.4);
+        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, isSniper || isShotgun ? 1.5 : 2.4);
       }
       const noise = ac.createBufferSource();
       noise.buffer = buf;
       const filter = ac.createBiquadFilter();
       filter.type = isSilenced ? 'bandpass' : 'lowpass';
-      filter.frequency.setValueAtTime(isSniper ? 1100 : isSilenced ? 2200 : isPistol ? 1800 : 1600, now);
+      filter.frequency.setValueAtTime(isSniper ? 1100 : isShotgun ? 950 : isSilenced ? 2200 : isPistol ? 1800 : 1600, now);
       const g = ac.createGain();
-      g.gain.setValueAtTime(isSniper ? 0.26 : isSilenced ? 0.09 : 0.17, now);
+      g.gain.setValueAtTime(isSniper || isShotgun ? 0.26 : isSilenced ? 0.09 : 0.17, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       noise.connect(filter);
       filter.connect(g);
       g.connect(ac.destination);
       noise.start(now);
       // Punchy low thump
-      playTone(isSniper ? 140 : isSilenced ? 240 : 185, isSniper ? 0.18 : 0.08, isSilenced ? 'sine' : 'sawtooth', isSniper ? 0.18 : 0.09, 42);
+      playTone(isSniper ? 140 : isShotgun ? 115 : isSilenced ? 240 : 185, isSniper || isShotgun ? 0.18 : 0.08, isSilenced ? 'sine' : 'sawtooth', isSniper || isShotgun ? 0.18 : 0.09, 42);
     },
     playHitmarker(headshot) {
       if (headshot) {
@@ -176,6 +182,41 @@ window.GameAudio = (function () {
     playReload() {
       playTone(320, 0.07, 'square', 0.06, 220);
       setTimeout(() => playTone(560, 0.08, 'triangle', 0.08, 720), 220);
+    },
+    playKnifeTrick() {
+      playTone(840, 0.06, 'triangle', 0.07, 1280);
+      setTimeout(() => playTone(1120, 0.07, 'sine', 0.06, 620), 90);
+    },
+    playFlashbang() {
+      if (!sfxEnabled) return;
+      playTone(2600, 0.42, 'sine', 0.12, 1800);
+      playTone(190, 0.14, 'sawtooth', 0.14, 60);
+    },
+    playSmoke() {
+      if (!sfxEnabled) return;
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const dur = 0.65;
+      const bufSize = Math.floor(ac.sampleRate * dur);
+      const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const flt = ac.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(1400, now);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt); flt.connect(g); g.connect(ac.destination);
+      src.start(now);
+    },
+    playMolotov() {
+      if (!sfxEnabled) return;
+      playTone(1450, 0.09, 'square', 0.09, 420);
+      setTimeout(() => playTone(260, 0.34, 'sawtooth', 0.13, 95), 55);
     },
     playExplosion() {
       if (!sfxEnabled) return;

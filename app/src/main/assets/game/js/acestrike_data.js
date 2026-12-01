@@ -1,4 +1,4 @@
-/* AceStrike 3D — Weapons, Skins, Cases, Shop, Maps & Crisp Vector Art */
+/* AceStrike 3D — 23 Weapons (7 Pistols), 7 Knives, 4 CS2 Grenades, Rich Skins, Cases, Maps & Vector Art */
 window.AceStrikeData = (function () {
   const RARITIES = {
     common: { id: 'common', label: 'Обычный', color: '#38BDF8', glow: 'rgba(56,189,248,0.45)' },
@@ -8,75 +8,352 @@ window.AceStrikeData = (function () {
     mythic: { id: 'mythic', label: 'Мифический', color: '#E879F9', glow: 'rgba(232,121,249,0.72)' }
   };
 
+  /* ==================== 23 WEAPONS (7 PISTOLS + 16 PRIMARIES) ==================== */
   const WEAPONS = [
+    // --- 7 ПИСТОЛЕТОВ (SECONDARY) ---
     {
-      id: 'm4a1', name: 'M4A1', slot: 'primary', type: 'rifle', sound: 'rifle',
-      damage: 28, rpm: 650, accuracy: 84, range: 82, magSize: 30, reserve: 90,
-      reloadTime: 1.75, spread: 0.016, adsSpread: 0.005, recoil: 0.022, adsFov: 38,
+      id: 'glock', name: 'Glock-18', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
+      damage: 20, rpm: 440, accuracy: 78, range: 54, magSize: 20, reserve: 80,
+      reloadTime: 1.25, spread: 0.02, adsSpread: 0.008, recoil: 0.014, adsFov: 46,
+      costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'tactical_dark',
+      desc: 'Надёжный стартовый пистолет спецназа с ёмким магазином на 20 патронов.'
+    },
+    {
+      id: 'usps', name: 'USP-S', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'silenced',
+      damage: 26, rpm: 370, accuracy: 92, range: 64, magSize: 12, reserve: 48,
+      reloadTime: 1.32, spread: 0.011, adsSpread: 0.003, recoil: 0.012, adsFov: 44,
+      costCoins: 950, costGems: 0, rarity: 'common', defaultSkin: 'cyber_blue',
+      desc: 'Бесшумный тактический пистолет с глушителем и высокой точностью в голову.'
+    },
+    {
+      id: 'deagle', name: 'Deagle', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
+      damage: 58, rpm: 240, accuracy: 86, range: 70, magSize: 7, reserve: 35,
+      reloadTime: 1.45, spread: 0.018, adsSpread: 0.004, recoil: 0.045, adsFov: 44,
+      costCoins: 1400, costGems: 0, rarity: 'rare', defaultSkin: 'chrome_steel',
+      desc: 'Крупнокалиберный хром-пистолет, пробивающий броню с двух попаданий.'
+    },
+    {
+      id: 'p250', name: 'P250', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
+      damage: 28, rpm: 400, accuracy: 82, range: 58, magSize: 13, reserve: 52,
+      reloadTime: 1.28, spread: 0.016, adsSpread: 0.006, recoil: 0.018, adsFov: 45,
+      costCoins: 800, costGems: 0, rarity: 'common', defaultSkin: 'cobalt_strike',
+      desc: 'Компактный пистолет с быстрой перезарядкой и отличной бронепробиваемостью.'
+    },
+    {
+      id: 'fiveseven', name: 'Five-SeveN', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
+      damage: 31, rpm: 420, accuracy: 85, range: 62, magSize: 20, reserve: 80,
+      reloadTime: 1.35, spread: 0.015, adsSpread: 0.005, recoil: 0.017, adsFov: 45,
+      costCoins: 1150, costGems: 0, rarity: 'rare', defaultSkin: 'cyber_blue',
+      desc: 'Штурмовой пистолет на 20 патронов с повышенным уроном по бронежилетам.'
+    },
+    {
+      id: 'tec9', name: 'Tec-9', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
+      damage: 24, rpm: 620, accuracy: 72, range: 52, magSize: 24, reserve: 96,
+      reloadTime: 1.48, spread: 0.024, adsSpread: 0.011, recoil: 0.022, adsFov: 46,
+      costCoins: 1350, costGems: 0, rarity: 'rare', defaultSkin: 'night_smoke',
+      desc: 'Скорострельный автоматический пистолет с перфорированным кожухом ствола.'
+    },
+    {
+      id: 'revolver', name: 'Revolver', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'sniper',
+      damage: 82, rpm: 145, accuracy: 91, range: 78, magSize: 6, reserve: 24,
+      reloadTime: 1.75, spread: 0.014, adsSpread: 0.002, recoil: 0.062, adsFov: 42,
+      costCoins: 2100, costGems: 0, rarity: 'epic', defaultSkin: 'chrome_steel',
+      desc: 'Тяжёлый 6-зарядный револьвер R8 с сокрушительной убойной силой.'
+    },
+
+    // --- ВИНТОВКИ И СНАЙПЕРКИ (PRIMARY) ---
+    {
+      id: 'm4a1', name: 'M4A1', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
+      damage: 28, rpm: 660, accuracy: 84, range: 82, magSize: 30, reserve: 90,
+      reloadTime: 1.72, spread: 0.016, adsSpread: 0.005, recoil: 0.022, adsFov: 38,
       costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'cyber_blue',
-      desc: 'Универсальная штурмовая винтовка спецназа с высокой точностью.'
+      desc: 'Универсальная штурмовая винтовка спецназа с отличным контролем отдачи.'
     },
     {
-      id: 'ak47', name: 'AK-47', slot: 'primary', type: 'rifle', sound: 'rifle',
-      damage: 36, rpm: 560, accuracy: 74, range: 86, magSize: 30, reserve: 90,
-      reloadTime: 1.9, spread: 0.022, adsSpread: 0.007, recoil: 0.032, adsFov: 38,
-      costCoins: 2400, costGems: 0, rarity: 'rare', defaultSkin: 'night_smoke',
-      desc: 'Мощнейший автомат с высоким уроном в голову и узнаваемой отдачей.'
+      id: 'ak47', name: 'AK-47', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
+      damage: 36, rpm: 575, accuracy: 76, range: 86, magSize: 30, reserve: 90,
+      reloadTime: 1.88, spread: 0.021, adsSpread: 0.007, recoil: 0.032, adsFov: 38,
+      costCoins: 2400, costGems: 0, rarity: 'rare', defaultSkin: 'classic_wood',
+      desc: 'Легендарный автомат с высоким уроном в голову и мощной пробивной силой.'
     },
     {
-      id: 'awp', name: 'AWP', slot: 'primary', type: 'sniper', sound: 'sniper',
-      damage: 108, rpm: 54, accuracy: 98, range: 100, magSize: 10, reserve: 30,
-      reloadTime: 2.35, spread: 0.035, adsSpread: 0.001, recoil: 0.08, adsFov: 18,
-      costCoins: 4800, costGems: 0, rarity: 'epic', defaultSkin: 'gold_dragon',
-      desc: 'Легендарная снайперская винтовка — один точный выстрел решает исход.'
+      id: 'm4a1s', name: 'M4A1-S', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'silenced',
+      damage: 31, rpm: 635, accuracy: 93, range: 88, magSize: 25, reserve: 75,
+      reloadTime: 1.6, spread: 0.011, adsSpread: 0.003, recoil: 0.015, adsFov: 36,
+      costCoins: 3200, costGems: 0, rarity: 'epic', defaultSkin: 'cyber_blue',
+      desc: 'Бесшумный карабин с глушителем и лазерной кучностью на средней дистанции.'
     },
     {
-      id: 'famas', name: 'Famas', slot: 'primary', type: 'rifle', sound: 'rifle',
+      id: 'm4a4', name: 'M4A4', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
+      damage: 30, rpm: 690, accuracy: 87, range: 84, magSize: 30, reserve: 90,
+      reloadTime: 1.68, spread: 0.014, adsSpread: 0.004, recoil: 0.020, adsFov: 37,
+      costCoins: 2900, costGems: 0, rarity: 'rare', defaultSkin: 'cobalt_strike',
+      desc: 'Скорострельная винтовка с тактической планкой и мгновенным откликом.'
+    },
+    {
+      id: 'aug', name: 'AUG', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
+      damage: 32, rpm: 640, accuracy: 91, range: 90, magSize: 30, reserve: 90,
+      reloadTime: 1.85, spread: 0.015, adsSpread: 0.003, recoil: 0.019, adsFov: 30,
+      costCoins: 3100, costGems: 0, rarity: 'rare', defaultSkin: 'olive_specops',
+      desc: 'Штурмовая булл-пап винтовка со встроенным тактическим оптическим прицелом.'
+    },
+    {
+      id: 'famas', name: 'FAMAS', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
       damage: 25, rpm: 790, accuracy: 80, range: 74, magSize: 25, reserve: 75,
       reloadTime: 1.65, spread: 0.018, adsSpread: 0.006, recoil: 0.019, adsFov: 39,
-      costCoins: 1800, costGems: 0, rarity: 'rare', defaultSkin: 'crimson_fury',
-      desc: 'Компактная винтовка булл-пап с ураганной скорострельностью.'
+      costCoins: 1800, costGems: 0, rarity: 'common', defaultSkin: 'tactical_dark',
+      desc: 'Компактная винтовка булл-пап с ураганным темпом стрельбы.'
     },
     {
-      id: 'deagle', name: 'Deagle', slot: 'secondary', type: 'pistol', sound: 'pistol',
-      damage: 56, rpm: 240, accuracy: 86, range: 68, magSize: 7, reserve: 35,
-      reloadTime: 1.45, spread: 0.019, adsSpread: 0.005, recoil: 0.045, adsFov: 44,
-      costCoins: 1400, costGems: 0, rarity: 'rare', defaultSkin: 'chrome_steel',
-      desc: 'Крупнокалиберный пистолет, пробивающий броню с двух попаданий.'
+      id: 'sg553', name: 'SG-553', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
+      damage: 35, rpm: 610, accuracy: 89, range: 91, magSize: 30, reserve: 90,
+      reloadTime: 1.82, spread: 0.016, adsSpread: 0.003, recoil: 0.024, adsFov: 29,
+      costCoins: 3400, costGems: 0, rarity: 'epic', defaultSkin: 'crimson_fury',
+      desc: 'Штурмовая винтовка с оптикой и 100% пробитием тактической брони.'
     },
     {
-      id: 'glock', name: 'Glock', slot: 'secondary', type: 'pistol', sound: 'pistol',
-      damage: 19, rpm: 440, accuracy: 78, range: 54, magSize: 20, reserve: 80,
-      reloadTime: 1.25, spread: 0.02, adsSpread: 0.008, recoil: 0.014, adsFov: 45,
-      costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'tactical_dark',
-      desc: 'Надёжный стартовый пистолет с ёмким магазином на 20 патронов.'
+      id: 'scar20', name: 'SCAR-20', slot: 'primary', category: 'snipers', type: 'sniper', sound: 'sniper',
+      damage: 66, rpm: 230, accuracy: 95, range: 97, magSize: 20, reserve: 60,
+      reloadTime: 2.15, spread: 0.025, adsSpread: 0.002, recoil: 0.042, adsFov: 22,
+      costCoins: 4600, costGems: 0, rarity: 'epic', defaultSkin: 'desert_tan',
+      desc: 'Полуавтоматическая марксманская винтовка — быстрая серия точных выстрелов.'
     },
     {
-      id: 'p90', name: 'P90', slot: 'primary', type: 'smg', sound: 'rifle',
-      damage: 21, rpm: 880, accuracy: 72, range: 58, magSize: 50, reserve: 150,
-      reloadTime: 1.85, spread: 0.024, adsSpread: 0.01, recoil: 0.015, adsFov: 42,
-      costCoins: 2900, costGems: 0, rarity: 'rare', defaultSkin: 'cyber_blue',
-      desc: 'Штурмовой ПП с магазином на 50 патронов — король ближнего боя.'
+      id: 'awp', name: 'AWP', slot: 'primary', category: 'snipers', type: 'sniper', sound: 'sniper',
+      damage: 112, rpm: 56, accuracy: 99, range: 100, magSize: 10, reserve: 30,
+      reloadTime: 2.35, spread: 0.035, adsSpread: 0.001, recoil: 0.08, adsFov: 18,
+      costCoins: 4900, costGems: 0, rarity: 'legendary', defaultSkin: 'arctic_frost',
+      desc: 'Королева снайперских винтовок — один выстрел решает исход дуэли.'
+    },
+
+    // --- ПП, ПУЛЕМЁТ, ДРОБОВИК И ГРАНАТОМЁТЫ (PRIMARY) ---
+    {
+      id: 'ump45', name: 'UMP-45', slot: 'primary', category: 'smg', type: 'smg', sound: 'rifle',
+      damage: 24, rpm: 680, accuracy: 78, range: 60, magSize: 25, reserve: 100,
+      reloadTime: 1.55, spread: 0.020, adsSpread: 0.008, recoil: 0.016, adsFov: 42,
+      costCoins: 1450, costGems: 0, rarity: 'common', defaultSkin: 'tactical_dark',
+      desc: 'Компактный пистолет-пулемёт крупного калибра .45 для быстрых прорывов.'
     },
     {
-      id: 'm4a1s', name: 'M4A1-S', slot: 'primary', type: 'rifle', sound: 'silenced',
-      damage: 31, rpm: 630, accuracy: 93, range: 88, magSize: 25, reserve: 75,
-      reloadTime: 1.6, spread: 0.011, adsSpread: 0.003, recoil: 0.015, adsFov: 36,
-      costCoins: 3600, costGems: 0, rarity: 'epic', defaultSkin: 'arctic_frost',
-      desc: 'Бесшумный карабин с глушителем и лазерной кучностью стрельбы.'
+      id: 'mp5', name: 'MP5', slot: 'primary', category: 'smg', type: 'smg', sound: 'silenced',
+      damage: 22, rpm: 760, accuracy: 82, range: 62, magSize: 30, reserve: 120,
+      reloadTime: 1.52, spread: 0.017, adsSpread: 0.007, recoil: 0.014, adsFov: 41,
+      costCoins: 1750, costGems: 0, rarity: 'common', defaultSkin: 'chrome_steel',
+      desc: 'Классический ПП спецподразделений с мягкой отдачей и высокой мобильностью.'
+    },
+    {
+      id: 'p90', name: 'P90', slot: 'primary', category: 'smg', type: 'smg', sound: 'rifle',
+      damage: 21, rpm: 890, accuracy: 74, range: 58, magSize: 50, reserve: 150,
+      reloadTime: 1.85, spread: 0.023, adsSpread: 0.01, recoil: 0.015, adsFov: 42,
+      costCoins: 2650, costGems: 0, rarity: 'rare', defaultSkin: 'blaze_orange',
+      desc: 'Футуристичный ПП с магазином на 50 патронов — король штурма вблизи.'
+    },
+    {
+      id: 'm249', name: 'M249', slot: 'primary', category: 'heavy', type: 'lmg', sound: 'rifle',
+      damage: 27, rpm: 750, accuracy: 70, range: 78, magSize: 100, reserve: 200,
+      reloadTime: 2.75, spread: 0.028, adsSpread: 0.012, recoil: 0.025, adsFov: 40,
+      costCoins: 4200, costGems: 0, rarity: 'epic', defaultSkin: 'olive_specops',
+      desc: 'Тяжёлый ручной пулемёт с коробом на 100 патронов для шквального подавления.'
+    },
+    {
+      id: 'xm1014', name: 'XM1014', slot: 'primary', category: 'heavy', type: 'shotgun', sound: 'shotgun',
+      damage: 18, pellets: 7, rpm: 190, accuracy: 62, range: 44, magSize: 7, reserve: 35,
+      reloadTime: 1.95, spread: 0.068, adsSpread: 0.048, recoil: 0.055, adsFov: 46,
+      costCoins: 2700, costGems: 0, rarity: 'rare', defaultSkin: 'tactical_dark',
+      desc: 'Тактический полуавтоматический дробовик — 7 картечин сносят врага в упор.'
+    },
+    {
+      id: 'rpg7', name: 'RPG-7', slot: 'primary', category: 'heavy', type: 'launcher', projectile: 'rocket', sound: 'launcher',
+      damage: 135, splashRadius: 7.5, rpm: 36, accuracy: 88, range: 95, magSize: 1, reserve: 6,
+      reloadTime: 2.45, spread: 0.01, adsSpread: 0.004, recoil: 0.095, adsFov: 40,
+      costCoins: 6200, costGems: 45, rarity: 'legendary', defaultSkin: 'classic_wood',
+      desc: 'Реактивный гранатомёт — запускает 3D-ракету с мощнейшим взрывом по площади!'
+    },
+    {
+      id: 'glauncher', name: 'Grenade Launcher', slot: 'primary', category: 'heavy', type: 'launcher', projectile: 'gl', sound: 'launcher',
+      damage: 112, splashRadius: 6.4, rpm: 82, accuracy: 82, range: 80, magSize: 6, reserve: 18,
+      reloadTime: 2.35, spread: 0.016, adsSpread: 0.008, recoil: 0.065, adsFov: 42,
+      costCoins: 5800, costGems: 40, rarity: 'legendary', defaultSkin: 'tactical_dark',
+      desc: '6-зарядный револьверный гранатомёт — накрывает укрытия серией гранат!'
     }
   ];
 
+  /* ==================== 12 WEAPON SKINS ==================== */
   const WEAPON_SKINS = [
     { id: 'tactical_dark', name: 'Тактик Графит', rarity: 'common', body: '#1E293B', trim: '#475569', accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
-    { id: 'cyber_blue', name: 'Неон Шторм', rarity: 'rare', body: '#0F172A', trim: '#1E3A8A', accent: '#38BDF8', neon: true, rainbow: false, costCoins: 1500, costGems: 0 },
-    { id: 'night_smoke', name: 'Ночной Дым', rarity: 'epic', body: '#1A102E', trim: '#4C1D95', accent: '#D946EF', neon: true, rainbow: false, costCoins: 3200, costGems: 25 },
-    { id: 'crimson_fury', name: 'Алая Ярость', rarity: 'rare', body: '#1C1917', trim: '#7F1D1D', accent: '#EF4444', neon: true, rainbow: false, costCoins: 2200, costGems: 0 },
-    { id: 'gold_dragon', name: 'Золотой Охотник', rarity: 'epic', body: '#78350F', trim: '#D97706', accent: '#FACC15', neon: false, rainbow: false, costCoins: 4500, costGems: 35 },
-    { id: 'chrome_steel', name: 'Хром Тактик', rarity: 'common', body: '#334155', trim: '#94A3B8', accent: '#F8FAFC', neon: false, rainbow: false, costCoins: 1200, costGems: 0 },
-    { id: 'emerald_venom', name: 'Яд Гадюки', rarity: 'epic', body: '#062C22', trim: '#065F46', accent: '#10B981', neon: true, rainbow: false, costCoins: 3400, costGems: 28 },
-    { id: 'arctic_frost', name: 'Ледяной Шторм', rarity: 'rare', body: '#CBD5E1', trim: '#64748B', accent: '#22D3EE', neon: true, rainbow: false, costCoins: 2600, costGems: 0 },
+    { id: 'classic_wood', name: 'Классика Орех', rarity: 'common', body: '#27272A', trim: '#9A4E24', accent: '#D97706', neon: false, rainbow: false, costCoins: 900, costGems: 0 },
+    { id: 'olive_specops', name: 'Олива Спецназ', rarity: 'common', body: '#364935', trim: '#1F2A1E', accent: '#84CC16', neon: false, rainbow: false, costCoins: 1100, costGems: 0 },
+    { id: 'desert_tan', name: 'Пустынный Песок', rarity: 'common', body: '#9C825C', trim: '#5B4932', accent: '#EAB308', neon: false, rainbow: false, costCoins: 1200, costGems: 0 },
+    { id: 'chrome_steel', name: 'Хром Тактик', rarity: 'common', body: '#475569', trim: '#CBD5E1', accent: '#F8FAFC', neon: false, rainbow: false, costCoins: 1300, costGems: 0 },
+    { id: 'cobalt_strike', name: 'Кобальт Удар', rarity: 'rare', body: '#0F172A', trim: '#1E40AF', accent: '#60A5FA', neon: true, rainbow: false, costCoins: 1700, costGems: 0 },
+    { id: 'cyber_blue', name: 'Неон Шторм', rarity: 'rare', body: '#0B132B', trim: '#1D4ED8', accent: '#38BDF8', neon: true, rainbow: false, costCoins: 1900, costGems: 0 },
+    { id: 'blaze_orange', name: 'Азимов Пламя', rarity: 'rare', body: '#18181B', trim: '#EA580C', accent: '#FB923C', neon: true, rainbow: false, costCoins: 2300, costGems: 0 },
+    { id: 'arctic_frost', name: 'Арктика Лёд', rarity: 'rare', body: '#E2E8F0', trim: '#2563EB', accent: '#38BDF8', neon: true, rainbow: false, costCoins: 2600, costGems: 0 },
+    { id: 'crimson_fury', name: 'Алая Ярость', rarity: 'epic', body: '#1C1917', trim: '#991B1B', accent: '#EF4444', neon: true, rainbow: false, costCoins: 2900, costGems: 22 },
+    { id: 'night_smoke', name: 'Ночной Дым', rarity: 'epic', body: '#1A102E', trim: '#5B21B6', accent: '#D946EF', neon: true, rainbow: false, costCoins: 3400, costGems: 28 },
+    { id: 'gold_dragon', name: 'Золотой Охотник', rarity: 'legendary', body: '#78350F', trim: '#D97706', accent: '#FACC15', neon: false, rainbow: false, costCoins: 4800, costGems: 38 },
+    { id: 'emerald_venom', name: 'Яд Гадюки', rarity: 'epic', body: '#062C22', trim: '#047857', accent: '#34D399', neon: true, rainbow: false, costCoins: 3500, costGems: 30 },
     { id: 'hyper_plasma', name: 'Гипер Плазма', rarity: 'mythic', body: '#1E1B4B', trim: '#7E22CE', accent: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 85 }
+  ];
+
+  /* ==================== 7 KINDS OF KNIVES (MATCHING SCREENSHOTS 1 & 2) ==================== */
+  const KNIVES = [
+    {
+      id: 'knf_kitchen', name: 'Кухонный', animType: 'kitchen',
+      animLabel: 'Анимация: обычные удары', damage: 64, range: 3.3, speed: 0.42,
+      rarity: 'common', defaultFinish: 'steel_classic', costCoins: 0, costGems: 0,
+      desc: 'Классический стальной клинок с резкими диагональными ударами.'
+    },
+    {
+      id: 'knf_flip', name: 'Флип', animType: 'flip',
+      animLabel: 'Анимация: флип и вращение', damage: 72, range: 3.4, speed: 0.40,
+      rarity: 'rare', defaultFinish: 'violet_crystal', costCoins: 2900, costGems: 24,
+      desc: 'Складной тактический нож с эффектным выкидным флипом и вращением.'
+    },
+    {
+      id: 'knf_kukri', name: 'Кукри', animType: 'kukri',
+      animLabel: 'Анимация: рубящие удары', damage: 82, range: 3.6, speed: 0.48,
+      rarity: 'epic', defaultFinish: 'gold_tiger', costCoins: 3600, costGems: 32,
+      desc: 'Массивный изогнутый клинок для мощных рубящих ударов сверху.'
+    },
+    {
+      id: 'knf_kunai', name: 'Кунай', animType: 'kunai',
+      animLabel: 'Анимация: бросок и вращение', damage: 76, range: 3.5, speed: 0.38,
+      rarity: 'epic', defaultFinish: 'azure_pulse', costCoins: 4200, costGems: 38,
+      desc: 'Стремительный кинжал ниндзя с кольцом для мгновенных вращений и выпадов.'
+    },
+    {
+      id: 'knf_karambit', name: 'Керамбит', animType: 'karambit',
+      animLabel: 'Анимация: хват и вращение', damage: 80, range: 3.45, speed: 0.39,
+      rarity: 'legendary', defaultFinish: 'crimson_fade', costCoins: 4900, costGems: 48,
+      desc: 'Изогнутый коготь с кольцом под указательный палец и фирменным вращением.'
+    },
+    {
+      id: 'knf_butterfly', name: 'Бабочка', animType: 'butterfly',
+      animLabel: 'Анимация: вращение и трюки', damage: 84, range: 3.5, speed: 0.37,
+      rarity: 'legendary', defaultFinish: 'ice_crystal', costCoins: 5600, costGems: 55,
+      desc: 'Балисонг с двумя рукоятями — непрерывные трюки и кристальное лезвие.'
+    },
+    {
+      id: 'knf_mantis', name: 'Мантис', animType: 'mantis',
+      animLabel: 'Анимация: быстрые движения', damage: 88, range: 3.6, speed: 0.34,
+      rarity: 'mythic', defaultFinish: 'neon_plasma', costCoins: 0, costGems: 80,
+      desc: 'Футуристический раздвоенный кибер-балисонг с молниеносными выпадами.'
+    }
+  ];
+
+  /* ==================== 10 KNIFE SKINS / FINISHES ==================== */
+  const KNIFE_FINISHES = [
+    { id: 'steel_classic', name: 'Тактическая Сталь', rarity: 'common', blade: '#94A3B8', blade2: '#E2E8F0', handle: '#1E293B', edge: '#F8FAFC', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
+    { id: 'ice_crystal', name: 'Ледяной Кристалл', rarity: 'epic', blade: '#1D4ED8', blade2: '#38BDF8', handle: '#0F172A', edge: '#7DD3FC', neon: true, rainbow: false, costCoins: 2400, costGems: 20 },
+    { id: 'violet_crystal', name: 'Кибер Фиолет', rarity: 'epic', blade: '#5B21B6', blade2: '#C084FC', handle: '#1E1B4B', edge: '#E879F9', neon: true, rainbow: false, costCoins: 2600, costGems: 22 },
+    { id: 'crimson_fade', name: 'Багровый Градиент', rarity: 'legendary', blade: '#881337', blade2: '#FB7185', handle: '#18181B', edge: '#FDA4AF', neon: true, rainbow: false, costCoins: 3400, costGems: 30 },
+    { id: 'gold_tiger', name: 'Золотой Тигр', rarity: 'epic', blade: '#92400E', blade2: '#FACC15', handle: '#1C1917', edge: '#FEF08A', neon: true, rainbow: false, costCoins: 3200, costGems: 28 },
+    { id: 'azure_pulse', name: 'Лазурный Импульс', rarity: 'rare', blade: '#0F172A', blade2: '#0284C7', handle: '#111827', edge: '#38BDF8', neon: true, rainbow: false, costCoins: 2100, costGems: 18 },
+    { id: 'neon_plasma', name: 'Неон Плазма', rarity: 'legendary', blade: '#4C1D95', blade2: '#D946EF', handle: '#0F172A', edge: '#F0ABFC', neon: true, rainbow: false, costCoins: 3900, costGems: 36 },
+    { id: 'emerald_jade', name: 'Изумрудный Нефрит', rarity: 'epic', blade: '#065F46', blade2: '#34D399', handle: '#052E16', edge: '#6EE7B7', neon: true, rainbow: false, costCoins: 2900, costGems: 25 },
+    { id: 'blood_ruby', name: 'Кровавый Рубин', rarity: 'legendary', blade: '#7F1D1D', blade2: '#EF4444', handle: '#18181B', edge: '#FCA5A5', neon: true, rainbow: false, costCoins: 4200, costGems: 40 },
+    { id: 'hyper_prism', name: 'Гипер Призма', rarity: 'mythic', blade: '#312E81', blade2: '#22D3EE', handle: '#090D16', edge: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 75 }
+  ];
+
+  /* ==================== 4 CS2-STYLE TACTICAL GRENADES ==================== */
+  const GRENADES = [
+    {
+      id: 'he', name: 'Хаешка (HE)', short: 'HE',
+      rarity: 'common', costRefill: 400, defaultStock: 2,
+      damage: 120, radius: 7.6, fuse: 1.65,
+      silhouette: 'Округлый тёмно-зелёный/серый корпус с яркой жёлтой полосой по центру и массивным запалом сверху.',
+      grip: 'Плотный обхват всей ладонью снизу, большой палец прижимает рычаг, кольцо чеки к центру экрана.'
+    },
+    {
+      id: 'flash', name: 'Флешка (Flash)', short: 'Флеш',
+      rarity: 'common', costRefill: 350, defaultStock: 2,
+      damage: 0, radius: 13.5, fuse: 1.35, blindSec: 4.2,
+      silhouette: 'Компактный металлический цилиндр с синей полосой и круглыми отверстиями в корпусе.',
+      grip: 'Узкий цилиндрический хват пальцами по центру, верхняя часть с кольцом и длинным рычагом открыта.'
+    },
+    {
+      id: 'smoke', name: 'Дымовая (Smoke)', short: 'Дым',
+      rarity: 'rare', costRefill: 400, defaultStock: 2,
+      damage: 0, radius: 5.8, fuse: 1.45, durationSec: 10.5,
+      silhouette: 'Высокий металлический цилиндр серого цвета с белой/серебристой маркировкой и плоской крышкой.',
+      grip: 'Держится вертикально за середину корпуса, большой палец поверх указательного, кольцо чеки на игрока.'
+    },
+    {
+      id: 'molotov', name: 'Молик (Molotov)', short: 'Молик',
+      rarity: 'epic', costRefill: 500, defaultStock: 2,
+      damage: 24, radius: 5.2, fuse: 2.2, durationSec: 8.0,
+      silhouette: 'Зелёная стеклянная бутылка с потёртой этикеткой, жидкостью внутри и тряпичным фитилём в горлышке.',
+      grip: 'Правая рука держит бутылку под наклоном; левая рука держит открытую зажигалку с пламенем у фитиля!'
+    }
+  ];
+
+  /* ==================== 8 GRENADE SKINS ==================== */
+  const GRENADE_SKINS = [
+    {
+      id: 'grd_cs2', name: 'Стандарт CS2', rarity: 'common',
+      heBody: '#3B4A38', heBand: '#FACC15',
+      flBody: '#94A3B8', flBand: '#2563EB',
+      smBody: '#64748B', smBand: '#F1F5F9',
+      molGlass: '#2F6E49', molLiquid: '#F59E0B', molFlame: '#FB923C', molLabel: '#D6C4A1',
+      accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0
+    },
+    {
+      id: 'grd_cyber', name: 'Кибер Импульс', rarity: 'rare',
+      heBody: '#0F172A', heBand: '#38BDF8',
+      flBody: '#1E293B', flBand: '#00F5FF',
+      smBody: '#172554', smBand: '#7DD3FC',
+      molGlass: '#0C4A6E', molLiquid: '#38BDF8', molFlame: '#22D3EE', molLabel: '#1E3A8A',
+      accent: '#38BDF8', neon: true, rainbow: false, costCoins: 1600, costGems: 0
+    },
+    {
+      id: 'grd_crimson', name: 'Алый Дракон', rarity: 'epic',
+      heBody: '#1C1917', heBand: '#EF4444',
+      flBody: '#27272A', flBand: '#FB7185',
+      smBody: '#450A0A', smBand: '#FCA5A5',
+      molGlass: '#7F1D1D', molLiquid: '#F97316', molFlame: '#EF4444', molLabel: '#292524',
+      accent: '#EF4444', neon: true, rainbow: false, costCoins: 2400, costGems: 18
+    },
+    {
+      id: 'grd_toxic', name: 'Неон Токсик', rarity: 'epic',
+      heBody: '#052E16', heBand: '#4ADE80',
+      flBody: '#064E3B', flBand: '#A3E635',
+      smBody: '#14532D', smBand: '#86EFAC',
+      molGlass: '#14532D', molLiquid: '#4ADE80', molFlame: '#A3E635', molLabel: '#064E3B',
+      accent: '#4ADE80', neon: true, rainbow: false, costCoins: 2600, costGems: 20
+    },
+    {
+      id: 'grd_gold', name: 'Золотой Слиток', rarity: 'legendary',
+      heBody: '#78350F', heBand: '#FEF08A',
+      flBody: '#B45309', flBand: '#FDE047',
+      smBody: '#92400E', smBand: '#FEF9C3',
+      molGlass: '#92400E', molLiquid: '#FDE047', molFlame: '#FACC15', molLabel: '#451A03',
+      accent: '#FACC15', neon: true, rainbow: false, costCoins: 3800, costGems: 32
+    },
+    {
+      id: 'grd_frost', name: 'Ледяной Шторм', rarity: 'rare',
+      heBody: '#CBD5E1', heBand: '#0EA5E9',
+      flBody: '#E2E8F0', flBand: '#38BDF8',
+      smBody: '#F1F5F9', smBand: '#0284C7',
+      molGlass: '#7DD3FC', molLiquid: '#E0F2FE', molFlame: '#38BDF8', molLabel: '#1E3A8A',
+      accent: '#7DD3FC', neon: true, rainbow: false, costCoins: 2100, costGems: 16
+    },
+    {
+      id: 'grd_galaxy', name: 'Галактика Неон', rarity: 'legendary',
+      heBody: '#1E1038', heBand: '#D946EF',
+      flBody: '#2E1065', flBand: '#C084FC',
+      smBody: '#3B0764', smBand: '#F0ABFC',
+      molGlass: '#4C1D95', molLiquid: '#E879F9', molFlame: '#D946EF', molLabel: '#1E1B4B',
+      accent: '#D946EF', neon: true, rainbow: false, costCoins: 4100, costGems: 38
+    },
+    {
+      id: 'grd_prism', name: 'Гипер Призма', rarity: 'mythic',
+      heBody: '#1E1B4B', heBand: '#00F5FF',
+      flBody: '#312E81', flBand: '#E879F9',
+      smBody: '#1E1B4B', smBand: '#38BDF8',
+      molGlass: '#312E81', molLiquid: '#22D3EE', molFlame: '#F472B6', molLabel: '#0F172A',
+      accent: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 65
+    }
   ];
 
   const CHARACTER_SKINS = [
@@ -126,54 +403,65 @@ window.AceStrikeData = (function () {
     { id: 'glv_tactical', name: 'Тактик Чёрные', rarity: 'common', main: '#1E293B', trim: '#475569', accent: '#94A3B8', neon: false, costCoins: 0, costGems: 0 },
     { id: 'glv_neon_blue', name: 'Неон Синие', rarity: 'rare', main: '#0F172A', trim: '#1D4ED8', accent: '#38BDF8', neon: true, costCoins: 1600, costGems: 0 },
     { id: 'glv_crimson', name: 'Алый Карбон', rarity: 'epic', main: '#18181B', trim: '#991B1B', accent: '#EF4444', neon: true, costCoins: 2800, costGems: 20 },
+    { id: 'glv_violet', name: 'Кибер Фиолет', rarity: 'epic', main: '#1E1038', trim: '#6D28D9', accent: '#E879F9', neon: true, costCoins: 3100, costGems: 25 },
+    { id: 'glv_emerald', name: 'Изумруд Тактик', rarity: 'epic', main: '#052E16', trim: '#047857', accent: '#34D399', neon: true, costCoins: 3200, costGems: 26 },
     { id: 'glv_gold', name: 'Золотой Титан', rarity: 'legendary', main: '#451A03', trim: '#D97706', accent: '#FDE047', neon: false, costCoins: 4500, costGems: 40 }
-  ];
-
-  const KNIFE_SKINS = [
-    { id: 'knf_bayonet', name: 'Штык-Нож', rarity: 'common', blade: '#CBD5E1', handle: '#1E293B', edge: '#F8FAFC', neon: false, damage: 65, costCoins: 0, costGems: 0 },
-    { id: 'knf_karambit', name: 'Керамбит Неон', rarity: 'epic', blade: '#0F172A', handle: '#1E3A8A', edge: '#38BDF8', neon: true, damage: 75, costCoins: 3500, costGems: 30 },
-    { id: 'knf_butterfly', name: 'Бабочка Золото', rarity: 'legendary', blade: '#FACC15', handle: '#78350F', edge: '#FEF9C3', neon: false, damage: 80, costCoins: 5500, costGems: 55 },
-    { id: 'knf_cyber', name: 'Кибер Клинок', rarity: 'mythic', blade: '#4C1D95', handle: '#0F172A', edge: '#E879F9', neon: true, damage: 85, costCoins: 0, costGems: 80 }
   ];
 
   const CASES = [
     {
-      id: 'common_case', name: 'Обычный Кейс', subtitle: 'Скины оружия и бойцов',
+      id: 'common_case', name: 'Обычный Кейс', subtitle: 'Пистолеты, винтовки и скины',
       costCoins: 1000, costGems: 0, accent: '#38BDF8', body: '#1D4ED8', lid: '#2563EB', rarity: 'common',
       pool: [
-        { type: 'skin', weaponId: 'm4a1', skinId: 'cyber_blue', weight: 28, rarity: 'rare' },
-        { type: 'skin', weaponId: 'deagle', skinId: 'chrome_steel', weight: 26, rarity: 'common' },
-        { type: 'skin', weaponId: 'famas', skinId: 'crimson_fury', weight: 20, rarity: 'rare' },
-        { type: 'skin', weaponId: 'ak47', skinId: 'night_smoke', weight: 12, rarity: 'epic' },
+        { type: 'skin', weaponId: 'usps', skinId: 'cyber_blue', weight: 22, rarity: 'rare' },
+        { type: 'skin', weaponId: 'deagle', skinId: 'chrome_steel', weight: 20, rarity: 'common' },
+        { type: 'skin', weaponId: 'm4a4', skinId: 'cobalt_strike', weight: 18, rarity: 'rare' },
+        { type: 'skin', weaponId: 'tec9', skinId: 'night_smoke', weight: 14, rarity: 'epic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_cyber', weight: 12, rarity: 'rare' },
         { type: 'char', charId: 'desert_trooper', weight: 10, rarity: 'common' },
         { type: 'coins', amount: 1600, label: '1 600 монет', weight: 4, rarity: 'epic' }
       ]
     },
     {
-      id: 'rare_case', name: 'Редкий Кейс', subtitle: 'Повышенный шанс Эпика',
+      id: 'rare_case', name: 'Редкий Кейс', subtitle: 'Ножи, Гранаты и Эпик-пушки',
       costCoins: 2500, costGems: 0, accent: '#D946EF', body: '#6D28D9', lid: '#7C3AED', rarity: 'rare',
       pool: [
-        { type: 'skin', weaponId: 'ak47', skinId: 'night_smoke', weight: 26, rarity: 'epic' },
-        { type: 'skin', weaponId: 'm4a1s', skinId: 'arctic_frost', weight: 22, rarity: 'rare' },
-        { type: 'skin', weaponId: 'p90', skinId: 'emerald_venom', weight: 18, rarity: 'epic' },
-        { type: 'char', charId: 'crimson_shadow', weight: 14, rarity: 'rare' },
-        { type: 'char', charId: 'stealth_hood', weight: 10, rarity: 'epic' },
-        { type: 'knife', knifeId: 'knf_karambit', weight: 6, rarity: 'epic' },
-        { type: 'skin', weaponId: 'awp', skinId: 'gold_dragon', weight: 4, rarity: 'legendary' }
+        { type: 'skin', weaponId: 'ak47', skinId: 'night_smoke', weight: 18, rarity: 'epic' },
+        { type: 'skin', weaponId: 'p90', skinId: 'blaze_orange', weight: 16, rarity: 'rare' },
+        { type: 'skin', weaponId: 'aug', skinId: 'emerald_venom', weight: 14, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 12, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 10, rarity: 'epic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_crimson', weight: 12, rarity: 'epic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_toxic', weight: 10, rarity: 'epic' },
+        { type: 'skin', weaponId: 'scar20', skinId: 'gold_dragon', weight: 8, rarity: 'legendary' }
       ]
     },
     {
-      id: 'epic_case', name: 'Эпический Кейс', subtitle: 'Ножи, AWP и Кибер-Скины',
-      costCoins: 5000, costGems: 0, accent: '#FACC15', body: '#B45309', lid: '#D97706', rarity: 'epic',
+      id: 'knife_case', name: 'Кейс Ножей 7+', subtitle: 'Бабочка, Керамбит, Кунай, Мантис!',
+      costCoins: 3800, costGems: 0, accent: '#22D3EE', body: '#0E7490', lid: '#0284C7', rarity: 'epic',
       pool: [
-        { type: 'skin', weaponId: 'awp', skinId: 'gold_dragon', weight: 22, rarity: 'epic' },
-        { type: 'skin', weaponId: 'ak47', skinId: 'night_smoke', weight: 18, rarity: 'epic' },
-        { type: 'char', charId: 'royal_king', weight: 16, rarity: 'epic' },
-        { type: 'char', charId: 'pumpkin_reaper', weight: 14, rarity: 'legendary' },
-        { type: 'knife', knifeId: 'knf_butterfly', weight: 10, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 20, rarity: 'rare' },
+        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 18, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_kunai', finishId: 'azure_pulse', weight: 17, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_karambit', finishId: 'crimson_fade', weight: 15, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 13, rarity: 'legendary' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_galaxy', weight: 10, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_mantis', finishId: 'neon_plasma', weight: 7, rarity: 'mythic' }
+      ]
+    },
+    {
+      id: 'epic_case', name: 'Эпический Кейс', subtitle: 'RPG-7, AWP, Мантис и Призма',
+      costCoins: 5000, costGems: 0, accent: '#FACC15', body: '#B45309', lid: '#D97706', rarity: 'legendary',
+      pool: [
+        { type: 'skin', weaponId: 'awp', skinId: 'arctic_frost', weight: 18, rarity: 'legendary' },
+        { type: 'skin', weaponId: 'rpg7', skinId: 'gold_dragon', weight: 15, rarity: 'legendary' },
+        { type: 'skin', weaponId: 'glauncher', skinId: 'crimson_fury', weight: 14, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 13, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_karambit', finishId: 'blood_ruby', weight: 11, rarity: 'legendary' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_prism', weight: 10, rarity: 'mythic' },
         { type: 'char', charId: 'neon_cyber', weight: 8, rarity: 'mythic' },
-        { type: 'skin', weaponId: 'm4a1', skinId: 'hyper_plasma', weight: 7, rarity: 'mythic' },
-        { type: 'knife', knifeId: 'knf_cyber', weight: 5, rarity: 'mythic' }
+        { type: 'skin', weaponId: 'm4a4', skinId: 'hyper_plasma', weight: 6, rarity: 'mythic' },
+        { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 5, rarity: 'mythic' }
       ]
     }
   ];
@@ -233,18 +521,21 @@ window.AceStrikeData = (function () {
 
   function createDefaultState() {
     return {
-      coins: 3500,
-      gems: 80,
+      coins: 4500,
+      gems: 90,
       xp: 0,
       level: 1,
       kills: 0,
       deaths: 0,
       wins: 0,
       vip: false,
-      grenades: 4,
-      medkits: 2,
+      grenades: 8,
+      grenadeStocks: { he: 4, flash: 4, smoke: 4, molotov: 4 },
+      equippedGrenade: 'he',
+      ownedGrenadeSkins: ['grd_cs2', 'grd_cyber'],
+      grenadeSkinMap: { he: 'grd_cs2', flash: 'grd_cs2', smoke: 'grd_cs2', molotov: 'grd_cs2' },
       ownedWeapons: ['m4a1', 'glock'],
-      ownedWeaponSkins: ['tactical_dark', 'cyber_blue'],
+      ownedWeaponSkins: ['tactical_dark', 'cyber_blue', 'cobalt_strike'],
       equippedPrimary: 'm4a1',
       equippedSecondary: 'glock',
       weaponSkinMap: { m4a1: 'cyber_blue', glock: 'tactical_dark' },
@@ -252,8 +543,18 @@ window.AceStrikeData = (function () {
       equippedChar: 'specops_blue',
       ownedGloves: ['glv_tactical', 'glv_neon_blue'],
       equippedGlove: 'glv_neon_blue',
-      ownedKnives: ['knf_bayonet'],
-      equippedKnife: 'knf_bayonet',
+      ownedKnives: ['knf_kitchen', 'knf_butterfly'],
+      equippedKnife: 'knf_butterfly',
+      ownedKnifeFinishes: ['steel_classic', 'ice_crystal', 'violet_crystal', 'crimson_fade'],
+      knifeFinishMap: {
+        knf_kitchen: 'steel_classic',
+        knf_butterfly: 'ice_crystal',
+        knf_flip: 'violet_crystal',
+        knf_karambit: 'crimson_fade',
+        knf_kukri: 'gold_tiger',
+        knf_mantis: 'neon_plasma',
+        knf_kunai: 'azure_pulse'
+      },
       selectedMap: 'dust_citadel',
       selectedMode: 'tdm',
       settings: {
@@ -265,87 +566,334 @@ window.AceStrikeData = (function () {
     };
   }
 
-  function getWeaponById(id) { return WEAPONS.find(w => w.id === id) || WEAPONS[0]; }
+  function getWeaponById(id) { return WEAPONS.find(w => w.id === id) || WEAPONS[7]; }
   function getSkinById(id) { return WEAPON_SKINS.find(s => s.id === id) || WEAPON_SKINS[0]; }
   function getCharById(id) { return CHARACTER_SKINS.find(c => c.id === id) || CHARACTER_SKINS[0]; }
   function getGloveById(id) { return GLOVE_SKINS.find(g => g.id === id) || GLOVE_SKINS[0]; }
-  function getKnifeById(id) { return KNIFE_SKINS.find(k => k.id === id) || KNIFE_SKINS[0]; }
+  function getKnifeById(id) {
+    if (id === 'knf_bayonet') return KNIVES[0];
+    if (id === 'knf_cyber') return KNIVES[6];
+    return KNIVES.find(k => k.id === id) || KNIVES[0];
+  }
+  function getKnifeFinishById(id) { return KNIFE_FINISHES.find(f => f.id === id) || KNIFE_FINISHES[0]; }
+  function getGrenadeById(id) { return GRENADES.find(g => g.id === id) || GRENADES[0]; }
+  function getGrenadeSkinById(id) { return GRENADE_SKINS.find(s => s.id === id) || GRENADE_SKINS[0]; }
   function getCaseById(id) { return CASES.find(c => c.id === id) || CASES[0]; }
   function getMapById(id) { return MAPS.find(m => m.id === id) || MAPS[0]; }
   function getModeById(id) { return MODES.find(m => m.id === id) || MODES[0]; }
 
-  /* ==================== CRISP VECTOR ART GENERATORS ==================== */
+  let svgUid = 1;
+
+  /* ==================== CRISP VECTOR ART FOR ALL 23 WEAPONS ==================== */
   function getWeaponSvg(weaponId, skinId) {
     const w = getWeaponById(weaponId);
     const sk = getSkinById(skinId || w.defaultSkin);
+    const uid = 'w' + (svgUid++);
     const body = sk.body;
     const trim = sk.trim;
     const acc = sk.accent;
-    const glow = sk.neon ? `filter:drop-shadow(0 0 5px ${acc})` : '';
+    const glow = sk.neon ? `filter:drop-shadow(0 0 6px ${acc})` : '';
+    const gradDef = `<defs>
+      <linearGradient id="${uid}b" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${body}"/>
+        <stop offset="55%" stop-color="${trim}"/>
+        <stop offset="100%" stop-color="${body}"/>
+      </linearGradient>
+      <linearGradient id="${uid}a" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="${acc}"/>
+        <stop offset="50%" stop-color="${sk.rainbow ? '#E879F9' : '#FFFFFF'}" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="${sk.rainbow ? '#22D3EE' : acc}"/>
+      </linearGradient>
+    </defs>`;
 
-    if (w.id === 'awp') {
-      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
-        <rect x="112" y="29" width="60" height="5" rx="2" fill="#94A3B8"/>
-        <rect x="166" y="27" width="9" height="9" rx="1.5" fill="${trim}"/>
-        <path d="M12 45 L44 33 L118 33 L122 42 L88 45 L82 58 L70 58 L73 45 L46 47 L22 57 L10 55 Z" fill="${body}" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M48 35 L112 35 L108 41 L50 42 Z" fill="${trim}"/>
-        <path d="M58 37 L74 37 L68 41 L52 41 Z M82 37 L100 37 L96 41 L78 41 Z" fill="${acc}"/>
-        <rect x="52" y="18" width="44" height="8" rx="3" fill="#0F172A" stroke="${acc}" stroke-width="1.5"/>
-        <rect x="64" y="26" width="5" height="7" fill="#475569"/>
-        <rect x="82" y="26" width="5" height="7" fill="#475569"/>
-        <rect x="46" y="17" width="8" height="10" rx="2" fill="${trim}"/>
-        <rect x="94" y="17" width="10" height="10" rx="2" fill="${trim}"/>
-        <path d="M90 44 L94 60 L105 58 L100 44 Z" fill="#0F172A" stroke="${acc}" stroke-width="1.2"/>
+    // --- 7 PISTOLS ---
+    if (w.id === 'revolver') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <path d="M40 44 C38 56 44 65 56 66 L66 64 L64 44 L86 44 L94 38 L148 37 L148 24 L82 24 L64 27 L48 34 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <rect x="74" y="25" width="24" height="16" rx="4" fill="#CBD5E1" stroke="${acc}" stroke-width="1.5"/>
+        <line x1="74" y1="30" x2="98" y2="30" stroke="#334155" stroke-width="1.4"/>
+        <line x1="74" y1="36" x2="98" y2="36" stroke="#334155" stroke-width="1.4"/>
+        <rect x="98" y="26" width="46" height="5" rx="1.5" fill="url(#${uid}a)"/>
+        <path d="M72 44 C72 52 84 52 86 44" stroke="${acc}" stroke-width="1.6" fill="none"/>
       </svg>`;
     }
-    if (w.id === 'ak47') {
-      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
-        <rect x="120" y="28" width="48" height="5.5" rx="2" fill="#64748B"/>
-        <rect x="122" y="23" width="24" height="4" rx="1.5" fill="${trim}"/>
-        <path d="M14 48 L48 34 L50 28 L122 28 L124 40 L94 42 L68 42 L58 58 L46 56 L51 42 L18 55 Z" fill="${body}" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M54 31 L116 31 L114 38 L54 39 Z" fill="${trim}"/>
-        <path d="M62 33 L82 33 L76 38 L58 38 Z M92 33 L112 33 L108 38 L88 38 Z" fill="${acc}"/>
-        <path d="M84 41 C87 52 94 60 104 65 L114 60 C105 55 100 48 98 40 Z" fill="${body}" stroke="${acc}" stroke-width="1.6"/>
-        <rect x="76" y="23" width="16" height="5" rx="1.5" fill="${acc}"/>
+    if (w.id === 'tec9') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="44" y="21" width="98" height="12" rx="4" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8"/>
+        <circle cx="106" cy="27" r="2.2" fill="#090D16"/><circle cx="115" cy="27" r="2.2" fill="#090D16"/>
+        <circle cx="124" cy="27" r="2.2" fill="#090D16"/><circle cx="133" cy="27" r="2.2" fill="#090D16"/>
+        <path d="M52 33 L96 33 L94 42 L74 42 L68 62 L52 61 L56 42 Z" fill="${body}" stroke="${acc}" stroke-width="1.6"/>
+        <rect x="82" y="34" width="11" height="34" rx="2" fill="${trim}" stroke="${acc}" stroke-width="1.5"/>
+        <rect x="52" y="24" width="42" height="5" rx="1.5" fill="url(#${uid}a)"/>
+      </svg>`;
+    }
+    if (w.id === 'usps') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="112" y="23" width="54" height="10" rx="3" fill="#1E293B" stroke="${acc}" stroke-width="1.5"/>
+        <path d="M36 23 L114 23 L114 37 L74 38 L66 64 L48 63 L54 39 L36 37 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M46 26 L108 26 L104 31 L44 31 Z" fill="url(#${uid}a)"/>
+        <rect x="120" y="26" width="38" height="3.5" rx="1" fill="${acc}" opacity="0.7"/>
+        <rect x="68" y="38" width="13" height="8" rx="2" fill="#090D16" stroke="${acc}" stroke-width="1.2"/>
+      </svg>`;
+    }
+    if (w.type === 'pistol') {
+      const wide = w.id === 'deagle' ? 142 : w.id === 'fiveseven' ? 132 : 126;
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <path d="M42 23 L${wide} 23 L${wide + 2} 38 L86 39 L80 46 L74 46 L66 65 L46 64 L52 40 L42 38 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.9" stroke-linejoin="round"/>
+        <rect x="50" y="26" width="${wide - 58}" height="8" rx="2" fill="${trim}"/>
+        <path d="M56 28 L${wide - 14} 28 L${wide - 18} 32 L54 32 Z" fill="url(#${uid}a)"/>
+        <rect x="72" y="39" width="14" height="8" rx="2" fill="#0B1226" stroke="${acc}" stroke-width="1.2"/>
+      </svg>`;
+    }
+
+    // --- RPG-7 & GRENADE LAUNCHER ---
+    if (w.id === 'rpg7') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <polygon points="14,32 30,36 30,44 14,48" fill="#475569" stroke="${acc}" stroke-width="1.4"/>
+        <rect x="28" y="36" width="102" height="9" rx="3" fill="${body}" stroke="${acc}" stroke-width="1.5"/>
+        <rect x="58" y="33" width="44" height="15" rx="4" fill="#9A4E24" stroke="${acc}" stroke-width="1.5"/>
+        <path d="M128 33 L144 26 L168 38 L144 51 L128 45 Z" fill="#4D7C0F" stroke="#BEF264" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M138 35 L156 38 L138 42 Z" fill="url(#${uid}a)"/>
+        <path d="M68 48 L63 63 L73 63 L76 48 Z M92 48 L96 62 L105 61 L100 48 Z" fill="${body}" stroke="${acc}" stroke-width="1.3"/>
+      </svg>`;
+    }
+    if (w.id === 'glauncher') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <path d="M14 32 L46 32 L48 44 L18 52 L14 48 Z" fill="${body}" stroke="${acc}" stroke-width="1.6"/>
+        <rect x="108" y="27" width="56" height="14" rx="3" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8"/>
+        <rect x="64" y="23" width="46" height="32" rx="8" fill="${trim}" stroke="${acc}" stroke-width="2"/>
+        <circle cx="87" cy="39" r="11" fill="#0F172A" stroke="${acc}" stroke-width="1.5"/>
+        <circle cx="87" cy="33" r="3" fill="${acc}"/><circle cx="82" cy="42" r="3" fill="${acc}"/><circle cx="92" cy="42" r="3" fill="${acc}"/>
+        <path d="M54 44 L48 63 L60 63 L64 46 Z M118 41 L124 58 L134 57 L128 41 Z" fill="${body}" stroke="${acc}" stroke-width="1.4"/>
+      </svg>`;
+    }
+
+    // --- SHOTGUN XM1014 ---
+    if (w.id === 'xm1014') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="98" y="27" width="70" height="6" rx="2" fill="#94A3B8"/>
+        <rect x="96" y="34" width="60" height="5" rx="2" fill="#64748B"/>
+        <path d="M12 46 L48 33 L106 33 L106 44 L66 44 L58 61 L46 60 L51 45 L16 56 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <rect x="100" y="33" width="34" height="10" rx="3" fill="${trim}" stroke="${acc}" stroke-width="1.5"/>
+        <path d="M56 35 L98 35 L94 40 L54 40 Z" fill="url(#${uid}a)"/>
+      </svg>`;
+    }
+
+    // --- M249 LMG ---
+    if (w.id === 'm249') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="122" y="27" width="46" height="7" rx="2" fill="#64748B"/>
+        <path d="M12 31 L42 31 L46 25 L126 25 L128 41 L44 41 L12 48 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <rect x="74" y="40" width="28" height="25" rx="3" fill="#3F6212" stroke="${acc}" stroke-width="1.6"/>
+        <path d="M54 28 L120 28 L116 35 L52 35 Z" fill="url(#${uid}a)"/>
+        <path d="M116 41 L124 62 L130 62 L123 41 Z M52 41 L46 58 L56 58 L61 41 Z" fill="#1E293B" stroke="${acc}" stroke-width="1.2"/>
+      </svg>`;
+    }
+
+    // --- SNIPERS: AWP & SCAR-20 ---
+    if (w.type === 'sniper') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="112" y="29" width="60" height="5" rx="2" fill="#94A3B8"/>
+        <rect x="166" y="27" width="9" height="9" rx="1.5" fill="${trim}"/>
+        <path d="M12 45 L44 33 L118 33 L122 42 L88 45 L82 58 L70 58 L73 45 L46 47 L22 57 L10 55 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M54 35 L112 35 L108 41 L52 41 Z" fill="url(#${uid}a)"/>
+        <rect x="52" y="17" width="46" height="8" rx="3" fill="#0F172A" stroke="${acc}" stroke-width="1.5"/>
+        <rect x="64" y="25" width="5" height="8" fill="#475569"/>
+        <rect x="82" y="25" width="5" height="8" fill="#475569"/>
+        <path d="M90 44 L94 60 L105 58 L100 44 Z" fill="#0F172A" stroke="${acc}" stroke-width="1.3"/>
+      </svg>`;
+    }
+
+    // --- AUG / FAMAS / P90 BULLPUP ---
+    if (w.id === 'aug') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="120" y="30" width="48" height="5" rx="2" fill="#94A3B8"/>
+        <path d="M22 33 L58 29 L124 29 L124 42 L94 45 L86 60 L76 59 L82 45 L48 47 L42 63 L31 61 L35 48 L20 49 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <rect x="62" y="18" width="38" height="7" rx="3" fill="#0F172A" stroke="${acc}" stroke-width="1.4"/>
+        <rect x="74" y="25" width="12" height="5" fill="${trim}"/>
+        <path d="M56 33 L116 33 L112 39 L54 39 Z" fill="url(#${uid}a)"/>
       </svg>`;
     }
     if (w.id === 'famas') {
-      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
         <rect x="126" y="31" width="40" height="5" rx="2" fill="#94A3B8"/>
-        <path d="M24 31 L128 31 L130 46 L106 46 L100 62 L88 60 L92 46 L52 46 L48 63 L36 62 L39 48 L22 48 Z" fill="${body}" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M24 31 L128 31 L130 46 L106 46 L100 62 L88 60 L92 46 L52 46 L48 63 L36 62 L39 48 L22 48 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
         <path d="M40 20 L114 20 L118 31 L108 31 L106 25 L48 25 L45 31 L36 31 Z" fill="${trim}" stroke="${acc}" stroke-width="1.4"/>
-        <path d="M54 34 L120 34 L116 42 L54 42 Z" fill="${trim}"/>
-        <path d="M64 36 L86 36 L80 41 L60 41 Z M96 36 L114 36 L110 41 L92 41 Z" fill="${acc}"/>
+        <path d="M56 35 L118 35 L114 41 L54 41 Z" fill="url(#${uid}a)"/>
       </svg>`;
     }
     if (w.id === 'p90') {
-      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
         <rect x="134" y="34" width="22" height="6" rx="2" fill="#94A3B8"/>
-        <path d="M28 32 C32 26 42 26 54 26 L136 28 L140 46 L112 52 L98 46 L72 48 L56 58 L30 56 Z" fill="${body}" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
-        <rect x="48" y="27" width="66" height="7" rx="3" fill="${acc}" opacity="0.85"/>
+        <path d="M28 32 C32 26 42 26 54 26 L136 28 L140 46 L112 52 L98 46 L72 48 L56 58 L30 56 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <rect x="48" y="27" width="66" height="7" rx="3" fill="url(#${uid}a)"/>
         <rect x="108" y="19" width="22" height="8" rx="2" fill="${trim}" stroke="${acc}" stroke-width="1.4"/>
-        <ellipse cx="78" cy="43" rx="10" ry="5" fill="#0B1226"/>
-        <ellipse cx="106" cy="43" rx="7" ry="4.5" fill="#0B1226"/>
+        <ellipse cx="78" cy="43" rx="10" ry="5" fill="#0B1226"/><ellipse cx="106" cy="43" rx="7" ry="4.5" fill="#0B1226"/>
       </svg>`;
     }
-    if (w.id === 'deagle' || w.id === 'glock') {
-      const isDeagle = w.id === 'deagle';
-      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
-        <path d="M44 24 L${isDeagle ? 136 : 124} 24 L${isDeagle ? 140 : 126} 38 L88 39 L84 46 L76 46 L68 65 L48 64 L54 40 L44 38 Z" fill="${body}" stroke="${acc}" stroke-width="2" stroke-linejoin="round"/>
-        <rect x="52" y="27" width="${isDeagle ? 78 : 66}" height="8" rx="2" fill="${trim}"/>
-        <path d="M62 29 L${isDeagle ? 122 : 110} 29 L${isDeagle ? 118 : 106} 33 L58 33 Z" fill="${acc}"/>
-        <rect x="74" y="39" width="14" height="8" rx="2" fill="#0B1226" stroke="${acc}" stroke-width="1.2"/>
+
+    // --- SMGs: MP5 & UMP-45 ---
+    if (w.id === 'mp5' || w.id === 'ump45') {
+      const curved = w.id === 'mp5';
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="122" y="29" width="32" height="6" rx="2" fill="#94A3B8"/>
+        <path d="M22 30 L52 30 L56 26 L124 26 L126 41 L74 42 L68 59 L56 58 L61 42 L22 46 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        ${curved
+          ? `<path d="M90 41 C93 52 98 60 106 64 L115 60 C107 54 103 48 101 41 Z" fill="#0F172A" stroke="${acc}" stroke-width="1.4"/>`
+          : `<rect x="92" y="41" width="11" height="24" rx="2" fill="#0F172A" stroke="${acc}" stroke-width="1.4"/>`}
+        <path d="M58 30 L118 30 L114 36 L56 36 Z" fill="url(#${uid}a)"/>
       </svg>`;
     }
-    // M4A1 & M4A1-S
+
+    // --- AK-47 ---
+    if (w.id === 'ak47') {
+      return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+        <rect x="120" y="28" width="48" height="5.5" rx="2" fill="#64748B"/>
+        <rect x="122" y="23" width="24" height="4" rx="1.5" fill="${trim}"/>
+        <path d="M14 48 L48 34 L50 28 L122 28 L124 40 L94 42 L68 42 L58 58 L46 56 L51 42 L18 55 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M58 32 L116 32 L112 38 L56 38 Z" fill="url(#${uid}a)"/>
+        <path d="M84 41 C87 52 94 60 104 65 L114 60 C105 55 100 48 98 40 Z" fill="${body}" stroke="${acc}" stroke-width="1.6"/>
+      </svg>`;
+    }
+
+    // --- M4A1, M4A1-S, M4A4, SG-553 ---
     const isSilenced = w.id === 'm4a1s';
-    return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
-      <rect x="122" y="29" width="${isSilenced ? 50 : 38}" height="${isSilenced ? 8 : 5}" rx="2.5" fill="${isSilenced ? '#334155' : '#94A3B8'}" stroke="${isSilenced ? acc : 'none'}" stroke-width="1.2"/>
-      <path d="M12 31 L42 31 L46 27 L124 27 L126 41 L100 42 L95 62 L83 61 L86 42 L68 42 L62 59 L51 57 L55 43 L42 43 L12 48 Z" fill="${body}" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
-      <rect x="58" y="19" width="28" height="8" rx="2" fill="#0F172A" stroke="${acc}" stroke-width="1.4"/>
-      <rect x="64" y="21" width="16" height="4" rx="1" fill="${acc}"/>
-      <path d="M52 31 L120 31 L118 38 L52 38 Z" fill="${trim}"/>
-      <path d="M60 32 L76 32 L71 37 L55 37 Z M84 32 L102 32 L97 37 L79 37 Z M106 32 L117 32 L114 37 L103 37 Z" fill="${acc}"/>
+    const hasScope = w.id === 'sg553';
+    return `<svg viewBox="0 0 180 76" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${gradDef}
+      <rect x="122" y="29" width="${isSilenced ? 50 : 38}" height="${isSilenced ? 8 : 5}" rx="2.5" fill="${isSilenced ? '#1E293B' : '#94A3B8'}" stroke="${isSilenced ? acc : 'none'}" stroke-width="1.2"/>
+      <path d="M12 31 L42 31 L46 27 L124 27 L126 41 L100 42 L95 62 L83 61 L86 42 L68 42 L62 59 L51 57 L55 43 L42 43 L12 48 Z" fill="url(#${uid}b)" stroke="${acc}" stroke-width="1.8" stroke-linejoin="round"/>
+      <rect x="58" y="18" width="${hasScope ? 36 : 28}" height="8" rx="${hasScope ? 3 : 2}" fill="#0F172A" stroke="${acc}" stroke-width="1.4"/>
+      <path d="M54 31 L118 31 L115 37 L52 37 Z" fill="url(#${uid}a)"/>
+    </svg>`;
+  }
+
+  /* ==================== CRISP VECTOR ART FOR ALL 7 KNIVES ==================== */
+  function getKnifeSvg(knifeId, finishId) {
+    const k = getKnifeById(knifeId);
+    const f = getKnifeFinishById(finishId || k.defaultFinish);
+    const uid = 'k' + (svgUid++);
+    const glow = f.neon ? `filter:drop-shadow(0 0 7px ${f.edge})` : '';
+    const defs = `<defs>
+      <linearGradient id="${uid}bl" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${f.blade}"/>
+        <stop offset="55%" stop-color="${f.blade2}"/>
+        <stop offset="100%" stop-color="${f.rainbow ? '#E879F9' : f.edge}"/>
+      </linearGradient>
+    </defs>`;
+
+    if (k.id === 'knf_butterfly') {
+      return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
+        <path d="M22 66 L54 44 L59 50 L28 72 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M32 72 L62 49 L68 55 L39 76 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="34" cy="61" r="2.2" fill="${f.edge}"/><circle cx="44" cy="54" r="2.2" fill="${f.edge}"/>
+        <circle cx="46" cy="66" r="2.2" fill="${f.edge}"/><circle cx="56" cy="59" r="2.2" fill="${f.edge}"/>
+        <path d="M56 44 L94 20 L122 8 L106 32 L66 51 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M68 42 L114 14" stroke="#FFFFFF" stroke-width="1.6" opacity="0.85"/>
+      </svg>`;
+    }
+    if (k.id === 'knf_flip') {
+      return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
+        <path d="M18 58 C30 48 44 43 60 40 L65 49 C48 53 34 60 22 68 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="56" cy="45" r="3" fill="${f.edge}"/>
+        <path d="M60 40 C82 32 106 20 124 10 C114 30 92 44 65 49 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M68 42 C88 34 106 24 119 15" stroke="#FFFFFF" stroke-width="1.5" opacity="0.8"/>
+      </svg>`;
+    }
+    if (k.id === 'knf_karambit') {
+      return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
+        <circle cx="104" cy="56" r="9" fill="none" stroke="${f.edge}" stroke-width="3.2"/>
+        <path d="M97 49 C88 38 74 34 60 36 L58 46 C72 45 83 49 93 56 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8"/>
+        <path d="M60 36 C38 38 22 50 18 68 C32 58 45 50 58 46 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M56 39 C38 42 26 52 22 64" stroke="#FFFFFF" stroke-width="1.6" opacity="0.85"/>
+      </svg>`;
+    }
+    if (k.id === 'knf_kitchen') {
+      return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
+        <path d="M22 62 L52 44 L59 53 L29 71 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="34" cy="60" r="1.8" fill="#CBD5E1"/><circle cx="44" cy="54" r="1.8" fill="#CBD5E1"/>
+        <path d="M52 44 L118 10 C114 28 96 48 62 56 L59 53 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M58 45 L112 16" stroke="#FFFFFF" stroke-width="1.6" opacity="0.8"/>
+      </svg>`;
+    }
+    if (k.id === 'knf_kukri') {
+      return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
+        <path d="M24 64 L54 47 L61 55 L32 72 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M54 47 C72 34 94 24 122 14 C112 36 92 48 74 49 C68 50 65 53 61 55 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M62 45 C82 35 100 26 116 19" stroke="#FFFFFF" stroke-width="1.5" opacity="0.8"/>
+      </svg>`;
+    }
+    if (k.id === 'knf_mantis') {
+      return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
+        <path d="M20 66 L54 44 L58 50 L25 71 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8"/>
+        <path d="M30 72 L62 49 L66 55 L35 76 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8"/>
+        <circle cx="58" cy="47" r="3.2" fill="${f.edge}"/>
+        <path d="M56 44 L118 8 L96 31 L62 47 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M62 49 L124 18 L104 39 L66 53 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>`;
+    }
+    // knf_kunai
+    return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
+      <circle cx="24" cy="64" r="7.5" fill="none" stroke="${f.edge}" stroke-width="2.8"/>
+      <path d="M30 59 L56 43 L62 49 L36 65 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8"/>
+      <path d="M56 43 L74 24 L122 10 L96 42 L62 49 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M64 43 L114 14" stroke="#FFFFFF" stroke-width="1.8" opacity="0.9"/>
+    </svg>`;
+  }
+
+  /* ==================== CRISP VECTOR ART FOR ALL 4 CS2 GRENADES ==================== */
+  function getGrenadeSvg(grenadeId, gSkinId) {
+    const g = getGrenadeById(grenadeId);
+    const s = getGrenadeSkinById(gSkinId || 'grd_cs2');
+    const glow = s.neon ? `filter:drop-shadow(0 0 7px ${s.accent})` : '';
+
+    if (g.id === 'he') {
+      // Rounded dark-green body + bright yellow center band + chunky fuse + pin ring
+      return `<svg viewBox="0 0 96 104" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
+        <rect x="40" y="14" width="16" height="14" rx="3" fill="#475569" stroke="${s.heBand}" stroke-width="1.6"/>
+        <path d="M55 18 C67 22 72 36 69 58" stroke="#64748B" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+        <circle cx="30" cy="24" r="8" stroke="#E2E8F0" stroke-width="2.6" fill="none"/>
+        <line x1="37" y1="22" x2="42" y2="22" stroke="#E2E8F0" stroke-width="2.2"/>
+        <ellipse cx="48" cy="60" rx="23" ry="29" fill="${s.heBody}" stroke="${s.heBand}" stroke-width="2"/>
+        <path d="M25.5 54 Q48 61 70.5 54 L70.5 64 Q48 71 25.5 64 Z" fill="${s.heBand}"/>
+        <ellipse cx="40" cy="46" rx="5" ry="10" fill="rgba(255,255,255,0.16)"/>
+      </svg>`;
+    }
+    if (g.id === 'flash') {
+      // Compact metallic cylinder + blue band + circular vent holes + long lever + ring
+      return `<svg viewBox="0 0 96 104" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
+        <rect x="39" y="12" width="18" height="14" rx="3" fill="#334155" stroke="${s.flBand}" stroke-width="1.6"/>
+        <path d="M56 17 L68 24 L68 64" stroke="#94A3B8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <circle cx="30" cy="21" r="7.5" stroke="#E2E8F0" stroke-width="2.5" fill="none"/>
+        <rect x="31" y="27" width="34" height="62" rx="7" fill="${s.flBody}" stroke="${s.flBand}" stroke-width="2"/>
+        <rect x="32" y="47" width="32" height="14" fill="${s.flBand}"/>
+        <circle cx="39" cy="36" r="2.6" fill="#0F172A"/><circle cx="48" cy="36" r="2.6" fill="#0F172A"/><circle cx="57" cy="36" r="2.6" fill="#0F172A"/>
+        <circle cx="39" cy="74" r="2.6" fill="#0F172A"/><circle cx="48" cy="74" r="2.6" fill="#0F172A"/><circle cx="57" cy="74" r="2.6" fill="#0F172A"/>
+      </svg>`;
+    }
+    if (g.id === 'smoke') {
+      // Tall grey metallic cylinder + white/silver markings + flat cap + pin facing player
+      return `<svg viewBox="0 0 96 104" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
+        <rect x="34" y="16" width="28" height="8" rx="2" fill="#475569" stroke="${s.smBand}" stroke-width="1.5"/>
+        <rect x="43" y="10" width="10" height="8" rx="2" fill="#334155"/>
+        <circle cx="48" cy="24" r="7" stroke="#F8FAFC" stroke-width="2.5" fill="none"/>
+        <rect x="31" y="24" width="34" height="68" rx="5" fill="${s.smBody}" stroke="${s.smBand}" stroke-width="2"/>
+        <rect x="32" y="34" width="32" height="6" fill="${s.smBand}" opacity="0.9"/>
+        <rect x="32" y="72" width="32" height="5" fill="${s.smBand}" opacity="0.8"/>
+        <rect x="38" y="48" width="20" height="4" rx="1.5" fill="${s.smBand}" opacity="0.7"/>
+        <rect x="40" y="56" width="16" height="3.5" rx="1.5" fill="${s.smBand}" opacity="0.55"/>
+      </svg>`;
+    }
+    // Molotov: green glass bottle + worn label + amber liquid + cloth wick + bright flame!
+    return `<svg viewBox="0 0 96 104" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
+      <path d="M48 4 C56 14 58 22 48 27 C38 22 40 14 48 4 Z" fill="${s.molFlame}"/>
+      <path d="M48 11 C52 16 53 21 48 25 C43 21 44 16 48 11 Z" fill="#FEF08A"/>
+      <path d="M44 25 L52 25 L50 38 L46 38 Z" fill="#E2E8F0"/>
+      <path d="M42 32 L54 32 L55 46 L65 56 L65 89 C65 93 61 95 48 95 C35 95 31 93 31 89 L31 56 L41 46 Z" fill="${s.molGlass}" stroke="${s.molFlame}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M33 66 L63 66 L63 89 C63 91 58 93 48 93 C38 93 33 91 33 89 Z" fill="${s.molLiquid}" opacity="0.82"/>
+      <rect x="34" y="59" width="28" height="16" rx="2" fill="${s.molLabel}" opacity="0.92"/>
+      <line x1="38" y1="65" x2="58" y2="65" stroke="#451A03" stroke-width="2"/>
+      <line x1="40" y1="70" x2="54" y2="70" stroke="#78350F" stroke-width="1.6"/>
+      <path d="M37 57 L37 84" stroke="rgba(255,255,255,0.38)" stroke-width="3" stroke-linecap="round"/>
     </svg>`;
   }
 
@@ -402,16 +950,6 @@ window.AceStrikeData = (function () {
     </svg>`;
   }
 
-  function getKnifeSvg(knifeId) {
-    const k = getKnifeById(knifeId);
-    const glow = k.neon ? `filter:drop-shadow(0 0 6px ${k.edge})` : '';
-    return `<svg viewBox="0 0 140 70" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
-      <path d="M18 46 L52 38 L58 46 L22 56 Z" fill="${k.handle}" stroke="${k.edge}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M52 38 C76 30 104 20 128 16 C114 34 90 46 58 46 Z" fill="${k.blade}" stroke="${k.edge}" stroke-width="2" stroke-linejoin="round"/>
-      <circle cx="52" cy="43" r="3" fill="${k.edge}"/>
-    </svg>`;
-  }
-
   function getCaseSvg(caseId) {
     const c = getCaseById(caseId);
     return `<svg viewBox="0 0 120 104" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 6px 16px ${c.accent}66)">
@@ -428,10 +966,13 @@ window.AceStrikeData = (function () {
   }
 
   return {
-    RARITIES, WEAPONS, WEAPON_SKINS, CHARACTER_SKINS, GLOVE_SKINS, KNIFE_SKINS, CASES, MAPS, MODES,
+    RARITIES, WEAPONS, WEAPON_SKINS, KNIVES, KNIFE_FINISHES, GRENADES, GRENADE_SKINS,
+    CHARACTER_SKINS, GLOVE_SKINS, CASES, MAPS, MODES,
     BOT_NAMES_BLUE, BOT_NAMES_RED,
     createDefaultState,
-    getWeaponById, getSkinById, getCharById, getGloveById, getKnifeById, getCaseById, getMapById, getModeById,
-    getWeaponSvg, getCharSvg, getGloveSvg, getKnifeSvg, getCaseSvg
+    getWeaponById, getSkinById, getCharById, getGloveById,
+    getKnifeById, getKnifeFinishById, getGrenadeById, getGrenadeSkinById,
+    getCaseById, getMapById, getModeById,
+    getWeaponSvg, getCharSvg, getGloveSvg, getKnifeSvg, getGrenadeSvg, getCaseSvg
   };
 })();

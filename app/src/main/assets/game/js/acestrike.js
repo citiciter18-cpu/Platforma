@@ -1,4 +1,4 @@
-/* AceStrike 3D — Tactical 3D First-Person Shooter (Lobby, 5v5/FFA Combat, Inventory, Skins, Cases, Shop & Radar) */
+/* AceStrike 3D — 23 Weapons, 7 Knives w/ Animations, 4 CS2 Grenades w/ Grips & Effects, Rich Skins, Cases & Radar */
 window.AceStrikeGame = (function () {
   const Data = window.AceStrikeData;
   const W3D = window.AceStrikeWorld3D;
@@ -8,16 +8,23 @@ window.AceStrikeGame = (function () {
   let hostApi = null;
   let active = false;
   let subMode = 'lobby'; // 'lobby' | 'match'
-  let activeModal = null; // null | 'inventory' | 'skins' | 'cases' | 'shop' | 'settings' | 'pause' | 'matchEnd'
+  let activeModal = null;
 
   // Modal UI state
-  let invTab = 'weapons'; // 'weapons' | 'skins' | 'grenades' | 'other'
+  let invTab = 'weapons'; // 'weapons' | 'knives' | 'grenades' | 'skins'
+  let invWeaponFilter = 'all'; // 'all' | 'pistols' | 'rifles' | 'snipers' | 'smg' | 'heavy'
   let invSelectedWeapon = 'm4a1';
+  let invSelectedKnife = 'knf_butterfly';
+  let invSelectedGrenade = 'he';
   let invSelectedSkin = 'cyber_blue';
-  let skinsTab = 'chars'; // 'chars' | 'weapons' | 'gloves' | 'knives'
+
+  let skinsTab = 'chars'; // 'chars' | 'weapons' | 'knives' | 'grenades' | 'gloves'
   let skinsSelectedId = 'specops_blue';
+  let skinsPreviewKnife = 'knf_butterfly';
+  let skinsPreviewGrenade = 'he';
+
   let selectedCaseId = 'common_case';
-  let shopTab = 'currency'; // 'currency' | 'skins' | 'bundles' | 'premium'
+  let shopTab = 'currency';
   let caseSpinning = false;
   let pendingReveal = null;
 
@@ -49,7 +56,10 @@ window.AceStrikeGame = (function () {
   let killFeed = [];
   let bots = [];
   let tracers = [];
-  let grenades3d = [];
+  let grenades3d = []; // { type, x, y, z, vx, vy, vz, fuse, fromPlayer, launcher }
+  let rockets3d = [];  // { x, y, z, vx, vy, vz, life, splash, dmg, weaponName }
+  let smokeZones = []; // { x, y, z, radius, ttl }
+  let fireZones = [];  // { x, y, z, radius, ttl, tickCd }
   let particles = [];
 
   // FPS Player State
@@ -64,7 +74,9 @@ window.AceStrikeGame = (function () {
     onGround: true,
     alive: true,
     respawnTimer: 0,
-    slot: 'primary', // 'primary' | 'secondary' | 'knife'
+    slot: 'primary', // 'primary' | 'secondary' | 'knife' | 'grenade'
+    activeGrenade: 'he', // 'he' | 'flash' | 'smoke' | 'molotov'
+    matchGrenades: { he: 2, flash: 2, smoke: 2, molotov: 2 },
     ammo: { primary: 30, secondary: 20 },
     reserve: { primary: 90, secondary: 80 },
     reloading: false,
@@ -76,10 +88,13 @@ window.AceStrikeGame = (function () {
     muzzleTimer: 0,
     bobCycle: 0,
     hitFlash: 0,
+    blindFlash: 0,
     hitmarkerTimer: 0,
     hitmarkerHead: false,
     knifeSwing: 0,
-    grenadesLeft: 2,
+    inspectTimer: 0,
+    equipAnim: 0,
+    grenadeThrowAnim: 0,
     spawnProtect: 2.0
   };
 
@@ -111,13 +126,30 @@ window.AceStrikeGame = (function () {
     if (!as.weaponSkinMap || typeof as.weaponSkinMap !== 'object') as.weaponSkinMap = Object.assign({}, def.weaponSkinMap);
     if (!Array.isArray(as.ownedChars) || as.ownedChars.length === 0) as.ownedChars = def.ownedChars.slice();
     if (!Array.isArray(as.ownedGloves) || as.ownedGloves.length === 0) as.ownedGloves = def.ownedGloves.slice();
-    if (!Array.isArray(as.ownedKnives) || as.ownedKnives.length === 0) as.ownedKnives = def.ownedKnives.slice();
+    if (!Array.isArray(as.ownedKnives) || as.ownedKnives.length === 0) {
+      as.ownedKnives = def.ownedKnives.slice();
+    } else {
+      // Migrate legacy knife ids cleanly
+      as.ownedKnives = as.ownedKnives.map(id => id === 'knf_bayonet' ? 'knf_kitchen' : id === 'knf_cyber' ? 'knf_mantis' : id);
+      if (!as.ownedKnives.includes('knf_kitchen')) as.ownedKnives.unshift('knf_kitchen');
+      if (!as.ownedKnives.includes('knf_butterfly')) as.ownedKnives.push('knf_butterfly');
+    }
+    if (!Array.isArray(as.ownedKnifeFinishes) || as.ownedKnifeFinishes.length === 0) as.ownedKnifeFinishes = def.ownedKnifeFinishes.slice();
+    if (!as.knifeFinishMap || typeof as.knifeFinishMap !== 'object') as.knifeFinishMap = Object.assign({}, def.knifeFinishMap);
+    if (!as.grenadeStocks || typeof as.grenadeStocks !== 'object') as.grenadeStocks = Object.assign({}, def.grenadeStocks);
+    ['he', 'flash', 'smoke', 'molotov'].forEach(gid => {
+      if (typeof as.grenadeStocks[gid] !== 'number') as.grenadeStocks[gid] = 4;
+    });
+    if (!as.equippedGrenade) as.equippedGrenade = 'he';
+    if (!Array.isArray(as.ownedGrenadeSkins) || as.ownedGrenadeSkins.length === 0) as.ownedGrenadeSkins = def.ownedGrenadeSkins.slice();
+    if (!as.grenadeSkinMap || typeof as.grenadeSkinMap !== 'object') as.grenadeSkinMap = Object.assign({}, def.grenadeSkinMap);
     if (!as.settings || typeof as.settings !== 'object') as.settings = Object.assign({}, def.settings);
     if (!as.equippedPrimary) as.equippedPrimary = 'm4a1';
     if (!as.equippedSecondary) as.equippedSecondary = 'glock';
     if (!as.equippedChar) as.equippedChar = 'specops_blue';
     if (!as.equippedGlove) as.equippedGlove = 'glv_neon_blue';
-    if (!as.equippedKnife) as.equippedKnife = 'knf_bayonet';
+    if (!as.equippedKnife || as.equippedKnife === 'knf_bayonet') as.equippedKnife = 'knf_butterfly';
+    if (as.equippedKnife === 'knf_cyber') as.equippedKnife = 'knf_mantis';
     if (!as.selectedMap) as.selectedMap = 'dust_citadel';
     if (!as.selectedMode) as.selectedMode = 'tdm';
     return as;
@@ -141,12 +173,27 @@ window.AceStrikeGame = (function () {
     return as.ownedWeaponSkins.includes(def) ? def : 'tactical_dark';
   }
 
+  function getKnifeFinishFor(knifeId) {
+    const as = getAsState();
+    const mapped = as.knifeFinishMap && as.knifeFinishMap[knifeId];
+    if (mapped && as.ownedKnifeFinishes.includes(mapped)) return mapped;
+    const def = Data.getKnifeById(knifeId).defaultFinish;
+    return as.ownedKnifeFinishes.includes(def) ? def : 'steel_classic';
+  }
+
+  function getGrenadeSkinFor(grenadeId) {
+    const as = getAsState();
+    const mapped = as.grenadeSkinMap && as.grenadeSkinMap[grenadeId];
+    if (mapped && as.ownedGrenadeSkins.includes(mapped)) return mapped;
+    return 'grd_cs2';
+  }
+
   function ensureRendererAssets() {
     const renderer = hostApi && hostApi.getRenderer();
     if (!renderer) return null;
     if (!commonProps) commonProps = W3D.buildCommonProps(renderer);
     if (!lobbyStageMesh) lobbyStageMesh = W3D.buildLobbyStage(renderer);
-    if (!botRigBlue) botRigBlue = W3D.buildSoldierRig(renderer, 'blue_bot', 'm4a1', 'cyber_blue');
+    if (!botRigBlue) botRigBlue = W3D.buildSoldierRig(renderer, 'blue_bot', 'm4a4', 'cobalt_strike');
     if (!botRigRed) botRigRed = W3D.buildSoldierRig(renderer, 'red_bot', 'ak47', 'crimson_fury');
     return renderer;
   }
@@ -167,17 +214,18 @@ window.AceStrikeGame = (function () {
     const as = getAsState();
     const wId = getActiveWeaponId();
     const skId = getWeaponSkinFor(wId);
-    const key = `${pl.slot}|${wId}|${skId}|${as.equippedGlove}|${as.equippedKnife}`;
+    const kFin = getKnifeFinishFor(as.equippedKnife);
+    const gId = pl.activeGrenade || as.equippedGrenade || 'he';
+    const gSk = getGrenadeSkinFor(gId);
+    const key = `${pl.slot}|${wId}|${skId}|${as.equippedGlove}|${as.equippedKnife}|${kFin}|${gId}|${gSk}`;
     if (!fpCache[key]) {
-      fpCache[key] = W3D.buildFirstPersonViewmodel(renderer, pl.slot, wId, skId, as.equippedGlove, as.equippedKnife);
+      fpCache[key] = W3D.buildFirstPersonViewmodel(renderer, pl.slot, wId, skId, as.equippedGlove, as.equippedKnife, kFin, gId, gSk);
     }
     return fpCache[key];
   }
 
   function getOrBuildMap(renderer, mapId) {
-    if (!mapCache[mapId]) {
-      mapCache[mapId] = W3D.buildMap(renderer, mapId);
-    }
+    if (!mapCache[mapId]) mapCache[mapId] = W3D.buildMap(renderer, mapId);
     return mapCache[mapId];
   }
 
@@ -188,10 +236,9 @@ window.AceStrikeGame = (function () {
 
   function moveWithCollisions(ent, dx, dz, radius, feetY) {
     const S = curMap.size - 1.2;
-    let nx = Math.max(-S, Math.min(S, ent.x + dx));
-    let nz = Math.max(-S, Math.min(S, ent.z + dz));
+    const nx = Math.max(-S, Math.min(S, ent.x + dx));
+    const nz = Math.max(-S, Math.min(S, ent.z + dz));
     const cols = curMap.colliders;
-    // Slide X
     let hitX = false;
     for (let i = 0; i < cols.length; i++) {
       const b = cols[i];
@@ -199,7 +246,6 @@ window.AceStrikeGame = (function () {
       if (pointInBox2D(nx, ent.z, radius, b)) { hitX = true; break; }
     }
     if (!hitX) ent.x = nx;
-    // Slide Z
     let hitZ = false;
     for (let i = 0; i < cols.length; i++) {
       const b = cols[i];
@@ -255,7 +301,21 @@ window.AceStrikeGame = (function () {
     return closest;
   }
 
+  function segmentBlockedBySmoke(x1, z1, x2, z2) {
+    for (let i = 0; i < smokeZones.length; i++) {
+      const sm = smokeZones[i];
+      const dx = x2 - x1, dz = z2 - z1;
+      const lenSq = dx * dx + dz * dz;
+      if (lenSq < 0.01) continue;
+      const t = Math.max(0, Math.min(1, ((sm.x - x1) * dx + (sm.z - z1) * dz) / lenSq));
+      const cx = x1 + t * dx, cz = z1 + t * dz;
+      if (Math.hypot(cx - sm.x, cz - sm.z) < sm.radius * 0.72) return true;
+    }
+    return false;
+  }
+
   function hasLineOfSight(x1, y1, z1, x2, y2, z2) {
+    if (segmentBlockedBySmoke(x1, z1, x2, z2)) return false;
     const vx = x2 - x1, vy = y2 - y1, vz = z2 - z1;
     const dist = Math.hypot(vx, vy, vz);
     if (dist < 0.1) return true;
@@ -274,10 +334,10 @@ window.AceStrikeGame = (function () {
     const as = getAsState();
     const sp = pickSpawn('blue');
     pl.x = sp.x; pl.y = 0; pl.z = sp.z; pl.vy = 0;
-    pl.yaw = Math.PI; // Look toward +Z (mid/red base)
+    pl.yaw = Math.PI;
     pl.pitch = 0;
     pl.hp = 100;
-    pl.armor = as.vip ? 100 : 100;
+    pl.armor = 100;
     pl.crouch = false;
     pl.ads = false;
     pl.alive = true;
@@ -285,14 +345,24 @@ window.AceStrikeGame = (function () {
     pl.reloadTimer = 0;
     pl.fireCooldown = 0.2;
     pl.spawnProtect = 2.0;
+    pl.blindFlash = 0;
+    pl.inspectTimer = 0;
+    pl.equipAnim = 0.35;
+    pl.grenadeThrowAnim = 0;
     pl.slot = 'primary';
+    pl.activeGrenade = as.equippedGrenade || 'he';
+    pl.matchGrenades = {
+      he: Math.max(1, Math.min(3, as.grenadeStocks.he || 2)),
+      flash: Math.max(1, Math.min(3, as.grenadeStocks.flash || 2)),
+      smoke: Math.max(1, Math.min(3, as.grenadeStocks.smoke || 2)),
+      molotov: Math.max(1, Math.min(3, as.grenadeStocks.molotov || 2))
+    };
     const w1 = Data.getWeaponById(as.equippedPrimary);
     const w2 = Data.getWeaponById(as.equippedSecondary);
     pl.ammo.primary = w1.magSize;
     pl.reserve.primary = w1.reserve;
     pl.ammo.secondary = w2.magSize;
     pl.reserve.secondary = w2.reserve;
-    pl.grenadesLeft = Math.min(3, Math.max(1, as.grenades || 2));
     updateMatchHudValues();
   }
 
@@ -302,40 +372,32 @@ window.AceStrikeGame = (function () {
     bots = [];
     const totalBlue = isFfa ? 0 : 4;
     const totalRed = isFfa ? 7 : 5;
+    const botWpnsBlue = ['M4A4', 'AUG', 'MP5', 'M4A1-S'];
+    const botWpnsRed = ['AK-47', 'P90', 'AWP', 'XM1014', 'SCAR-20'];
     for (let i = 0; i < totalBlue; i++) {
       const sp = pickSpawn('blue');
       bots.push({
-        id: 'bot_b_' + i,
-        name: Data.BOT_NAMES_BLUE[i % Data.BOT_NAMES_BLUE.length],
-        team: 'blue',
-        x: sp.x, y: 0, z: sp.z, yaw: Math.PI,
-        hp: 100, alive: true, respawnTimer: 0,
+        id: 'bot_b_' + i, name: Data.BOT_NAMES_BLUE[i % Data.BOT_NAMES_BLUE.length],
+        team: 'blue', x: sp.x, y: 0, z: sp.z, yaw: Math.PI,
+        hp: 100, alive: true, respawnTimer: 0, blindTimer: 0,
         wpIdx: Math.floor(Math.random() * curMap.waypoints.length),
         fireCd: 0.6 + Math.random() * 0.8,
-        strafeDir: Math.random() < 0.5 ? -1 : 1,
-        strafeTimer: 1.5,
-        walkCycle: Math.random() * 6,
-        hitFlash: 0,
-        muzzleTimer: 0,
-        weaponName: i % 2 === 0 ? 'M4A1' : 'Famas'
+        strafeDir: Math.random() < 0.5 ? -1 : 1, strafeTimer: 1.5,
+        walkCycle: Math.random() * 6, hitFlash: 0, muzzleTimer: 0,
+        weaponName: botWpnsBlue[i % botWpnsBlue.length]
       });
     }
     for (let i = 0; i < totalRed; i++) {
       const sp = pickSpawn('red');
       bots.push({
-        id: 'bot_r_' + i,
-        name: Data.BOT_NAMES_RED[i % Data.BOT_NAMES_RED.length],
-        team: 'red',
-        x: sp.x, y: 0, z: sp.z, yaw: 0,
-        hp: 100, alive: true, respawnTimer: 0,
+        id: 'bot_r_' + i, name: Data.BOT_NAMES_RED[i % Data.BOT_NAMES_RED.length],
+        team: 'red', x: sp.x, y: 0, z: sp.z, yaw: 0,
+        hp: 100, alive: true, respawnTimer: 0, blindTimer: 0,
         wpIdx: Math.floor(Math.random() * curMap.waypoints.length),
         fireCd: 0.6 + Math.random() * 0.9,
-        strafeDir: Math.random() < 0.5 ? -1 : 1,
-        strafeTimer: 1.5,
-        walkCycle: Math.random() * 6,
-        hitFlash: 0,
-        muzzleTimer: 0,
-        weaponName: i % 3 === 0 ? 'AK-47' : i % 3 === 1 ? 'P90' : 'AWP'
+        strafeDir: Math.random() < 0.5 ? -1 : 1, strafeTimer: 1.5,
+        walkCycle: Math.random() * 6, hitFlash: 0, muzzleTimer: 0,
+        weaponName: botWpnsRed[i % botWpnsRed.length]
       });
     }
   }
@@ -360,6 +422,9 @@ window.AceStrikeGame = (function () {
     killFeed = [];
     tracers = [];
     grenades3d = [];
+    rockets3d = [];
+    smokeZones = [];
+    fireZones = [];
     particles = [];
     resetPlayerForSpawn();
     spawnBots();
@@ -381,6 +446,7 @@ window.AceStrikeGame = (function () {
     fireHold.active = false;
     joy.active = false;
     pl.ads = false;
+    pl.blindFlash = 0;
     ['asSubBackdrop', 'asCaseRevealOverlay', 'asRespawnOverlay', 'asSniperScope', 'asStreakBanner'].forEach(id => {
       const el = $(id);
       if (el) el.classList.add('hidden');
@@ -389,7 +455,7 @@ window.AceStrikeGame = (function () {
     updateLobbyHud();
   }
 
-  /* ==================== COMBAT: SHOOTING, RELOAD, GRENADES, DAMAGE ==================== */
+  /* ==================== COMBAT: 23 WEAPONS, 7 KNIVES, 4 CS2 GRENADES ==================== */
   function pushKillFeed(killer, killerTeam, weapon, victim, victimTeam, headshot) {
     killFeed.unshift({ killer, killerTeam, weapon, victim, victimTeam, headshot: !!headshot, ttl: 5.5 });
     if (killFeed.length > 4) killFeed.pop();
@@ -412,9 +478,7 @@ window.AceStrikeGame = (function () {
       const vSpan = document.createElement('span');
       vSpan.className = item.victimTeam === 'blue' ? 'as-kf-blue' : 'as-kf-red';
       vSpan.textContent = item.victim;
-      row.appendChild(kSpan);
-      row.appendChild(wSpan);
-      row.appendChild(vSpan);
+      row.appendChild(kSpan); row.appendChild(wSpan); row.appendChild(vSpan);
       box.appendChild(row);
     });
   }
@@ -423,7 +487,7 @@ window.AceStrikeGame = (function () {
     const rgb = hexToRgb(colorHex);
     const spd = speed || 5.2;
     for (let i = 0; i < count; i++) {
-      if (particles.length > 200) particles.shift();
+      if (particles.length > 240) particles.shift();
       particles.push({
         x, y, z,
         vx: (Math.random() - 0.5) * spd,
@@ -431,18 +495,18 @@ window.AceStrikeGame = (function () {
         vz: (Math.random() - 0.5) * spd,
         r: rgb[0], g: rgb[1], b: rgb[2],
         size: 10 + Math.random() * 14,
-        life: 0.35 + Math.random() * 0.35
+        life: 0.35 + Math.random() * 0.40
       });
     }
   }
 
   function spawnTracer(x1, y1, z1, x2, y2, z2, colorHex) {
     tracers.push({ x1, y1, z1, x2, y2, z2, life: 0.09, color: colorHex || '#FEF08A' });
-    if (tracers.length > 26) tracers.shift();
+    if (tracers.length > 34) tracers.shift();
   }
 
   function startReload() {
-    if (pl.slot === 'knife' || pl.reloading || !pl.alive) return;
+    if (pl.slot === 'knife' || pl.slot === 'grenade' || pl.reloading || !pl.alive) return;
     const wDef = Data.getWeaponById(getActiveWeaponId());
     if (pl.ammo[pl.slot] >= wDef.magSize || pl.reserve[pl.slot] <= 0) return;
     pl.reloading = true;
@@ -453,15 +517,46 @@ window.AceStrikeGame = (function () {
     updateMatchHudValues();
   }
 
+  function cycleActiveGrenade() {
+    const order = ['he', 'flash', 'smoke', 'molotov'];
+    const curIdx = order.indexOf(pl.activeGrenade);
+    const next = order[(curIdx + 1) % order.length];
+    pl.activeGrenade = next;
+    const as = getAsState();
+    as.equippedGrenade = next;
+    pl.equipAnim = 0.36;
+    window.GameAudio.playClick();
+    if (hostApi) hostApi.showToast(`Граната: ${Data.getGrenadeById(next).name}`, 'blue');
+    updateMatchHudValues();
+  }
+
   function switchSlot(newSlot) {
-    if (pl.slot === newSlot) return;
+    if (newSlot === 'grenade' && pl.slot === 'grenade') {
+      cycleActiveGrenade();
+      return;
+    }
+    if (pl.slot === newSlot) {
+      if (newSlot === 'knife') triggerInspect();
+      return;
+    }
     pl.slot = newSlot;
     pl.reloading = false;
     pl.reloadTimer = 0;
     pl.ads = false;
     pl.fireCooldown = 0.16;
-    window.GameAudio.playClick();
+    pl.equipAnim = newSlot === 'knife' ? 0.55 : 0.35;
+    pl.inspectTimer = 0;
+    if (newSlot === 'knife') window.GameAudio.playKnifeTrick();
+    else window.GameAudio.playClick();
     updateMatchHudValues();
+  }
+
+  function triggerInspect() {
+    if (!pl.alive || matchPaused || matchEnded) return;
+    pl.inspectTimer = 1.15;
+    pl.ads = false;
+    if (pl.slot === 'knife') window.GameAudio.playKnifeTrick();
+    else window.GameAudio.playClick();
   }
 
   function getPlayerEyePos() {
@@ -473,6 +568,11 @@ window.AceStrikeGame = (function () {
     return [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
   }
 
+  function getPlayerNick() {
+    const st = hostApi ? hostApi.getState() : null;
+    return (st && st.nickname) ? st.nickname : 'Игрок';
+  }
+
   function rewardKill(headshot) {
     const as = getAsState();
     const mult = as.vip ? 2 : 1;
@@ -482,9 +582,7 @@ window.AceStrikeGame = (function () {
     matchKills += 1;
     killStreak += 1;
     killStreakTimer = 5.5;
-    if (headshot) {
-      as.gems = Math.floor((as.gems || 0) + 1);
-    }
+    if (headshot) as.gems = Math.floor((as.gems || 0) + 1);
     const banner = $('asStreakBanner');
     if (banner) {
       let txt = headshot ? `В ГОЛОВУ! +${coinGain}` : `УБИЙСТВО! +${coinGain}`;
@@ -501,18 +599,15 @@ window.AceStrikeGame = (function () {
   function damageBot(bot, dmg, attackerName, attackerTeam, weaponName, headshot) {
     if (!bot.alive) return;
     bot.hp -= dmg;
-    bot.hitFlash = 0.16;
-    spawnSparkParticles(bot.x, bot.y + (headshot ? 1.9 : 1.3), bot.z, headshot ? '#FEF08A' : '#EF4444', headshot ? 14 : 8, 5.5);
+    bot.hitFlash = 0.14;
     if (bot.hp <= 0) {
       bot.alive = false;
       bot.respawnTimer = 3.2;
-      spawnSparkParticles(bot.x, bot.y + 1.2, bot.z, bot.team === 'red' ? '#EF4444' : '#38BDF8', 18, 6.5);
-      pushKillFeed(attackerName, attackerTeam, weaponName, bot.name, bot.team, headshot);
+      spawnSparkParticles(bot.x, bot.y + 1.3, bot.z, bot.team === 'red' ? '#EF4444' : '#38BDF8', 14, 6.2);
       if (attackerTeam === 'blue') blueScore += 1;
       else redScore += 1;
-      if (attackerName === getPlayerNick()) {
-        rewardKill(headshot);
-      }
+      pushKillFeed(attackerName, attackerTeam, weaponName, bot.name, bot.team, headshot);
+      if (attackerName === getPlayerNick()) rewardKill(headshot);
       checkMatchEndCondition();
       updateMatchHudValues();
     }
@@ -543,32 +638,144 @@ window.AceStrikeGame = (function () {
     updateMatchHudValues();
   }
 
-  function getPlayerNick() {
-    const st = hostApi ? hostApi.getState() : null;
-    return (st && st.nickname) ? st.nickname : 'Игрок';
+  function triggerExplosionAoE(x, y, z, radius, maxDmg, weaponLabel, hitColor) {
+    window.GameAudio.playExplosion();
+    spawnSparkParticles(x, y + 0.5, z, hitColor || '#F97316', 26, 10.5);
+    spawnSparkParticles(x, y + 0.8, z, '#FEF08A', 16, 7.5);
+    let anyHit = false;
+    for (let j = 0; j < bots.length; j++) {
+      const b = bots[j];
+      if (!b.alive) continue;
+      if (getAsState().selectedMode === 'tdm' && b.team === 'blue') continue;
+      const dist = Math.hypot(b.x - x, b.z - z);
+      if (dist < radius) {
+        const dmg = Math.round(maxDmg * (1 - dist / (radius + 0.8)));
+        damageBot(b, Math.max(18, dmg), getPlayerNick(), 'blue', weaponLabel, false);
+        anyHit = true;
+      }
+    }
+    if (anyHit) {
+      pl.hitmarkerTimer = 0.25;
+      pl.hitmarkerHead = false;
+      window.GameAudio.playHitmarker(false);
+    }
+  }
+
+  function detonateGrenade(g) {
+    const gDef = Data.getGrenadeById(g.type);
+    if (g.type === 'he' || g.launcher) {
+      triggerExplosionAoE(g.x, g.y, g.z, g.splashRadius || gDef.radius, g.maxDmg || gDef.damage, g.weaponName || gDef.name, '#F97316');
+      return;
+    }
+    if (g.type === 'flash') {
+      window.GameAudio.playFlashbang();
+      spawnSparkParticles(g.x, g.y + 0.5, g.z, '#FFFFFF', 24, 9.0);
+      spawnSparkParticles(g.x, g.y + 0.5, g.z, '#38BDF8', 16, 7.0);
+      // Blind nearby enemy bots for 4.2s!
+      let blinded = 0;
+      for (let i = 0; i < bots.length; i++) {
+        const b = bots[i];
+        if (!b.alive) continue;
+        if (getAsState().selectedMode === 'tdm' && b.team === 'blue') continue;
+        const dist = Math.hypot(b.x - g.x, b.z - g.z);
+        if (dist < gDef.radius) {
+          b.blindTimer = gDef.blindSec;
+          blinded++;
+        }
+      }
+      if (blinded > 0) {
+        pl.hitmarkerTimer = 0.28;
+        pl.hitmarkerHead = false;
+        if (hostApi) hostApi.showToast(`Флешка ослепила врагов: ${blinded}!`, 'blue');
+      }
+      // Subtle flash glare if player is staring straight at it up close
+      const eye = getPlayerEyePos();
+      const dx = g.x - eye[0], dz = g.z - eye[2];
+      const distP = Math.hypot(dx, dz);
+      if (distP < 12) {
+        const fwd = getForwardVec(pl.yaw, pl.pitch);
+        const dot = (dx * fwd[0] + dz * fwd[2]) / Math.max(0.1, distP);
+        if (dot > 0.55) pl.blindFlash = Math.min(0.75, (1 - distP / 13) * 0.85);
+      }
+      return;
+    }
+    if (g.type === 'smoke') {
+      window.GameAudio.playSmoke();
+      spawnSparkParticles(g.x, g.y + 0.8, g.z, '#E2E8F0', 22, 5.5);
+      smokeZones.push({ x: g.x, y: 0, z: g.z, radius: gDef.radius, ttl: gDef.durationSec });
+      if (smokeZones.length > 4) smokeZones.shift();
+      return;
+    }
+    if (g.type === 'molotov') {
+      window.GameAudio.playMolotov();
+      spawnSparkParticles(g.x, g.y + 0.4, g.z, '#F97316', 24, 7.5);
+      spawnSparkParticles(g.x, g.y + 0.6, g.z, '#FEF08A', 14, 5.5);
+      fireZones.push({ x: g.x, y: 0, z: g.z, radius: gDef.radius, ttl: gDef.durationSec, tickCd: 0.1 });
+      if (fireZones.length > 4) fireZones.shift();
+    }
+  }
+
+  function throwActiveGrenade() {
+    if (!pl.alive || matchPaused || matchEnded || pl.fireCooldown > 0) return;
+    const gType = pl.activeGrenade || 'he';
+    if ((pl.matchGrenades[gType] || 0) <= 0) {
+      if (hostApi) hostApi.showToast(`Нет гранат «${Data.getGrenadeById(gType).short}» — смени тип!`, 'violet');
+      cycleActiveGrenade();
+      return;
+    }
+    pl.matchGrenades[gType] -= 1;
+    const as = getAsState();
+    if (as.grenadeStocks && as.grenadeStocks[gType] > 0) as.grenadeStocks[gType] -= 1;
+    pl.fireCooldown = 0.65;
+    pl.grenadeThrowAnim = 0.42;
+
+    const gDef = Data.getGrenadeById(gType);
+    const eye = getPlayerEyePos();
+    const fwd = getForwardVec(pl.yaw, pl.pitch + 0.16);
+    grenades3d.push({
+      type: gType,
+      x: eye[0] + fwd[0] * 0.6,
+      y: eye[1] - 0.08,
+      z: eye[2] + fwd[2] * 0.6,
+      vx: fwd[0] * (gType === 'molotov' ? 20 : 18.5),
+      vy: fwd[1] * 18.5 + 3.8,
+      vz: fwd[2] * (gType === 'molotov' ? 20 : 18.5),
+      fuse: gDef.fuse,
+      weaponName: gDef.name
+    });
+    window.GameAudio.playMount();
+    updateMatchHudValues();
   }
 
   function firePlayerWeapon() {
     if (!pl.alive || pl.reloading || pl.fireCooldown > 0 || matchPaused || matchEnded) return;
     const as = getAsState();
 
-    // Melee Knife Attack
+    // Slot 4: Throw currently held CS2 grenade!
+    if (pl.slot === 'grenade') {
+      throwActiveGrenade();
+      return;
+    }
+
+    // Slot 3: Melee Knife Attack (7 distinct knives!)
     if (pl.slot === 'knife') {
       const knf = Data.getKnifeById(as.equippedKnife);
-      pl.fireCooldown = 0.45;
-      pl.knifeSwing = 0.28;
+      pl.fireCooldown = knf.speed || 0.42;
+      pl.knifeSwing = 0.34;
+      pl.inspectTimer = 0;
       window.GameAudio.playGunshot('knife');
       const eye = getPlayerEyePos();
       const fwd = getForwardVec(pl.yaw, pl.pitch);
       for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
-        if (!b.alive || b.team === 'blue') continue;
+        if (!b.alive) continue;
+        if (as.selectedMode === 'tdm' && b.team === 'blue') continue;
         const dx = b.x - eye[0], dy = (b.y + 1.3) - eye[1], dz = b.z - eye[2];
         const dist = Math.hypot(dx, dy, dz);
-        if (dist < 3.4) {
+        if (dist < (knf.range || 3.4)) {
           const dot = (dx * fwd[0] + dy * fwd[1] + dz * fwd[2]) / Math.max(0.01, dist);
-          if (dot > 0.55) {
-            pl.hitmarkerTimer = 0.22;
+          if (dot > 0.52) {
+            pl.hitmarkerTimer = 0.24;
             pl.hitmarkerHead = true;
             window.GameAudio.playHitmarker(true);
             damageBot(b, knf.damage, getPlayerNick(), 'blue', knf.name, false);
@@ -588,103 +795,98 @@ window.AceStrikeGame = (function () {
 
     pl.ammo[pl.slot] -= 1;
     pl.fireCooldown = 60 / wDef.rpm;
-    pl.recoilKick = Math.min(0.16, pl.recoilKick + (wDef.type === 'sniper' ? 0.14 : 0.055));
-    pl.recoilPitch = Math.min(0.14, pl.recoilPitch + wDef.recoil * (pl.ads ? 0.55 : 1.0));
-    pl.muzzleTimer = 0.06;
+    pl.inspectTimer = 0;
+    pl.recoilKick = Math.min(0.18, pl.recoilKick + (wDef.type === 'sniper' || wDef.type === 'launcher' ? 0.15 : wDef.type === 'shotgun' ? 0.12 : 0.055));
+    pl.recoilPitch = Math.min(0.16, pl.recoilPitch + wDef.recoil * (pl.ads ? 0.55 : 1.0));
+    pl.muzzleTimer = 0.065;
     window.GameAudio.playGunshot(wDef.sound);
 
     const eye = getPlayerEyePos();
+
+    // RPG-7 Rocket Launcher & 6-shot Grenade Launcher!
+    if (wDef.type === 'launcher') {
+      const fwd = getForwardVec(pl.yaw, pl.pitch + (wDef.projectile === 'gl' ? 0.11 : 0));
+      if (wDef.projectile === 'rocket') {
+        rockets3d.push({
+          x: eye[0] + fwd[0] * 0.9, y: eye[1] - 0.12 + fwd[1] * 0.9, z: eye[2] + fwd[2] * 0.9,
+          vx: fwd[0] * 34, vy: fwd[1] * 34, vz: fwd[2] * 34,
+          life: 3.2, splash: wDef.splashRadius || 7.5, dmg: wDef.damage, weaponName: wDef.name
+        });
+      } else {
+        grenades3d.push({
+          type: 'he', launcher: true,
+          x: eye[0] + fwd[0] * 0.8, y: eye[1] - 0.1 + fwd[1] * 0.8, z: eye[2] + fwd[2] * 0.8,
+          vx: fwd[0] * 26, vy: fwd[1] * 26 + 2.6, vz: fwd[2] * 26,
+          fuse: 1.15, splashRadius: wDef.splashRadius || 6.4, maxDmg: wDef.damage, weaponName: wDef.name
+        });
+      }
+      if (pl.ammo[pl.slot] <= 0 && pl.reserve[pl.slot] > 0) startReload();
+      updateMatchHudValues();
+      return;
+    }
+
+    // Standard Hitscan + Multi-Pellet Shotgun (XM1014)
+    const pellets = wDef.pellets || 1;
     const spreadBase = pl.ads ? wDef.adsSpread : wDef.spread * (pl.crouch ? 0.65 : 1.0);
-    const sx = (Math.random() - 0.5) * spreadBase * 2;
-    const sy = (Math.random() - 0.5) * spreadBase * 2;
-    const fwd = getForwardVec(pl.yaw + sx, pl.pitch + sy);
-
     const maxRange = wDef.range * 1.15;
-    const wallDist = raycastWorld(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], maxRange);
-
-    let hitBot = null;
-    let hitDist = wallDist;
-    let hitHead = false;
-
-    for (let i = 0; i < bots.length; i++) {
-      const b = bots[i];
-      if (!b.alive) continue;
-      if (as.selectedMode === 'tdm' && b.team === 'blue') continue;
-
-      // Head hitbox (y: 1.72..2.22, r: 0.34)
-      const headBox = {
-        minX: b.x - 0.36, maxX: b.x + 0.36,
-        minY: b.y + 1.70, maxY: b.y + 2.26,
-        minZ: b.z - 0.36, maxZ: b.z + 0.36
-      };
-      const tH = rayIntersectsBox(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], headBox, hitDist);
-      if (tH > 0 && tH < hitDist) {
-        hitDist = tH;
-        hitBot = b;
-        hitHead = true;
-        continue;
-      }
-      // Torso/Legs hitbox
-      const bodyBox = {
-        minX: b.x - 0.48, maxX: b.x + 0.48,
-        minY: b.y + 0.05, maxY: b.y + 1.74,
-        minZ: b.z - 0.48, maxZ: b.z + 0.48
-      };
-      const tB = rayIntersectsBox(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], bodyBox, hitDist);
-      if (tB > 0 && tB < hitDist) {
-        hitDist = tB;
-        hitBot = b;
-        hitHead = false;
-      }
-    }
-
-    const endX = eye[0] + fwd[0] * hitDist;
-    const endY = eye[1] + fwd[1] * hitDist;
-    const endZ = eye[2] + fwd[2] * hitDist;
     const sk = Data.getSkinById(getWeaponSkinFor(wId));
-    const rightX = Math.cos(pl.yaw);
-    const rightZ = -Math.sin(pl.yaw);
-    spawnTracer(
-      eye[0] + rightX * 0.22 + fwd[0] * 0.65,
-      eye[1] - 0.16 + fwd[1] * 0.65,
-      eye[2] + rightZ * 0.22 + fwd[2] * 0.65,
-      endX, endY, endZ,
-      sk.neon ? sk.accent : '#FEF08A'
-    );
+    const rightX = Math.cos(pl.yaw), rightZ = -Math.sin(pl.yaw);
+    let hitAny = false;
+    let hitAnyHead = false;
 
-    if (hitBot) {
-      const dmg = Math.round(wDef.damage * (hitHead ? 2.0 : 1.0));
+    for (let p = 0; p < pellets; p++) {
+      const sx = (Math.random() - 0.5) * spreadBase * 2;
+      const sy = (Math.random() - 0.5) * spreadBase * 2;
+      const fwd = getForwardVec(pl.yaw + sx, pl.pitch + sy);
+      const wallDist = raycastWorld(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], maxRange);
+
+      let hitBot = null;
+      let hitDist = wallDist;
+      let hitHead = false;
+
+      for (let i = 0; i < bots.length; i++) {
+        const b = bots[i];
+        if (!b.alive) continue;
+        if (as.selectedMode === 'tdm' && b.team === 'blue') continue;
+
+        const headBox = { minX: b.x - 0.36, maxX: b.x + 0.36, minY: b.y + 1.70, maxY: b.y + 2.26, minZ: b.z - 0.36, maxZ: b.z + 0.36 };
+        const tH = rayIntersectsBox(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], headBox, hitDist);
+        if (tH > 0 && tH < hitDist) { hitDist = tH; hitBot = b; hitHead = true; continue; }
+
+        const bodyBox = { minX: b.x - 0.48, maxX: b.x + 0.48, minY: b.y + 0.05, maxY: b.y + 1.74, minZ: b.z - 0.48, maxZ: b.z + 0.48 };
+        const tB = rayIntersectsBox(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], bodyBox, hitDist);
+        if (tB > 0 && tB < hitDist) { hitDist = tB; hitBot = b; hitHead = false; }
+      }
+
+      const endX = eye[0] + fwd[0] * hitDist;
+      const endY = eye[1] + fwd[1] * hitDist;
+      const endZ = eye[2] + fwd[2] * hitDist;
+      if (p < 3) {
+        spawnTracer(
+          eye[0] + rightX * 0.22 + fwd[0] * 0.65,
+          eye[1] - 0.16 + fwd[1] * 0.65,
+          eye[2] + rightZ * 0.22 + fwd[2] * 0.65,
+          endX, endY, endZ,
+          sk.neon ? sk.accent : '#FEF08A'
+        );
+      }
+      if (hitBot) {
+        hitAny = true;
+        if (hitHead) hitAnyHead = true;
+        const dmg = Math.round(wDef.damage * (hitHead ? 2.0 : 1.0));
+        damageBot(hitBot, dmg, getPlayerNick(), 'blue', wDef.name, hitHead);
+      } else if (wallDist < maxRange && p < 3) {
+        spawnSparkParticles(endX, endY, endZ, '#FEF3C7', 4, 3.4);
+      }
+    }
+
+    if (hitAny) {
       pl.hitmarkerTimer = 0.22;
-      pl.hitmarkerHead = hitHead;
-      window.GameAudio.playHitmarker(hitHead);
-      damageBot(hitBot, dmg, getPlayerNick(), 'blue', wDef.name, hitHead);
-    } else if (wallDist < maxRange) {
-      spawnSparkParticles(endX, endY, endZ, '#FEF3C7', 6, 3.6);
+      pl.hitmarkerHead = hitAnyHead;
+      window.GameAudio.playHitmarker(hitAnyHead);
     }
 
-    if (pl.ammo[pl.slot] <= 0 && pl.reserve[pl.slot] > 0) {
-      startReload();
-    }
-    updateMatchHudValues();
-  }
-
-  function throwGrenade() {
-    if (!pl.alive || pl.grenadesLeft <= 0 || matchPaused || matchEnded) return;
-    pl.grenadesLeft -= 1;
-    const as = getAsState();
-    if (as.grenades > 0) as.grenades -= 1;
-    const eye = getPlayerEyePos();
-    const fwd = getForwardVec(pl.yaw, pl.pitch + 0.18);
-    grenades3d.push({
-      x: eye[0] + fwd[0] * 0.6,
-      y: eye[1] - 0.1,
-      z: eye[2] + fwd[2] * 0.6,
-      vx: fwd[0] * 18,
-      vy: fwd[1] * 18 + 3.8,
-      vz: fwd[2] * 18,
-      fuse: 1.75
-    });
-    window.GameAudio.playMount();
+    if (pl.ammo[pl.slot] <= 0 && pl.reserve[pl.slot] > 0) startReload();
     updateMatchHudValues();
   }
 
@@ -704,15 +906,12 @@ window.AceStrikeGame = (function () {
     const won = blueScore >= redScore;
     const as = getAsState();
     const mult = as.vip ? 2 : 1;
-    const rewardCoins = (won ? 850 : 350) * mult + matchKills * 40;
+    const rewardCoins = (won ? 900 : 380) * mult + matchKills * 45;
     const rewardGems = won ? 12 : 4;
     as.coins = Math.floor((as.coins || 0) + rewardCoins);
     as.gems = Math.floor((as.gems || 0) + rewardGems);
     if (won) as.wins = (as.wins || 0) + 1;
-    if (hostApi) {
-      hostApi.saveNow();
-      hostApi.refreshAll();
-    }
+    if (hostApi) { hostApi.saveNow(); hostApi.refreshAll(); }
     window.GameAudio.playHatch(won);
     openSubModal('matchEnd', { won, rewardCoins, rewardGems });
   }
@@ -730,8 +929,7 @@ window.AceStrikeGame = (function () {
         if (b.respawnTimer <= 0) {
           const sp = pickSpawn(b.team);
           b.x = sp.x; b.y = 0; b.z = sp.z;
-          b.hp = 100;
-          b.alive = true;
+          b.hp = 100; b.alive = true; b.blindTimer = 0;
           b.wpIdx = Math.floor(Math.random() * wps.length);
         }
         continue;
@@ -739,8 +937,13 @@ window.AceStrikeGame = (function () {
       if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
       if (b.muzzleTimer > 0) b.muzzleTimer = Math.max(0, b.muzzleTimer - dt);
       if (b.fireCd > 0) b.fireCd -= dt;
+      if (b.blindTimer > 0) {
+        b.blindTimer = Math.max(0, b.blindTimer - dt);
+        b.yaw += dt * 4.5; // Disoriented spinning while flashbanged!
+        b.walkCycle += dt * 4.0;
+        continue;
+      }
 
-      // Acquire nearest visible enemy target
       let target = null;
       let bestDist = 36;
       if (pl.alive && (isFfa || b.team !== 'blue')) {
@@ -763,19 +966,13 @@ window.AceStrikeGame = (function () {
       }
 
       if (target) {
-        const tx = target.x - b.x;
-        const tz = target.z - b.z;
+        const tx = target.x - b.x, tz = target.z - b.z;
         b.yaw = Math.atan2(tx, tz);
-        // Tactical strafe during gunfight
         b.strafeTimer -= dt;
-        if (b.strafeTimer <= 0) {
-          b.strafeDir = -b.strafeDir;
-          b.strafeTimer = 1.0 + Math.random() * 1.4;
-        }
+        if (b.strafeTimer <= 0) { b.strafeDir = -b.strafeDir; b.strafeTimer = 1.0 + Math.random() * 1.4; }
         const perpX = Math.cos(b.yaw) * b.strafeDir;
         const perpZ = -Math.sin(b.yaw) * b.strafeDir;
-        const spd = 4.4;
-        moveWithCollisions(b, perpX * spd * dt, perpZ * spd * dt, 0.55, 0);
+        moveWithCollisions(b, perpX * 4.4 * dt, perpZ * 4.4 * dt, 0.55, 0);
         b.walkCycle += dt * 7.5;
 
         if (b.fireCd <= 0) {
@@ -785,30 +982,22 @@ window.AceStrikeGame = (function () {
           const hitChance = Math.max(0.18, 0.58 - bestDist * 0.011);
           if (Math.random() < hitChance) {
             const dmg = 11 + Math.floor(Math.random() * 11);
-            if (target.isPlayer) {
-              damagePlayer(dmg, b.name, b.team, b.weaponName);
-            } else {
-              damageBot(target.bot, dmg + 4, b.name, b.team, b.weaponName, Math.random() < 0.18);
-            }
+            if (target.isPlayer) damagePlayer(dmg, b.name, b.team, b.weaponName);
+            else damageBot(target.bot, dmg + 4, b.name, b.team, b.weaponName, Math.random() < 0.18);
           }
         }
       } else {
-        // Patrol toward waypoint
         const wp = wps[b.wpIdx % wps.length];
-        const dx = wp.x - b.x;
-        const dz = wp.z - b.z;
+        const dx = wp.x - b.x, dz = wp.z - b.z;
         const d = Math.hypot(dx, dz);
         if (d < 2.2) {
           b.wpIdx = Math.floor(Math.random() * wps.length);
         } else {
-          const spd = 6.2;
           const ox = b.x, oz = b.z;
           b.yaw = Math.atan2(dx, dz);
-          moveWithCollisions(b, (dx / d) * spd * dt, (dz / d) * spd * dt, 0.55, 0);
+          moveWithCollisions(b, (dx / d) * 6.2 * dt, (dz / d) * 6.2 * dt, 0.55, 0);
           b.walkCycle += dt * 9.0;
-          if (Math.hypot(b.x - ox, b.z - oz) < 0.02) {
-            b.wpIdx = (b.wpIdx + 1) % wps.length;
-          }
+          if (Math.hypot(b.x - ox, b.z - oz) < 0.02) b.wpIdx = (b.wpIdx + 1) % wps.length;
         }
       }
     }
@@ -817,7 +1006,7 @@ window.AceStrikeGame = (function () {
   /* ==================== MAIN UPDATE & 3D RENDER LOOP ==================== */
   function checkAutoFireTarget() {
     const as = getAsState();
-    if (!as.settings || !as.settings.autoFire || !pl.alive || pl.slot === 'knife') return false;
+    if (!as.settings || !as.settings.autoFire || !pl.alive || pl.slot === 'knife' || pl.slot === 'grenade') return false;
     const eye = getPlayerEyePos();
     const fwd = getForwardVec(pl.yaw, pl.pitch);
     const wallDist = raycastWorld(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], 65);
@@ -835,17 +1024,18 @@ window.AceStrikeGame = (function () {
   function updateMatch(dt, timeSec) {
     if (matchPaused || matchEnded) return;
     matchTimeLeft = Math.max(0, matchTimeLeft - dt);
-    if (matchTimeLeft <= 0) {
-      checkMatchEndCondition();
-      return;
-    }
+    if (matchTimeLeft <= 0) { checkMatchEndCondition(); return; }
 
     if (pl.spawnProtect > 0) pl.spawnProtect = Math.max(0, pl.spawnProtect - dt);
     if (pl.fireCooldown > 0) pl.fireCooldown = Math.max(0, pl.fireCooldown - dt);
     if (pl.muzzleTimer > 0) pl.muzzleTimer = Math.max(0, pl.muzzleTimer - dt);
     if (pl.hitFlash > 0) pl.hitFlash = Math.max(0, pl.hitFlash - dt);
+    if (pl.blindFlash > 0) pl.blindFlash = Math.max(0, pl.blindFlash - dt * 0.45);
     if (pl.hitmarkerTimer > 0) pl.hitmarkerTimer = Math.max(0, pl.hitmarkerTimer - dt);
     if (pl.knifeSwing > 0) pl.knifeSwing = Math.max(0, pl.knifeSwing - dt);
+    if (pl.inspectTimer > 0) pl.inspectTimer = Math.max(0, pl.inspectTimer - dt);
+    if (pl.equipAnim > 0) pl.equipAnim = Math.max(0, pl.equipAnim - dt);
+    if (pl.grenadeThrowAnim > 0) pl.grenadeThrowAnim = Math.max(0, pl.grenadeThrowAnim - dt);
     if (pl.recoilKick > 0) pl.recoilKick = Math.max(0, pl.recoilKick - dt * 0.55);
     if (pl.recoilPitch > 0) pl.recoilPitch = Math.max(0, pl.recoilPitch - dt * 0.28);
 
@@ -858,18 +1048,13 @@ window.AceStrikeGame = (function () {
       }
     }
 
-    // Killfeed decay
     let kfChanged = false;
     for (let i = killFeed.length - 1; i >= 0; i--) {
       killFeed[i].ttl -= dt;
-      if (killFeed[i].ttl <= 0) {
-        killFeed.splice(i, 1);
-        kfChanged = true;
-      }
+      if (killFeed[i].ttl <= 0) { killFeed.splice(i, 1); kfChanged = true; }
     }
     if (kfChanged) renderKillFeed();
 
-    // Player respawn or movement
     if (!pl.alive) {
       pl.respawnTimer -= dt;
       const respEl = $('asRespawnOverlay');
@@ -886,7 +1071,6 @@ window.AceStrikeGame = (function () {
       const respEl = $('asRespawnOverlay');
       if (respEl && !respEl.classList.contains('hidden')) respEl.classList.add('hidden');
 
-      // Reload completion
       if (pl.reloading) {
         pl.reloadTimer -= dt;
         if (pl.reloadTimer <= 0) {
@@ -900,7 +1084,6 @@ window.AceStrikeGame = (function () {
         }
       }
 
-      // Movement Input (Joystick + WASD)
       let inX = joy.active ? joy.dx : 0;
       let inY = joy.active ? joy.dy : 0;
       if (keys['KeyW'] || keys['ArrowUp']) inY -= 1;
@@ -910,7 +1093,7 @@ window.AceStrikeGame = (function () {
       const mag = Math.hypot(inX, inY);
       if (mag > 1) { inX /= mag; inY /= mag; }
 
-      const speed = (pl.crouch ? 5.2 : pl.ads ? 6.2 : 9.4) * (pl.slot === 'knife' ? 1.15 : 1.0);
+      const speed = (pl.crouch ? 5.2 : pl.ads ? 6.2 : 9.4) * (pl.slot === 'knife' ? 1.18 : pl.slot === 'grenade' ? 1.08 : 1.0);
       const fwdX = -Math.sin(pl.yaw), fwdZ = -Math.cos(pl.yaw);
       const rgtX = Math.cos(pl.yaw), rgtZ = -Math.sin(pl.yaw);
       const mx = (fwdX * (-inY) + rgtX * inX) * speed * dt;
@@ -920,30 +1103,43 @@ window.AceStrikeGame = (function () {
         if (pl.onGround) pl.bobCycle += dt * (pl.crouch ? 6.5 : 10.5) * mag;
       }
 
-      // Gravity & Jumping onto Crates
       pl.vy -= 23.0 * dt;
       pl.y += pl.vy * dt;
       const floorH = getFloorHeightAt(pl.x, pl.z, pl.y, 0.52);
-      if (pl.y <= floorH) {
-        pl.y = floorH;
-        pl.vy = 0;
-        pl.onGround = true;
-      } else {
-        pl.onGround = false;
-      }
+      if (pl.y <= floorH) { pl.y = floorH; pl.vy = 0; pl.onGround = true; }
+      else pl.onGround = false;
 
-      // Smooth FOV interpolation for ADS/Sniper Zoom
       const wDef = Data.getWeaponById(getActiveWeaponId());
-      const targetFov = (pl.ads && pl.slot !== 'knife') ? wDef.adsFov : 64;
+      const targetFov = (pl.ads && pl.slot !== 'knife' && pl.slot !== 'grenade') ? wDef.adsFov : 64;
       pl.fov += (targetFov - pl.fov) * Math.min(1, dt * 14);
 
-      // Firing (Hold Fire or Auto-Fire)
-      if (fireHold.active || keys['Space'] && false || checkAutoFireTarget()) {
+      if (fireHold.active || checkAutoFireTarget()) {
         firePlayerWeapon();
       }
     }
 
-    // Update 3D Grenades
+    // Update RPG-7 Flying Rockets
+    for (let i = rockets3d.length - 1; i >= 0; i--) {
+      const r = rockets3d[i];
+      r.life -= dt;
+      const stepDist = Math.hypot(r.vx, r.vy, r.vz) * dt;
+      const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt, nz = r.z + r.vz * dt;
+      const hitWall = raycastWorld(r.x, r.y, r.z, r.vx / 34, r.vy / 34, r.vz / 34, stepDist + 0.35) < stepDist + 0.3;
+      let hitBot = false;
+      for (let j = 0; j < bots.length; j++) {
+        const b = bots[j];
+        if (!b.alive) continue;
+        if (Math.hypot(b.x - nx, b.z - nz) < 1.1 && ny > b.y && ny < b.y + 2.3) { hitBot = true; break; }
+      }
+      r.x = nx; r.y = ny; r.z = nz;
+      if (Math.random() < 0.75) spawnSparkParticles(r.x, r.y, r.z, '#CBD5E1', 1, 1.4);
+      if (hitWall || hitBot || r.y <= 0.15 || r.life <= 0) {
+        triggerExplosionAoE(r.x, Math.max(0.2, r.y), r.z, r.splash, r.dmg, r.weaponName, '#F97316');
+        rockets3d.splice(i, 1);
+      }
+    }
+
+    // Update Thrown 3D Grenades (HE, Flash, Smoke, Molotov, GL Shell)
     for (let i = grenades3d.length - 1; i >= 0; i--) {
       const g = grenades3d[i];
       g.fuse -= dt;
@@ -951,33 +1147,66 @@ window.AceStrikeGame = (function () {
       const nx = g.x + g.vx * dt;
       const nz = g.z + g.vz * dt;
       const ny = g.y + g.vy * dt;
+      let hitFloor = false;
       if (ny <= 0.18) {
         g.y = 0.18;
-        g.vy = -g.vy * 0.45;
-        g.vx *= 0.72;
-        g.vz *= 0.72;
+        hitFloor = true;
+        if (g.type === 'molotov' || g.launcher) {
+          detonateGrenade(g);
+          grenades3d.splice(i, 1);
+          continue;
+        }
+        g.vy = -g.vy * 0.42;
+        g.vx *= 0.68;
+        g.vz *= 0.68;
       } else {
         g.y = ny;
       }
       g.x = nx; g.z = nz;
-      if (g.fuse <= 0) {
-        window.GameAudio.playExplosion();
-        spawnSparkParticles(g.x, g.y + 0.5, g.z, '#F97316', 28, 10.5);
-        spawnSparkParticles(g.x, g.y + 0.8, g.z, '#FEF08A', 18, 7.5);
-        for (let j = 0; j < bots.length; j++) {
-          const b = bots[j];
-          if (!b.alive) continue;
-          const dist = Math.hypot(b.x - g.x, b.z - g.z);
-          if (dist < 7.5) {
-            const dmg = Math.round(115 * (1 - dist / 8.0));
-            damageBot(b, dmg, getPlayerNick(), 'blue', 'Граната', false);
-          }
-        }
+      if (g.type === 'molotov' && Math.random() < 0.7) spawnSparkParticles(g.x, g.y + 0.25, g.z, '#FB923C', 1, 1.8);
+      if (g.fuse <= 0 && !hitFloor) {
+        detonateGrenade(g);
+        grenades3d.splice(i, 1);
+      } else if (g.fuse <= 0) {
+        detonateGrenade(g);
         grenades3d.splice(i, 1);
       }
     }
 
-    // Update Tracers & Particles
+    // Update Active Smoke Zones
+    for (let i = smokeZones.length - 1; i >= 0; i--) {
+      smokeZones[i].ttl -= dt;
+      if (Math.random() < 0.25) {
+        const sm = smokeZones[i];
+        spawnSparkParticles(sm.x + (Math.random() - 0.5) * 3.2, 1.4 + Math.random() * 1.4, sm.z + (Math.random() - 0.5) * 3.2, '#E2E8F0', 1, 1.2);
+      }
+      if (smokeZones[i].ttl <= 0) smokeZones.splice(i, 1);
+    }
+
+    // Update Active Molotov Fire Zones (continuous burn DPS!)
+    for (let i = fireZones.length - 1; i >= 0; i--) {
+      const fz = fireZones[i];
+      fz.ttl -= dt;
+      fz.tickCd -= dt;
+      if (Math.random() < 0.45) {
+        spawnSparkParticles(fz.x + (Math.random() - 0.5) * 3.4, 0.4, fz.z + (Math.random() - 0.5) * 3.4, '#F97316', 1, 3.2);
+      }
+      if (fz.tickCd <= 0) {
+        fz.tickCd = 0.45;
+        for (let j = 0; j < bots.length; j++) {
+          const b = bots[j];
+          if (!b.alive) continue;
+          if (getAsState().selectedMode === 'tdm' && b.team === 'blue') continue;
+          if (Math.hypot(b.x - fz.x, b.z - fz.z) < fz.radius) {
+            damageBot(b, 22, getPlayerNick(), 'blue', 'Молик', false);
+            pl.hitmarkerTimer = 0.16;
+            pl.hitmarkerHead = false;
+          }
+        }
+      }
+      if (fz.ttl <= 0) fireZones.splice(i, 1);
+    }
+
     for (let i = tracers.length - 1; i >= 0; i--) {
       tracers[i].life -= dt;
       if (tracers[i].life <= 0) tracers.splice(i, 1);
@@ -986,9 +1215,7 @@ window.AceStrikeGame = (function () {
       const p = particles[i];
       p.life -= dt;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.vy -= 11 * dt;
     }
 
@@ -1030,7 +1257,7 @@ window.AceStrikeGame = (function () {
     Mat4.identity(matTemp);
     renderer.drawMesh(curMap.mesh, matTemp);
 
-    // 2. Bots (Blue Allies + Red Enemies)
+    // 2. Bots
     for (let i = 0; i < bots.length; i++) {
       const b = bots[i];
       if (!b.alive) continue;
@@ -1065,9 +1292,7 @@ window.AceStrikeGame = (function () {
     // 3. Bullet Tracers
     for (let i = 0; i < tracers.length; i++) {
       const tr = tracers[i];
-      const mx = (tr.x1 + tr.x2) * 0.5;
-      const my = (tr.y1 + tr.y2) * 0.5;
-      const mz = (tr.z1 + tr.z2) * 0.5;
+      const mx = (tr.x1 + tr.x2) * 0.5, my = (tr.y1 + tr.y2) * 0.5, mz = (tr.z1 + tr.z2) * 0.5;
       const dx = tr.x2 - tr.x1, dy = tr.y2 - tr.y1, dz = tr.z2 - tr.z1;
       const len = Math.hypot(dx, dy, dz);
       const yaw = Math.atan2(dx, dz);
@@ -1076,48 +1301,144 @@ window.AceStrikeGame = (function () {
       renderer.drawMesh(commonProps.tracer, matTemp, 1, tr.color);
     }
 
-    // 4. Flying 3D Grenades
-    for (let i = 0; i < grenades3d.length; i++) {
-      const g = grenades3d[i];
-      Mat4.fromTRS(matTemp, g.x, g.y, g.z, timeSec * 8, timeSec * 6, 0, 1, 1, 1);
-      renderer.drawMesh(commonProps.grenade, matTemp);
+    // 4. Flying RPG Rockets
+    for (let i = 0; i < rockets3d.length; i++) {
+      const r = rockets3d[i];
+      const yaw = Math.atan2(r.vx, r.vz);
+      const pitch = -Math.asin(Math.max(-1, Math.min(1, r.vy / 34)));
+      Mat4.fromTRS(matTemp, r.x, r.y, r.z, pitch, yaw, timeSec * 14, 1.15, 1.15, 1.15);
+      renderer.drawMesh(commonProps.rocket, matTemp);
     }
 
-    // 5. Particles
+    // 5. Flying 3D Grenades (HE, Flash, Smoke, Molotov, GL)
+    for (let i = 0; i < grenades3d.length; i++) {
+      const g = grenades3d[i];
+      const mesh = g.launcher ? commonProps.glShell :
+        g.type === 'flash' ? commonProps.grenadeFlash :
+        g.type === 'smoke' ? commonProps.grenadeSmoke :
+        g.type === 'molotov' ? commonProps.grenadeMolotov : commonProps.grenadeHe;
+      Mat4.fromTRS(matTemp, g.x, g.y, g.z, timeSec * 8, timeSec * 6, 0, 1, 1, 1);
+      renderer.drawMesh(mesh, matTemp);
+    }
+
+    // 6. Active Volumetric Smoke Clouds & Molotov Fire Pools
+    for (let i = 0; i < smokeZones.length; i++) {
+      const sm = smokeZones[i];
+      const grow = Math.min(1.0, (10.5 - sm.ttl) * 2.2) * Math.min(1.0, sm.ttl * 0.65);
+      const pulse = 1.0 + Math.sin(timeSec * 2.1 + i) * 0.05;
+      Mat4.fromTRS(matTemp, sm.x, 0, sm.z, 0, timeSec * 0.25 + i, 0, grow * pulse, grow * pulse, grow * pulse);
+      renderer.drawMesh(commonProps.smokeCloud, matTemp);
+    }
+    for (let i = 0; i < fireZones.length; i++) {
+      const fz = fireZones[i];
+      const fade = Math.min(1.0, fz.ttl * 0.8);
+      const flickerY = 0.85 + Math.sin(timeSec * 16 + i * 2) * 0.22;
+      Mat4.fromTRS(matTemp, fz.x, 0.02, fz.z, 0, timeSec * 1.4 + i, 0, fade, fade * flickerY, fade);
+      renderer.drawMesh(commonProps.firePool, matTemp);
+    }
+
+    // 7. Particles
     renderer.drawParticles(particles);
 
-    // 6. First-Person 3D Weapon Viewmodel (rendered cleanly on top of depth buffer!)
+    // 8. First-Person 3D Viewmodel (23 Weapons + 7 Knives w/ Signature Animations + 4 CS2 Grenades w/ Grips!)
     const wDef = Data.getWeaponById(getActiveWeaponId());
-    const hideForSniperScope = pl.ads && wDef.type === 'sniper' && pl.slot !== 'knife';
+    const hideForSniperScope = pl.ads && wDef.type === 'sniper' && pl.slot !== 'knife' && pl.slot !== 'grenade';
     if (pl.alive && !hideForSniperScope) {
       renderer.clearDepth();
       const fp = getFpViewmodel(renderer);
       const bobX = Math.cos(pl.bobCycle) * 0.014 * (pl.ads ? 0.2 : 1);
       const bobY = Math.abs(Math.sin(pl.bobCycle)) * 0.018 * (pl.ads ? 0.2 : 1);
-      const adsShiftX = (pl.ads && pl.slot !== 'knife') ? -0.18 : 0;
-      const adsShiftY = (pl.ads && pl.slot !== 'knife') ? 0.055 : 0;
+      const adsShiftX = (pl.ads && pl.slot !== 'knife' && pl.slot !== 'grenade') ? -0.18 : 0;
+      const adsShiftY = (pl.ads && pl.slot !== 'knife' && pl.slot !== 'grenade') ? 0.055 : 0;
       const reloadDip = pl.reloading ? Math.sin((pl.reloadTimer / Math.max(0.1, pl.reloadTotal)) * Math.PI) * -0.26 : 0;
-      const knifeAnim = pl.knifeSwing > 0 ? Math.sin((pl.knifeSwing / 0.28) * Math.PI) * 0.55 : 0;
+      const equipDip = pl.equipAnim > 0 ? -Math.sin((pl.equipAnim / 0.55) * Math.PI) * 0.16 : 0;
 
-      // Camera-to-World Transform (position at eye, rotated by pl.yaw and effPitch)
+      let offX = bobX + adsShiftX;
+      let offY = -bobY + adsShiftY + reloadDip + equipDip;
+      let offZ = pl.recoilKick;
+      let rotX = pl.recoilKick * 1.4 - (pl.reloading ? 0.45 : 0);
+      let rotY = 0;
+      let rotZ = pl.reloading ? 0.35 : 0;
+
+      // Signature 7-Knife Procedural Animations (Attack, Equip & Inspect/Trick!)
+      if (pl.slot === 'knife') {
+        const aType = fp.animType || 'kitchen';
+        if (pl.knifeSwing > 0) {
+          const p = Math.sin((pl.knifeSwing / 0.34) * Math.PI);
+          if (aType === 'kukri') {
+            // Heavy overhead chopping cleave
+            offY += p * 0.12 - p * p * 0.24; offZ -= p * 0.22; rotX -= p * 1.35; rotZ += p * 0.45;
+          } else if (aType === 'karambit') {
+            // Curved hooking claw slash
+            offX -= p * 0.34; offZ -= p * 0.18; rotY += p * 0.95; rotZ -= p * 1.1;
+          } else if (aType === 'mantis') {
+            // Ultra-fast rapid double flourish
+            const p2 = Math.sin((pl.knifeSwing / 0.34) * Math.PI * 2);
+            offX -= p * 0.26; offZ -= p * 0.24; rotZ += p2 * 1.4; rotY += p * 0.7;
+          } else if (aType === 'kunai') {
+            // Forward ninja thrust + spin
+            offZ -= p * 0.34; rotX -= p * 0.55; rotZ += p * 2.2;
+          } else {
+            // Butterfly / Flip / Kitchen crisp slash
+            offX -= p * 0.28; offZ -= p * 0.22; rotX -= p * 0.55; rotY += p * 0.65;
+          }
+        }
+        // Inspect / Trick & Equip Flourish
+        const trickP = pl.inspectTimer > 0 ? (1 - pl.inspectTimer / 1.15) : (pl.equipAnim > 0 ? (1 - pl.equipAnim / 0.55) : 0);
+        if (trickP > 0) {
+          const s1 = Math.sin(trickP * Math.PI);
+          if (aType === 'butterfly') {
+            // Вращение и трюки (multi-axis balisong twirl!)
+            offX -= s1 * 0.10; offY += s1 * 0.08;
+            rotX += Math.sin(trickP * Math.PI * 4) * 0.75;
+            rotY += trickP * Math.PI * 2;
+            rotZ += Math.sin(trickP * Math.PI * 3) * 0.95;
+          } else if (aType === 'flip') {
+            // Флип и вращение
+            offY += s1 * 0.07; rotX -= trickP * Math.PI * 2; rotZ += s1 * 0.55;
+          } else if (aType === 'karambit') {
+            // Хват и вращение на кольце
+            offX -= s1 * 0.12; offY += s1 * 0.06; rotZ -= trickP * Math.PI * 4;
+          } else if (aType === 'kukri') {
+            // Рубящее вращение
+            offX -= s1 * 0.08; rotX -= s1 * 0.85; rotY += Math.sin(trickP * Math.PI * 2) * 0.65;
+          } else if (aType === 'mantis') {
+            // Быстрые кибер-движения
+            offX -= s1 * 0.11; offY += Math.sin(trickP * Math.PI * 4) * 0.05;
+            rotY += trickP * Math.PI * 4; rotZ += Math.sin(trickP * Math.PI * 4) * 0.8;
+          } else if (aType === 'kunai') {
+            // Бросок-подброс и вращение
+            offY += s1 * 0.14; offZ -= s1 * 0.09; rotX += trickP * Math.PI * 4;
+          } else {
+            // Кухонный — аккуратный осмотр клинка
+            offX -= s1 * 0.09; rotY += s1 * 0.75; rotZ += s1 * 0.35;
+          }
+        }
+      } else if (pl.slot === 'grenade') {
+        // Live idle breathing + Molotov lighter flicker sway + throw windup!
+        offY += Math.sin(timeSec * 3.0) * 0.008;
+        if (pl.grenadeThrowAnim > 0) {
+          const tp = Math.sin((pl.grenadeThrowAnim / 0.42) * Math.PI);
+          offY += tp * 0.14; offZ -= tp * 0.25; rotX -= tp * 0.95;
+        }
+        if (pl.inspectTimer > 0) {
+          const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
+          offX -= ip * 0.09; rotY += ip * 0.72; rotZ += ip * 0.28;
+        }
+      } else if (pl.inspectTimer > 0) {
+        const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
+        offX -= ip * 0.08; offY += ip * 0.04; rotY += ip * 0.68; rotZ -= ip * 0.22;
+      }
+
       Mat4.fromTRS(matFp, eye[0], eye[1], eye[2], 0, pl.yaw, 0, 1, 1, 1);
       Mat4.fromTRS(matFpRot, 0, 0, 0, effPitch, 0, 0, 1, 1, 1);
       Mat4.multiply(matFp, matFp, matFpRot);
-      Mat4.fromTRS(
-        matChild,
-        bobX + adsShiftX - knifeAnim * 0.28,
-        -bobY + adsShiftY + reloadDip,
-        pl.recoilKick - knifeAnim * 0.22,
-        pl.recoilKick * 1.4 - (pl.reloading ? 0.45 : 0) - knifeAnim * 0.5,
-        knifeAnim * 0.6,
-        pl.reloading ? 0.35 : 0,
-        1, 1, 1
-      );
+      Mat4.fromTRS(matChild, offX, offY, offZ, rotX, rotY, rotZ, 1, 1, 1);
       Mat4.multiply(matTemp, matFp, matChild);
       renderer.drawMesh(fp.mesh, matTemp, fp.rainbow ? 2 : 0, fp.accent);
 
-      if (pl.muzzleTimer > 0 && pl.slot !== 'knife') {
-        Mat4.fromTRS(matChild, 0.22 + adsShiftX, -0.16 + adsShiftY, -1.25, 0, 0, timeSec * 30, 0.9, 0.9, 1.1);
+      if (pl.muzzleTimer > 0 && pl.slot !== 'knife' && pl.slot !== 'grenade') {
+        Mat4.fromTRS(matChild, 0.22 + adsShiftX, -0.16 + adsShiftY, -1.25, 0, 0, timeSec * 30, 0.95, 0.95, 1.15);
         Mat4.multiply(matTemp, matFp, matChild);
         renderer.drawMesh(commonProps.muzzleFlash, matTemp);
       }
@@ -1130,12 +1451,8 @@ window.AceStrikeGame = (function () {
     if (!active) return;
     const renderer = ensureRendererAssets();
     if (!renderer) return;
-    if (subMode === 'lobby') {
-      renderLobby(renderer, dt, timeSec);
-    } else {
-      updateMatch(dt, timeSec);
-      renderMatch(renderer, dt, timeSec);
-    }
+    if (subMode === 'lobby') renderLobby(renderer, dt, timeSec);
+    else { updateMatch(dt, timeSec); renderMatch(renderer, dt, timeSec); }
   }
 
   /* ==================== RADAR MINIMAP & DYNAMIC HUD ==================== */
@@ -1144,8 +1461,7 @@ window.AceStrikeGame = (function () {
     const s = Math.ceil(matchTimeLeft);
     if (s === lastClockSec) return;
     lastClockSec = s;
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
+    const m = Math.floor(s / 60), rem = s % 60;
     const el = $('asScoreTimer');
     if (el) el.textContent = `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
   }
@@ -1154,7 +1470,7 @@ window.AceStrikeGame = (function () {
     const ch = $('asCrosshair');
     const as = getAsState();
     const wDef = Data.getWeaponById(getActiveWeaponId());
-    const showScope = pl.alive && pl.ads && wDef.type === 'sniper' && pl.slot !== 'knife';
+    const showScope = pl.alive && pl.ads && wDef.type === 'sniper' && pl.slot !== 'knife' && pl.slot !== 'grenade';
     const scopeEl = $('asSniperScope');
     if (scopeEl) scopeEl.classList.toggle('hidden', !showScope);
     if (ch) {
@@ -1169,17 +1485,16 @@ window.AceStrikeGame = (function () {
       hm.classList.toggle('is-hs', pl.hitmarkerHead);
     }
     const dmgVig = $('asDamageVignette');
-    if (dmgVig) {
-      dmgVig.style.opacity = pl.hitFlash > 0 ? String(Math.min(0.85, pl.hitFlash * 2.4)) : '0';
-    }
+    if (dmgVig) dmgVig.style.opacity = pl.hitFlash > 0 ? String(Math.min(0.85, pl.hitFlash * 2.4)) : '0';
+    const flOv = $('asFlashOverlay');
+    if (flOv) flOv.style.opacity = pl.blindFlash > 0 ? String(Math.min(0.92, pl.blindFlash)) : '0';
   }
 
   function drawRadarMinimap() {
     const canvas = $('asRadarCanvas');
     if (!canvas || !curMap) return;
     const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
-    const S = curMap.size;
+    const W = canvas.width, H = canvas.height, S = curMap.size;
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(11, 19, 38, 0.88)';
     ctx.fillRect(0, 0, W, H);
@@ -1188,7 +1503,6 @@ window.AceStrikeGame = (function () {
     const toY = wz => ((wz + S) / (S * 2)) * H;
     const scale = W / (S * 2);
 
-    // Draw walls & crates
     ctx.fillStyle = 'rgba(148, 163, 184, 0.36)';
     for (let i = 0; i < curMap.colliders.length; i++) {
       const b = curMap.colliders[i];
@@ -1196,31 +1510,30 @@ window.AceStrikeGame = (function () {
       ctx.fillRect(toX(b.minX), toY(b.minZ), Math.max(2, (b.maxX - b.minX) * scale), Math.max(2, (b.maxZ - b.minZ) * scale));
     }
 
-    // Bots
+    // Smoke & Fire on radar!
+    smokeZones.forEach(sm => {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+      ctx.beginPath(); ctx.arc(toX(sm.x), toY(sm.z), sm.radius * scale, 0, Math.PI * 2); ctx.fill();
+    });
+    fireZones.forEach(fz => {
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.55)';
+      ctx.beginPath(); ctx.arc(toX(fz.x), toY(fz.z), fz.radius * scale, 0, Math.PI * 2); ctx.fill();
+    });
+
     for (let i = 0; i < bots.length; i++) {
       const b = bots[i];
       if (!b.alive) continue;
       ctx.fillStyle = b.team === 'blue' ? '#38BDF8' : '#EF4444';
-      ctx.beginPath();
-      ctx.arc(toX(b.x), toY(b.z), 3.1, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(toX(b.x), toY(b.z), 3.1, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Player view cone + white arrow
     const px = toX(pl.x), py = toY(pl.z);
     const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
     const ang = Math.atan2(fz, fx);
     ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.arc(px, py, 16, ang - 0.45, ang + 0.45);
-    ctx.closePath();
-    ctx.fill();
-
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 16, ang - 0.45, ang + 0.45); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill();
   }
 
   function updateMatchHudValues() {
@@ -1231,13 +1544,19 @@ window.AceStrikeGame = (function () {
     if ($('asArmorVal')) $('asArmorVal').textContent = String(Math.ceil(pl.armor));
     if ($('asHpFill')) $('asHpFill').style.width = Math.max(0, Math.min(100, pl.hp)) + '%';
     if ($('asArmorFill')) $('asArmorFill').style.width = Math.max(0, Math.min(100, pl.armor)) + '%';
-    if ($('asGrenadeCount')) $('asGrenadeCount').textContent = String(pl.grenadesLeft);
+
+    const gDef = Data.getGrenadeById(pl.activeGrenade);
+    const gCnt = pl.matchGrenades[gDef.id] || 0;
+    if ($('asGrenadeCount')) $('asGrenadeCount').textContent = `${gDef.short[0]}:${gCnt}`;
 
     const ammoMain = $('asAmmoCurrent');
     const ammoRes = $('asAmmoReserve');
     if (pl.slot === 'knife') {
       if (ammoMain) ammoMain.textContent = '∞';
-      if (ammoRes) ammoRes.textContent = 'НОЖ';
+      if (ammoRes) ammoRes.textContent = Data.getKnifeById(as.equippedKnife).name;
+    } else if (pl.slot === 'grenade') {
+      if (ammoMain) ammoMain.textContent = String(gCnt);
+      if (ammoRes) ammoRes.textContent = gDef.short;
     } else if (pl.reloading) {
       if (ammoMain) ammoMain.textContent = '...';
       if (ammoRes) ammoRes.textContent = 'ПЕРЕЗ.';
@@ -1248,11 +1567,16 @@ window.AceStrikeGame = (function () {
 
     const pDef = Data.getWeaponById(as.equippedPrimary);
     const sDef = Data.getWeaponById(as.equippedSecondary);
+    const kDef = Data.getKnifeById(as.equippedKnife);
     if ($('asSlot1Name')) $('asSlot1Name').textContent = pDef.name;
     if ($('asSlot2Name')) $('asSlot2Name').textContent = sDef.name;
+    if ($('asSlot3Name')) $('asSlot3Name').textContent = kDef.name;
+    if ($('asSlot4Name')) $('asSlot4Name').textContent = `${gDef.short} (${gCnt})`;
     if ($('btnAsSlot1')) $('btnAsSlot1').classList.toggle('active', pl.slot === 'primary');
     if ($('btnAsSlot2')) $('btnAsSlot2').classList.toggle('active', pl.slot === 'secondary');
     if ($('btnAsSlot3')) $('btnAsSlot3').classList.toggle('active', pl.slot === 'knife');
+    if ($('btnAsSlot4')) $('btnAsSlot4').classList.toggle('active', pl.slot === 'grenade');
+    if ($('btnAsGrenade')) $('btnAsGrenade').classList.toggle('active', pl.slot === 'grenade');
     if ($('btnAsScope')) $('btnAsScope').classList.toggle('active', pl.ads);
     if ($('btnAsCrouch')) $('btnAsCrouch').classList.toggle('active', pl.crouch);
   }
@@ -1319,19 +1643,19 @@ window.AceStrikeGame = (function () {
     updateLobbyHud();
 
     if (activeModal === 'inventory') {
-      if (titleEl) titleEl.textContent = 'Инвентарь';
+      if (titleEl) titleEl.textContent = 'Инвентарь — 23 Оружия • 7 Ножей • 4 Гранаты';
       if (iconEl) iconEl.innerHTML = window.GameIcons.get('caseBox');
       renderInventoryModal(body);
     } else if (activeModal === 'skins') {
-      if (titleEl) titleEl.textContent = 'Скины';
+      if (titleEl) titleEl.textContent = 'Скины — Бойцы, Пушки, Ножи и Гранаты';
       if (iconEl) iconEl.innerHTML = window.GameIcons.get('skinShirt');
       renderSkinsModal(body);
     } else if (activeModal === 'cases') {
-      if (titleEl) titleEl.textContent = 'Кейсы';
+      if (titleEl) titleEl.textContent = 'Кейсы AceStrike';
       if (iconEl) iconEl.innerHTML = window.GameIcons.get('caseBox');
       renderCasesModal(body);
     } else if (activeModal === 'shop') {
-      if (titleEl) titleEl.textContent = 'Магазин';
+      if (titleEl) titleEl.textContent = 'Магазин AceStrike';
       if (iconEl) iconEl.innerHTML = window.GameIcons.get('shop');
       renderShopModal(body);
     } else if (activeModal === 'settings') {
@@ -1349,43 +1673,62 @@ window.AceStrikeGame = (function () {
     }
   }
 
-  /* 1. INVENTORY MODAL (Matches Reference Screenshot!) */
+  /* 1. INVENTORY MODAL (23 Weapons w/ Category Filters, 7 Knives, 4 CS2 Grenades, Weapon Skins) */
   function renderInventoryModal(body) {
     const as = getAsState();
     const tabs = [
-      { id: 'weapons', label: 'Оружие', icon: 'rifle' },
-      { id: 'skins', label: 'Скины', icon: 'skinShirt' },
-      { id: 'grenades', label: 'Гранаты', icon: 'grenade' },
-      { id: 'other', label: 'Прочее', icon: 'settings' }
+      { id: 'weapons', label: 'Оружие (23)', icon: 'rifle' },
+      { id: 'knives', label: 'Ножи (7)', icon: 'knife' },
+      { id: 'grenades', label: 'Гранаты (4)', icon: 'grenade' },
+      { id: 'skins', label: 'Скины', icon: 'skinShirt' }
     ];
 
-    let gridHtml = '';
+    let centerHtml = '';
     let detailHtml = '';
 
     if (invTab === 'weapons') {
+      const filters = [
+        { id: 'all', label: 'Все (23)' },
+        { id: 'pistols', label: 'Пистолеты (7)' },
+        { id: 'rifles', label: 'Винтовки (7)' },
+        { id: 'snipers', label: 'Снайп. (2)' },
+        { id: 'smg', label: 'ПП (3)' },
+        { id: 'heavy', label: 'Тяж./RPG (4)' }
+      ];
+      const filtered = invWeaponFilter === 'all'
+        ? Data.WEAPONS
+        : Data.WEAPONS.filter(w => w.category === invWeaponFilter);
+      if (!filtered.some(w => w.id === invSelectedWeapon) && filtered.length) {
+        invSelectedWeapon = filtered[0].id;
+      }
       const selW = Data.getWeaponById(invSelectedWeapon);
       const selSkinId = getWeaponSkinFor(selW.id);
       const owned = as.ownedWeapons.includes(selW.id);
       const isEq = as.equippedPrimary === selW.id || as.equippedSecondary === selW.id;
 
-      gridHtml = `<div class="as-item-grid">${Data.WEAPONS.map(w => {
-        const wOwned = as.ownedWeapons.includes(w.id);
-        const wEq = as.equippedPrimary === w.id || as.equippedSecondary === w.id;
-        const skId = wOwned ? getWeaponSkinFor(w.id) : w.defaultSkin;
-        const rar = Data.RARITIES[w.rarity] || Data.RARITIES.common;
-        return `<button class="as-grid-card ${w.id === selW.id ? 'selected' : ''} ${!wOwned ? 'locked' : ''}" data-inv-wpn="${w.id}" style="--rar-col:${rar.color}">
-          ${wEq ? '<span class="as-card-tag">В БОЮ</span>' : !wOwned ? `<span class="as-card-tag is-price">${fmt(w.costCoins)}</span>` : ''}
-          <div class="as-card-art">${Data.getWeaponSvg(w.id, skId)}</div>
-          <div class="as-card-name">${w.name}</div>
-        </button>`;
-      }).join('')}</div>`;
+      centerHtml = `
+        <div class="as-filter-row">
+          ${filters.map(f => `<button class="as-filter-pill ${invWeaponFilter === f.id ? 'active' : ''}" data-wpn-flt="${f.id}">${f.label}</button>`).join('')}
+        </div>
+        <div class="as-item-grid">${filtered.map(w => {
+          const wOwned = as.ownedWeapons.includes(w.id);
+          const wEq = as.equippedPrimary === w.id || as.equippedSecondary === w.id;
+          const skId = wOwned ? getWeaponSkinFor(w.id) : w.defaultSkin;
+          const rar = Data.RARITIES[w.rarity] || Data.RARITIES.common;
+          return `<button class="as-grid-card ${w.id === selW.id ? 'selected' : ''} ${!wOwned ? 'locked' : ''}" data-inv-wpn="${w.id}" style="--rar-col:${rar.color}">
+            ${wEq ? '<span class="as-card-tag">В БОЮ</span>' : !wOwned ? `<span class="as-card-tag is-price">${fmt(w.costCoins)}</span>` : ''}
+            <div class="as-card-art">${Data.getWeaponSvg(w.id, skId)}</div>
+            <div class="as-card-name">${w.name}</div>
+          </button>`;
+        }).join('')}</div>`;
 
       const rpmPct = Math.min(100, Math.round((selW.rpm / 900) * 100));
-      const dmgPct = Math.min(100, Math.round((selW.damage / 110) * 100));
+      const dmgPct = Math.min(100, Math.round((selW.damage / 135) * 100));
       detailHtml = `<div class="as-detail-panel">
         <div class="as-detail-title">${selW.name}</div>
-        <div class="as-detail-sub">${selW.slot === 'primary' ? 'Основное оружие' : 'Пистолет'} • Скин: ${Data.getSkinById(selSkinId).name}</div>
+        <div class="as-detail-sub">${selW.slot === 'primary' ? 'Основное' : 'Пистолет'} • Скин: ${Data.getSkinById(selSkinId).name}</div>
         <div class="as-detail-preview">${Data.getWeaponSvg(selW.id, selSkinId)}</div>
+        <div class="as-detail-desc">${selW.desc}</div>
         <div class="as-stats-list">
           <div class="as-stat-row"><span>Урон</span><div class="as-stat-bar"><div style="width:${dmgPct}%"></div></div></div>
           <div class="as-stat-row"><span>Скорострельность</span><div class="as-stat-bar"><div style="width:${rpmPct}%"></div></div></div>
@@ -1393,20 +1736,81 @@ window.AceStrikeGame = (function () {
           <div class="as-stat-row"><span>Дальность</span><div class="as-stat-bar"><div style="width:${selW.range}%"></div></div></div>
         </div>
         <button id="btnAsInvAction" class="as-primary-cta ${isEq ? 'is-equipped' : ''}">
-          ${isEq ? 'Экипировано' : owned ? 'Экипировать' : `Купить за ${fmt(selW.costCoins)} монет`}
+          ${isEq ? 'Экипировано' : owned ? 'Экипировать' : selW.costCoins > 0 ? `Купить за ${fmt(selW.costCoins)} мон.` : `Купить за ${selW.costGems} крист.`}
         </button>
       </div>`;
-    } else if (invTab === 'skins') {
+    } else if (invTab === 'knives') {
+      const selK = Data.getKnifeById(invSelectedKnife);
+      const selFinId = getKnifeFinishFor(selK.id);
+      const owned = as.ownedKnives.includes(selK.id);
+      const isEq = as.equippedKnife === selK.id;
+
+      centerHtml = `<div class="as-item-grid">${Data.KNIVES.map(k => {
+        const kOwned = as.ownedKnives.includes(k.id);
+        const kEq = as.equippedKnife === k.id;
+        const finId = kOwned ? getKnifeFinishFor(k.id) : k.defaultFinish;
+        const rar = Data.RARITIES[k.rarity] || Data.RARITIES.common;
+        return `<button class="as-grid-card ${k.id === selK.id ? 'selected' : ''} ${!kOwned ? 'locked' : ''}" data-inv-knf="${k.id}" style="--rar-col:${rar.color}">
+          ${kEq ? '<span class="as-card-tag">В БОЮ</span>' : !kOwned ? `<span class="as-card-tag is-price">${k.costCoins > 0 ? fmt(k.costCoins) : k.costGems + ' кр.'}</span>` : ''}
+          <div class="as-card-art">${Data.getKnifeSvg(k.id, finId)}</div>
+          <div class="as-card-name">${k.name}</div>
+        </button>`;
+      }).join('')}</div>`;
+
+      detailHtml = `<div class="as-detail-panel">
+        <div class="as-detail-title">${selK.name}</div>
+        <div class="as-detail-sub">${selK.animLabel}</div>
+        <div class="as-detail-preview">${Data.getKnifeSvg(selK.id, selFinId)}</div>
+        <div class="as-detail-desc">${selK.desc}<br><small style="color:#7DD3FC">Скин: ${Data.getKnifeFinishById(selFinId).name} • Кнопка «Трюк» в бою!</small></div>
+        <div class="as-stats-list">
+          <div class="as-stat-row"><span>Урон</span><div class="as-stat-bar"><div style="width:${Math.min(100, selK.damage)}%"></div></div></div>
+          <div class="as-stat-row"><span>Скорость</span><div class="as-stat-bar"><div style="width:${Math.round((0.55 - selK.speed) * 380)}%"></div></div></div>
+        </div>
+        <button id="btnAsInvKnifeAction" class="as-primary-cta ${isEq ? 'is-equipped' : ''}">
+          ${isEq ? 'Экипировано' : owned ? 'Выбрать нож' : selK.costCoins > 0 ? `Купить за ${fmt(selK.costCoins)} мон.` : `Купить за ${selK.costGems} крист.`}
+        </button>
+      </div>`;
+    } else if (invTab === 'grenades') {
+      const selG = Data.getGrenadeById(invSelectedGrenade);
+      const gSkin = getGrenadeSkinFor(selG.id);
+      const stock = (as.grenadeStocks && as.grenadeStocks[selG.id]) || 0;
+      const isEq = as.equippedGrenade === selG.id;
+
+      centerHtml = `<div class="as-item-grid">${Data.GRENADES.map(g => {
+        const gSk = getGrenadeSkinFor(g.id);
+        const cnt = (as.grenadeStocks && as.grenadeStocks[g.id]) || 0;
+        const rar = Data.RARITIES[g.rarity] || Data.RARITIES.common;
+        return `<button class="as-grid-card ${g.id === selG.id ? 'selected' : ''}" data-inv-grd="${g.id}" style="--rar-col:${rar.color}">
+          <span class="as-card-tag ${as.equippedGrenade === g.id ? '' : 'is-price'}">${as.equippedGrenade === g.id ? 'АКТИВНА' : cnt + ' шт.'}</span>
+          <div class="as-card-art is-char">${Data.getGrenadeSvg(g.id, gSk)}</div>
+          <div class="as-card-name">${g.name}</div>
+        </button>`;
+      }).join('')}</div>`;
+
+      detailHtml = `<div class="as-detail-panel">
+        <div class="as-detail-title">${selG.name}</div>
+        <div class="as-detail-sub">В наличии: ${stock} шт. • Скин: ${Data.getGrenadeSkinById(gSkin).name}</div>
+        <div class="as-detail-preview">${Data.getGrenadeSvg(selG.id, gSkin)}</div>
+        <div class="as-grip-notes">
+          <div><b>Модель:</b> ${selG.silhouette}</div>
+          <div><b>Хват от 1-го лица:</b> ${selG.grip}</div>
+        </div>
+        <div class="as-btn-pair">
+          <button id="btnAsEquipGrd" class="as-primary-cta ${isEq ? 'is-equipped' : ''}">${isEq ? 'Стартовая' : 'Взять в слот 4'}</button>
+          <button id="btnAsBuyGrdStock" class="as-sec-btn">+3 шт. (${selG.costRefill} м.)</button>
+        </div>
+      </div>`;
+    } else {
       const selSk = Data.getSkinById(invSelectedSkin);
       const owned = as.ownedWeaponSkins.includes(selSk.id);
       const curW = Data.getWeaponById(as.equippedPrimary);
       const isApplied = getWeaponSkinFor(curW.id) === selSk.id;
 
-      gridHtml = `<div class="as-item-grid">${Data.WEAPON_SKINS.map(sk => {
+      centerHtml = `<div class="as-item-grid">${Data.WEAPON_SKINS.map(sk => {
         const sOwned = as.ownedWeaponSkins.includes(sk.id);
         const rar = Data.RARITIES[sk.rarity] || Data.RARITIES.common;
         return `<button class="as-grid-card ${sk.id === selSk.id ? 'selected' : ''} ${!sOwned ? 'locked' : ''}" data-inv-skin="${sk.id}" style="--rar-col:${rar.color}">
-          ${sOwned ? '' : `<span class="as-card-tag is-price">${sk.costGems > 0 && sk.costCoins === 0 ? sk.costGems + ' крист.' : fmt(sk.costCoins)}</span>`}
+          ${sOwned ? '' : `<span class="as-card-tag is-price">${sk.costCoins > 0 ? fmt(sk.costCoins) : sk.costGems + ' кр.'}</span>`}
           <div class="as-card-art">${Data.getWeaponSvg(curW.id, sk.id)}</div>
           <div class="as-card-name">${sk.name}</div>
         </button>`;
@@ -1418,34 +1822,8 @@ window.AceStrikeGame = (function () {
         <div class="as-detail-preview">${Data.getWeaponSvg(curW.id, selSk.id)}</div>
         <div class="as-detail-desc">Редкость: <b style="color:${Data.RARITIES[selSk.rarity].color}">${Data.RARITIES[selSk.rarity].label}</b></div>
         <button id="btnAsInvSkinAction" class="as-primary-cta ${isApplied ? 'is-equipped' : ''}">
-          ${isApplied ? 'Надето на ' + curW.name : owned ? 'Надеть на ' + curW.name : selSk.costCoins > 0 ? `Купить за ${fmt(selSk.costCoins)} монет` : `Купить за ${selSk.costGems} крист.`}
+          ${isApplied ? 'Надето на ' + curW.name : owned ? 'Надеть на ' + curW.name : selSk.costCoins > 0 ? `Купить за ${fmt(selSk.costCoins)} мон.` : `Купить за ${selSk.costGems} крист.`}
         </button>
-      </div>`;
-    } else if (invTab === 'grenades') {
-      gridHtml = `<div class="as-simple-cards">
-        <div class="as-gear-card">
-          <div class="as-gear-ic">${window.GameIcons.get('grenade')}</div>
-          <strong>Осколочная граната (HE)</strong>
-          <p>В наличии: <b>${as.grenades || 0} шт.</b> • Взрыв по площади до 115 урона</p>
-          <button id="btnAsBuyGrenade" class="as-primary-cta">Купить +3 шт. (450 монет)</button>
-        </div>
-      </div>`;
-      detailHtml = `<div class="as-detail-panel">
-        <div class="as-detail-title">Тактические Гранаты</div>
-        <div class="as-detail-desc">Используй кнопку гранаты в бою, чтобы выбивать врагов из-за ящиков на Пыльной Цитадели!</div>
-      </div>`;
-    } else {
-      gridHtml = `<div class="as-simple-cards">
-        <div class="as-gear-card">
-          <div class="as-gear-ic">${window.GameIcons.get('armorVest')}</div>
-          <strong>Профиль бойца AceStrike</strong>
-          <p>Убийств: <b>${as.kills || 0}</b> • Смертей: <b>${as.deaths || 0}</b> • Побед: <b>${as.wins || 0}</b></p>
-          <p>Статус VIP: <b>${as.vip ? 'АКТИВЕН (x2 монеты)' : 'Не активен'}</b></p>
-        </div>
-      </div>`;
-      detailHtml = `<div class="as-detail-panel">
-        <div class="as-detail-title">Арсенал открыт</div>
-        <div class="as-detail-desc">Оружия: ${as.ownedWeapons.length}/${Data.WEAPONS.length}<br>Скинов: ${as.ownedWeaponSkins.length}/${Data.WEAPON_SKINS.length}<br>Бойцов: ${as.ownedChars.length}/${Data.CHARACTER_SKINS.length}</div>
       </div>`;
     }
 
@@ -1456,44 +1834,83 @@ window.AceStrikeGame = (function () {
           <span>${t.label}</span>
         </button>`).join('')}
       </div>
-      <div class="as-center-col">${gridHtml}</div>
+      <div class="as-center-col">${centerHtml}</div>
       ${detailHtml}
     </div>`;
 
-    body.querySelectorAll('[data-inv-tab]').forEach(btn => {
-      btn.addEventListener('click', () => { window.GameAudio.playClick(); invTab = btn.dataset.invTab; renderSubModal(); });
-    });
-    body.querySelectorAll('[data-inv-wpn]').forEach(btn => {
-      btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedWeapon = btn.dataset.invWpn; renderSubModal(); });
-    });
-    body.querySelectorAll('[data-inv-skin]').forEach(btn => {
-      btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedSkin = btn.dataset.invSkin; renderSubModal(); });
-    });
+    body.querySelectorAll('[data-inv-tab]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invTab = btn.dataset.invTab; renderSubModal(); }));
+    body.querySelectorAll('[data-wpn-flt]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invWeaponFilter = btn.dataset.wpnFlt; renderSubModal(); }));
+    body.querySelectorAll('[data-inv-wpn]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedWeapon = btn.dataset.invWpn; renderSubModal(); }));
+    body.querySelectorAll('[data-inv-knf]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedKnife = btn.dataset.invKnf; renderSubModal(); }));
+    body.querySelectorAll('[data-inv-grd]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedGrenade = btn.dataset.invGrd; renderSubModal(); }));
+    body.querySelectorAll('[data-inv-skin]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedSkin = btn.dataset.invSkin; renderSubModal(); }));
 
     const actBtn = $('btnAsInvAction');
     if (actBtn) {
       actBtn.addEventListener('click', () => {
         const w = Data.getWeaponById(invSelectedWeapon);
         if (as.ownedWeapons.includes(w.id)) {
-          if (w.slot === 'primary') as.equippedPrimary = w.id;
-          else as.equippedSecondary = w.id;
+          if (w.slot === 'primary') as.equippedPrimary = w.id; else as.equippedSecondary = w.id;
           window.GameAudio.playMount();
           hostApi.showToast(`Экипировано: ${w.name}`, 'gold');
-        } else if (as.coins >= w.costCoins) {
-          as.coins -= w.costCoins;
-          as.ownedWeapons.push(w.id);
-          if (w.slot === 'primary') as.equippedPrimary = w.id;
-          else as.equippedSecondary = w.id;
-          window.GameAudio.playCoin();
-          hostApi.showToast(`Куплено и экипировано: ${w.name}!`, 'gold');
+        } else if (w.costCoins > 0) {
+          if (as.coins < w.costCoins) { hostApi.showToast('Недостаточно монет AceStrike!', 'violet'); return; }
+          as.coins -= w.costCoins; as.ownedWeapons.push(w.id);
+          if (w.slot === 'primary') as.equippedPrimary = w.id; else as.equippedSecondary = w.id;
+          window.GameAudio.playCoin(); hostApi.showToast(`Куплено и экипировано: ${w.name}!`, 'gold');
         } else {
-          hostApi.showToast('Недостаточно монет AceStrike!', 'violet');
-          return;
+          if (as.gems < w.costGems) { hostApi.showToast('Недостаточно кристаллов!', 'violet'); return; }
+          as.gems -= w.costGems; as.ownedWeapons.push(w.id);
+          if (w.slot === 'primary') as.equippedPrimary = w.id; else as.equippedSecondary = w.id;
+          window.GameAudio.playCoin(); hostApi.showToast(`Куплено: ${w.name}!`, 'gold');
         }
+        lobbyHeroKey = ''; fpCache = {}; hostApi.scheduleSave(); renderSubModal();
+      });
+    }
+
+    const knfBtn = $('btnAsInvKnifeAction');
+    if (knfBtn) {
+      knfBtn.addEventListener('click', () => {
+        const k = Data.getKnifeById(invSelectedKnife);
+        if (as.ownedKnives.includes(k.id)) {
+          as.equippedKnife = k.id;
+          window.GameAudio.playKnifeTrick();
+          hostApi.showToast(`Выбран нож: ${k.name}`, 'gold');
+        } else if (k.costCoins > 0) {
+          if (as.coins < k.costCoins) { hostApi.showToast('Недостаточно монет!', 'violet'); return; }
+          as.coins -= k.costCoins; as.ownedKnives.push(k.id); as.equippedKnife = k.id;
+          window.GameAudio.playHatch(true); hostApi.showToast(`Куплен нож «${k.name}»!`, 'gold');
+        } else {
+          if (as.gems < k.costGems) { hostApi.showToast('Недостаточно кристаллов!', 'violet'); return; }
+          as.gems -= k.costGems; as.ownedKnives.push(k.id); as.equippedKnife = k.id;
+          window.GameAudio.playHatch(true); hostApi.showToast(`Куплен нож «${k.name}»!`, 'gold');
+        }
+        fpCache = {}; hostApi.scheduleSave(); renderSubModal();
+      });
+    }
+
+    const eqGrd = $('btnAsEquipGrd');
+    if (eqGrd) {
+      eqGrd.addEventListener('click', () => {
+        as.equippedGrenade = invSelectedGrenade;
+        pl.activeGrenade = invSelectedGrenade;
+        window.GameAudio.playMount();
         hostApi.scheduleSave();
+        hostApi.showToast(`Активная граната: ${Data.getGrenadeById(invSelectedGrenade).name}`, 'gold');
         renderSubModal();
       });
     }
+    const buyGrd = $('btnAsBuyGrdStock');
+    if (buyGrd) {
+      buyGrd.addEventListener('click', () => {
+        const g = Data.getGrenadeById(invSelectedGrenade);
+        if (as.coins < g.costRefill) { hostApi.showToast(`Нужно ${g.costRefill} монет!`, 'violet'); return; }
+        as.coins -= g.costRefill;
+        as.grenadeStocks[g.id] = (as.grenadeStocks[g.id] || 0) + 3;
+        window.GameAudio.playCoin(); hostApi.scheduleSave(); renderSubModal();
+      });
+    }
+
     const skinAct = $('btnAsInvSkinAction');
     if (skinAct) {
       skinAct.addEventListener('click', () => {
@@ -1509,63 +1926,47 @@ window.AceStrikeGame = (function () {
           }
           as.ownedWeaponSkins.push(sk.id);
           window.GameAudio.playCoin();
-        } else {
-          window.GameAudio.playMount();
-        }
+        } else window.GameAudio.playMount();
         as.weaponSkinMap[curW] = sk.id;
-        fpCache = {};
-        hostApi.scheduleSave();
+        fpCache = {}; lobbyHeroKey = ''; hostApi.scheduleSave();
         hostApi.showToast(`Скин «${sk.name}» установлен!`, 'gold');
-        renderSubModal();
-      });
-    }
-    const buyGren = $('btnAsBuyGrenade');
-    if (buyGren) {
-      buyGren.addEventListener('click', () => {
-        if (as.coins < 450) { hostApi.showToast('Нужно 450 монет!', 'violet'); return; }
-        as.coins -= 450;
-        as.grenades = (as.grenades || 0) + 3;
-        window.GameAudio.playCoin();
-        hostApi.scheduleSave();
         renderSubModal();
       });
     }
   }
 
-  /* 2. SKINS MODAL (Characters, Weapons, Gloves, Knives — Matches Reference Screenshot!) */
+  /* 2. SKINS MODAL (Characters, Weapon Skins, 7-Knife Finishes, 4-Grenade Skins, Gloves!) */
   function renderSkinsModal(body) {
     const as = getAsState();
     const tabs = [
       { id: 'chars', label: 'Персонаж', icon: 'friends' },
       { id: 'weapons', label: 'Оружие', icon: 'rifle' },
-      { id: 'gloves', label: 'Перчатки', icon: 'climb' },
-      { id: 'knives', label: 'Нож', icon: 'knife' }
+      { id: 'knives', label: 'Скины ножей', icon: 'knife' },
+      { id: 'grenades', label: 'Скины гранат', icon: 'grenade' },
+      { id: 'gloves', label: 'Перчатки', icon: 'climb' }
     ];
 
-    let list = [];
-    let ownedArr = [];
-    let equippedId = '';
+    let list = [], ownedArr = [], equippedId = '', switcherHtml = '';
     if (skinsTab === 'chars') {
-      list = Data.CHARACTER_SKINS;
-      ownedArr = as.ownedChars;
-      equippedId = as.equippedChar;
+      list = Data.CHARACTER_SKINS; ownedArr = as.ownedChars; equippedId = as.equippedChar;
     } else if (skinsTab === 'weapons') {
-      list = Data.WEAPON_SKINS;
-      ownedArr = as.ownedWeaponSkins;
-      equippedId = getWeaponSkinFor(as.equippedPrimary);
-    } else if (skinsTab === 'gloves') {
-      list = Data.GLOVE_SKINS;
-      ownedArr = as.ownedGloves;
-      equippedId = as.equippedGlove;
+      list = Data.WEAPON_SKINS; ownedArr = as.ownedWeaponSkins; equippedId = getWeaponSkinFor(as.equippedPrimary);
+    } else if (skinsTab === 'knives') {
+      list = Data.KNIFE_FINISHES; ownedArr = as.ownedKnifeFinishes;
+      if (!Data.KNIVES.some(k => k.id === skinsPreviewKnife)) skinsPreviewKnife = as.equippedKnife;
+      equippedId = getKnifeFinishFor(skinsPreviewKnife);
+      switcherHtml = `<div class="as-filter-row">${Data.KNIVES.map(k => `
+        <button class="as-filter-pill ${skinsPreviewKnife === k.id ? 'active' : ''}" data-sk-knf="${k.id}">${k.name}</button>`).join('')}</div>`;
+    } else if (skinsTab === 'grenades') {
+      list = Data.GRENADE_SKINS; ownedArr = as.ownedGrenadeSkins;
+      equippedId = getGrenadeSkinFor(skinsPreviewGrenade);
+      switcherHtml = `<div class="as-filter-row">${Data.GRENADES.map(g => `
+        <button class="as-filter-pill ${skinsPreviewGrenade === g.id ? 'active' : ''}" data-sk-grd="${g.id}">${g.name}</button>`).join('')}</div>`;
     } else {
-      list = Data.KNIFE_SKINS;
-      ownedArr = as.ownedKnives;
-      equippedId = as.equippedKnife;
+      list = Data.GLOVE_SKINS; ownedArr = as.ownedGloves; equippedId = as.equippedGlove;
     }
 
-    if (!list.some(it => it.id === skinsSelectedId)) {
-      skinsSelectedId = equippedId || list[0].id;
-    }
+    if (!list.some(it => it.id === skinsSelectedId)) skinsSelectedId = equippedId || list[0].id;
     const sel = list.find(it => it.id === skinsSelectedId) || list[0];
     const isOwned = ownedArr.includes(sel.id);
     const isEq = equippedId === sel.id;
@@ -1573,27 +1974,38 @@ window.AceStrikeGame = (function () {
     const getArt = it => {
       if (skinsTab === 'chars') return Data.getCharSvg(it.id);
       if (skinsTab === 'weapons') return Data.getWeaponSvg(as.equippedPrimary, it.id);
-      if (skinsTab === 'gloves') return Data.getGloveSvg(it.id);
-      return Data.getKnifeSvg(it.id);
+      if (skinsTab === 'knives') return Data.getKnifeSvg(skinsPreviewKnife, it.id);
+      if (skinsTab === 'grenades') return Data.getGrenadeSvg(skinsPreviewGrenade, it.id);
+      return Data.getGloveSvg(it.id);
     };
 
-    const gridHtml = `<div class="as-item-grid">${list.map(it => {
+    const gridHtml = `${switcherHtml}<div class="as-item-grid">${list.map(it => {
       const ow = ownedArr.includes(it.id);
       const rar = Data.RARITIES[it.rarity] || Data.RARITIES.common;
       return `<button class="as-grid-card ${it.id === sel.id ? 'selected' : ''} ${!ow ? 'locked' : ''}" data-skin-id="${it.id}" style="--rar-col:${rar.color}">
-        ${equippedId === it.id ? '<span class="as-card-tag">ВЫБРАНО</span>' : !ow ? `<span class="as-card-tag is-price">${it.costCoins > 0 ? fmt(it.costCoins) : it.costGems + ' крист.'}</span>` : ''}
-        <div class="as-card-art ${skinsTab === 'chars' ? 'is-char' : ''}">${getArt(it)}</div>
+        ${equippedId === it.id ? '<span class="as-card-tag">ВЫБРАНО</span>' : !ow ? `<span class="as-card-tag is-price">${it.costCoins > 0 ? fmt(it.costCoins) : it.costGems + ' кр.'}</span>` : ''}
+        <div class="as-card-art ${skinsTab === 'chars' || skinsTab === 'grenades' ? 'is-char' : ''}">${getArt(it)}</div>
         <div class="as-card-name">${it.name}</div>
       </button>`;
     }).join('')}</div>`;
 
     const rarSel = Data.RARITIES[sel.rarity] || Data.RARITIES.common;
+    const all4Preview = skinsTab === 'grenades'
+      ? `<div class="as-grd-quad">${Data.GRENADES.map(g => `<div class="as-grd-mini" title="${g.name}">${Data.getGrenadeSvg(g.id, sel.id)}<span>${g.short}</span></div>`).join('')}</div>`
+      : '';
+    const subLabel = skinsTab === 'knives'
+      ? `${rarSel.label} • На нож: ${Data.getKnifeById(skinsPreviewKnife).name}`
+      : skinsTab === 'grenades'
+      ? `${rarSel.label} • Скин на все 4 гранаты`
+      : rarSel.label;
+
     const detailHtml = `<div class="as-detail-panel">
       <div class="as-detail-title">${sel.name}</div>
-      <div class="as-detail-sub" style="color:${rarSel.color}">${rarSel.label}</div>
+      <div class="as-detail-sub" style="color:${rarSel.color}">${subLabel}</div>
       <div class="as-detail-preview ${skinsTab === 'chars' ? 'is-char-big' : ''}">${getArt(sel)}</div>
+      ${all4Preview}
       <button id="btnAsSkinSelect" class="as-primary-cta ${isEq ? 'is-equipped' : ''}">
-        ${isEq ? 'Выбрано' : isOwned ? 'Выбрать' : sel.costCoins > 0 ? `Купить (${fmt(sel.costCoins)} мон.)` : `Купить (${sel.costGems} крист.)`}
+        ${isEq ? 'Выбрано' : isOwned ? (skinsTab === 'grenades' ? 'Применить на все 4 гранаты' : 'Выбрать') : sel.costCoins > 0 ? `Купить (${fmt(sel.costCoins)} мон.)` : `Купить (${sel.costGems} крист.)`}
       </button>
     </div>`;
 
@@ -1608,12 +2020,11 @@ window.AceStrikeGame = (function () {
       ${detailHtml}
     </div>`;
 
-    body.querySelectorAll('[data-skins-tab]').forEach(btn => {
-      btn.addEventListener('click', () => { window.GameAudio.playClick(); skinsTab = btn.dataset.skinsTab; renderSubModal(); });
-    });
-    body.querySelectorAll('[data-skin-id]').forEach(btn => {
-      btn.addEventListener('click', () => { window.GameAudio.playClick(); skinsSelectedId = btn.dataset.skinId; renderSubModal(); });
-    });
+    body.querySelectorAll('[data-skins-tab]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); skinsTab = btn.dataset.skinsTab; renderSubModal(); }));
+    body.querySelectorAll('[data-skin-id]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); skinsSelectedId = btn.dataset.skinId; renderSubModal(); }));
+    body.querySelectorAll('[data-sk-knf]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); skinsPreviewKnife = btn.dataset.skKnf; renderSubModal(); }));
+    body.querySelectorAll('[data-sk-grd]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); skinsPreviewGrenade = btn.dataset.skGrd; renderSubModal(); }));
+
     const selBtn = $('btnAsSkinSelect');
     if (selBtn) {
       selBtn.addEventListener('click', () => {
@@ -1627,23 +2038,23 @@ window.AceStrikeGame = (function () {
           }
           ownedArr.push(sel.id);
           window.GameAudio.playCoin();
-        } else {
-          window.GameAudio.playMount();
-        }
+        } else window.GameAudio.playMount();
+
         if (skinsTab === 'chars') as.equippedChar = sel.id;
         else if (skinsTab === 'weapons') as.weaponSkinMap[as.equippedPrimary] = sel.id;
-        else if (skinsTab === 'gloves') as.equippedGlove = sel.id;
-        else as.equippedKnife = sel.id;
-        fpCache = {};
-        lobbyHeroKey = '';
-        hostApi.scheduleSave();
+        else if (skinsTab === 'knives') as.knifeFinishMap[skinsPreviewKnife] = sel.id;
+        else if (skinsTab === 'grenades') {
+          ['he', 'flash', 'smoke', 'molotov'].forEach(gid => { as.grenadeSkinMap[gid] = sel.id; });
+        } else as.equippedGlove = sel.id;
+
+        fpCache = {}; lobbyHeroKey = ''; hostApi.scheduleSave();
         hostApi.showToast(`Установлено: ${sel.name}`, 'gold');
         renderSubModal();
       });
     }
   }
 
-  /* 3. CASES MODAL + ANIMATED ROULETTE + REVEAL ("Вы получили: АК-47 | Ночной Дым") */
+  /* 3. CASES MODAL + ANIMATED ROULETTE + REVEAL */
   function rollCaseDrop(caseDef) {
     const total = caseDef.pool.reduce((acc, it) => acc + it.weight, 0);
     let r = Math.random() * total;
@@ -1658,11 +2069,7 @@ window.AceStrikeGame = (function () {
     if (drop.type === 'skin') {
       const w = Data.getWeaponById(drop.weaponId);
       const s = Data.getSkinById(drop.skinId);
-      return {
-        title: `${w.name} | ${s.name}`,
-        art: Data.getWeaponSvg(w.id, s.id),
-        rarity: drop.rarity || s.rarity
-      };
+      return { title: `${w.name} | ${s.name}`, art: Data.getWeaponSvg(w.id, s.id), rarity: drop.rarity || s.rarity };
     }
     if (drop.type === 'char') {
       const c = Data.getCharById(drop.charId);
@@ -1670,7 +2077,12 @@ window.AceStrikeGame = (function () {
     }
     if (drop.type === 'knife') {
       const k = Data.getKnifeById(drop.knifeId);
-      return { title: `Нож | ${k.name}`, art: Data.getKnifeSvg(k.id), rarity: drop.rarity || k.rarity };
+      const f = Data.getKnifeFinishById(drop.finishId || k.defaultFinish);
+      return { title: `${k.name} | ${f.name}`, art: Data.getKnifeSvg(k.id, f.id), rarity: drop.rarity || k.rarity };
+    }
+    if (drop.type === 'grenadeSkin') {
+      const gs = Data.getGrenadeSkinById(drop.grenadeSkinId);
+      return { title: `Гранаты | ${gs.name}`, art: Data.getGrenadeSvg('he', gs.id), rarity: drop.rarity || gs.rarity };
     }
     return { title: drop.label || '1 600 монет', art: window.GameIcons.get('coin'), rarity: 'epic' };
   }
@@ -1680,33 +2092,31 @@ window.AceStrikeGame = (function () {
     let extraMsg = '';
     if (drop.type === 'skin') {
       if (!as.ownedWeapons.includes(drop.weaponId)) as.ownedWeapons.push(drop.weaponId);
-      if (!as.ownedWeaponSkins.includes(drop.skinId)) {
-        as.ownedWeaponSkins.push(drop.skinId);
-      } else {
-        as.coins += 900;
-        extraMsg = ' (Дубликат: +900 монет)';
-      }
+      if (!as.ownedWeaponSkins.includes(drop.skinId)) as.ownedWeaponSkins.push(drop.skinId);
+      else { as.coins += 900; extraMsg = ' (Дубликат: +900 монет)'; }
       as.weaponSkinMap[drop.weaponId] = drop.skinId;
-      as.equippedPrimary = Data.getWeaponById(drop.weaponId).slot === 'primary' ? drop.weaponId : as.equippedPrimary;
-      fpCache = {};
-      lobbyHeroKey = '';
+      const wDef = Data.getWeaponById(drop.weaponId);
+      if (wDef.slot === 'primary') as.equippedPrimary = wDef.id; else as.equippedSecondary = wDef.id;
+      fpCache = {}; lobbyHeroKey = '';
     } else if (drop.type === 'char') {
-      if (!as.ownedChars.includes(drop.charId)) {
-        as.ownedChars.push(drop.charId);
-      } else {
-        as.coins += 1200;
-        extraMsg = ' (Дубликат: +1 200 монет)';
-      }
+      if (!as.ownedChars.includes(drop.charId)) as.ownedChars.push(drop.charId);
+      else { as.coins += 1200; extraMsg = ' (Дубликат: +1 200 монет)'; }
       as.equippedChar = drop.charId;
       lobbyHeroKey = '';
     } else if (drop.type === 'knife') {
-      if (!as.ownedKnives.includes(drop.knifeId)) {
-        as.ownedKnives.push(drop.knifeId);
-      } else {
-        as.gems += 20;
-        extraMsg = ' (Дубликат: +20 крист.)';
-      }
-      as.equippedKnife = drop.knifeId;
+      const k = Data.getKnifeById(drop.knifeId);
+      const fId = drop.finishId || k.defaultFinish;
+      const hadKnife = as.ownedKnives.includes(k.id);
+      if (!hadKnife) as.ownedKnives.push(k.id);
+      if (!as.ownedKnifeFinishes.includes(fId)) as.ownedKnifeFinishes.push(fId);
+      else if (hadKnife) { as.gems += 22; extraMsg = ' (Дубликат: +22 крист.)'; }
+      as.equippedKnife = k.id;
+      as.knifeFinishMap[k.id] = fId;
+      fpCache = {};
+    } else if (drop.type === 'grenadeSkin') {
+      if (!as.ownedGrenadeSkins.includes(drop.grenadeSkinId)) as.ownedGrenadeSkins.push(drop.grenadeSkinId);
+      else { as.coins += 1000; extraMsg = ' (Дубликат: +1 000 монет)'; }
+      ['he', 'flash', 'smoke', 'molotov'].forEach(gid => { as.grenadeSkinMap[gid] = drop.grenadeSkinId; });
       fpCache = {};
     } else if (drop.type === 'coins') {
       as.coins += (drop.amount || 1600);
@@ -1749,7 +2159,6 @@ window.AceStrikeGame = (function () {
       strip.style.transform = 'translateX(0px)';
       strip.innerHTML = items.join('');
 
-      // Play roulette tick sounds
       let tick = 0;
       const tickInt = setInterval(() => {
         tick++;
@@ -1797,7 +2206,7 @@ window.AceStrikeGame = (function () {
   function renderCasesModal(body) {
     const cDef = Data.getCaseById(selectedCaseId);
     body.innerHTML = `<div class="as-cases-layout">
-      <div class="as-cases-row">
+      <div class="as-cases-row as-cases-four">
         ${Data.CASES.map(c => `
           <button class="as-case-card ${c.id === cDef.id ? 'selected' : ''}" data-case-id="${c.id}" style="--case-col:${c.accent}">
             <div class="as-case-card-title">${c.name}</div>
@@ -1834,7 +2243,7 @@ window.AceStrikeGame = (function () {
     if (openBtn) openBtn.addEventListener('click', openSelectedCase);
   }
 
-  /* 4. SHOP MODAL (Matches Reference Screenshot — Currency, Skins, Bundles, VIP Premium) */
+  /* 4. SHOP MODAL */
   function renderShopModal(body) {
     const as = getAsState();
     const tabs = [
@@ -1848,10 +2257,10 @@ window.AceStrikeGame = (function () {
     if (shopTab === 'currency') {
       const canDaily = Date.now() - (as.lastDailyBonusTs || 0) > 12 * 3600 * 1000;
       const packs = [
-        { id: 'pack_1k', amount: 1500, label: '1 500 монет', priceTxt: '10 Айсиков', aisikiCost: 10, gemsBonus: 10 },
-        { id: 'pack_5k', amount: 5000, label: '5 000 монет', priceTxt: '30 Айсиков', aisikiCost: 30, gemsBonus: 35 },
-        { id: 'pack_15k', amount: 15000, label: '15 000 монет', priceTxt: '75 Айсиков', aisikiCost: 75, gemsBonus: 90 },
-        { id: 'pack_50k', amount: 50000, label: '50 000 монет', priceTxt: '200 Айсиков', aisikiCost: 200, gemsBonus: 250 }
+        { id: 'pack_1k', label: '1 500 монет', priceTxt: '10 Айсиков', gemsBonus: 10 },
+        { id: 'pack_5k', label: '5 000 монет', priceTxt: '30 Айсиков', gemsBonus: 35 },
+        { id: 'pack_15k', label: '15 000 монет', priceTxt: '75 Айсиков', gemsBonus: 90 },
+        { id: 'pack_50k', label: '50 000 монет', priceTxt: '200 Айсиков', gemsBonus: 250 }
       ];
       contentHtml = `<div class="as-shop-banner">
         <div>
@@ -1870,10 +2279,10 @@ window.AceStrikeGame = (function () {
       </div>`;
     } else if (shopTab === 'skins') {
       const featured = [
-        { id: 'ak47|night_smoke', title: 'AK-47 | Ночной Дым', art: Data.getWeaponSvg('ak47', 'night_smoke'), costGems: 35 },
-        { id: 'awp|gold_dragon', title: 'AWP | Золотой Охотник', art: Data.getWeaponSvg('awp', 'gold_dragon'), costGems: 55 },
-        { id: 'char|neon_cyber', title: 'Боец | Кибер Неон', art: Data.getCharSvg('neon_cyber'), costGems: 95 },
-        { id: 'knife|knf_cyber', title: 'Нож | Кибер Клинок', art: Data.getKnifeSvg('knf_cyber'), costGems: 80 }
+        { id: 'knife|knf_karambit|crimson_fade', title: 'Керамбит | Багровый', art: Data.getKnifeSvg('knf_karambit', 'crimson_fade'), costGems: 48 },
+        { id: 'knife|knf_mantis|neon_plasma', title: 'Мантис | Неон Плазма', art: Data.getKnifeSvg('knf_mantis', 'neon_plasma'), costGems: 80 },
+        { id: 'grd|grd_galaxy', title: '4 Гранаты | Галактика', art: Data.getGrenadeSvg('molotov', 'grd_galaxy'), costGems: 38 },
+        { id: 'wpn|rpg7|gold_dragon', title: 'RPG-7 | Золотой Охотник', art: Data.getWeaponSvg('rpg7', 'gold_dragon'), costGems: 55 }
       ];
       contentHtml = `<div class="as-shop-cards-grid">${featured.map(f => `
         <div class="as-shop-card">
@@ -1885,16 +2294,16 @@ window.AceStrikeGame = (function () {
     } else if (shopTab === 'bundles') {
       contentHtml = `<div class="as-shop-cards-grid">
         <div class="as-shop-card">
-          <div class="as-shop-item-art">${Data.getWeaponSvg('awp', 'gold_dragon')}</div>
-          <div class="as-shop-amt">Набор Снайпера</div>
-          <div class="as-shop-sub">AWP + Deagle + 5 гранат</div>
-          <button class="as-shop-buy-btn" data-buy-bundle="sniper">5 500 монет</button>
+          <div class="as-shop-item-art">${Data.getKnifeSvg('knf_kunai', 'azure_pulse')}</div>
+          <div class="as-shop-amt">Набор Ниндзя</div>
+          <div class="as-shop-sub">Кунай + USP-S + 4х5 гранат</div>
+          <button class="as-shop-buy-btn" data-buy-bundle="ninja">4 800 монет</button>
         </div>
         <div class="as-shop-card">
-          <div class="as-shop-item-art">${Data.getWeaponSvg('ak47', 'night_smoke')}</div>
-          <div class="as-shop-amt">Штурм Элита</div>
-          <div class="as-shop-sub">AK-47 + Ночной Дым + Алый Призрак</div>
-          <button class="as-shop-buy-btn" data-buy-bundle="assault">7 200 монет</button>
+          <div class="as-shop-item-art">${Data.getWeaponSvg('glauncher', 'crimson_fury')}</div>
+          <div class="as-shop-amt">Тяжёлый Штурм</div>
+          <div class="as-shop-sub">Гранатомёт + XM1014 + Алый Дракон</div>
+          <button class="as-shop-buy-btn" data-buy-bundle="heavy">6 900 монет</button>
         </div>
       </div>`;
     } else {
@@ -1918,117 +2327,84 @@ window.AceStrikeGame = (function () {
       <div class="as-shop-main">${contentHtml}</div>
     </div>`;
 
-    body.querySelectorAll('[data-shop-tab]').forEach(btn => {
-      btn.addEventListener('click', () => { window.GameAudio.playClick(); shopTab = btn.dataset.shopTab; renderSubModal(); });
-    });
-
+    body.querySelectorAll('[data-shop-tab]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); shopTab = btn.dataset.shopTab; renderSubModal(); }));
     const dailyBtn = $('btnAsClaimDaily');
     if (dailyBtn) {
       dailyBtn.addEventListener('click', () => {
         if (Date.now() - (as.lastDailyBonusTs || 0) <= 12 * 3600 * 1000) return;
         as.lastDailyBonusTs = Date.now();
-        as.coins += 1500;
-        as.gems += 15;
-        window.GameAudio.playHatch(true);
-        hostApi.saveNow();
+        as.coins += 1500; as.gems += 15;
+        window.GameAudio.playHatch(true); hostApi.saveNow();
         hostApi.showToast('Получено +1 500 монет и +15 кристаллов!', 'gold');
         renderSubModal();
       });
     }
-
     body.querySelectorAll('[data-buy-pack]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const map = {
-          pack_1k: { c: 1500, g: 10, a: 10 },
-          pack_5k: { c: 5000, g: 35, a: 30 },
-          pack_15k: { c: 15000, g: 90, a: 75 },
-          pack_50k: { c: 50000, g: 250, a: 200 }
-        };
+        const map = { pack_1k: { c: 1500, g: 10, a: 10 }, pack_5k: { c: 5000, g: 35, a: 30 }, pack_15k: { c: 15000, g: 90, a: 75 }, pack_50k: { c: 50000, g: 250, a: 200 } };
         const p = map[btn.dataset.buyPack];
-        if (!p) return;
-        if (!hostApi.spendAisiki(p.a)) {
-          hostApi.showToast(`Нужно ${p.a} Айсиков!`, 'violet');
-          return;
-        }
-        as.coins += p.c;
-        as.gems += p.g;
-        window.GameAudio.playCoin();
-        hostApi.saveNow();
+        if (!p || !hostApi.spendAisiki(p.a)) { hostApi.showToast(`Нужно ${p ? p.a : 10} Айсиков!`, 'violet'); return; }
+        as.coins += p.c; as.gems += p.g;
+        window.GameAudio.playCoin(); hostApi.saveNow();
         hostApi.showToast(`Начислено +${fmt(p.c)} монет и +${p.g} крист.!`, 'gold');
         renderSubModal();
       });
     });
-
     body.querySelectorAll('[data-buy-feat]').forEach(btn => {
       btn.addEventListener('click', () => {
         const val = btn.dataset.buyFeat;
-        const costs = { 'ak47|night_smoke': 35, 'awp|gold_dragon': 55, 'char|neon_cyber': 95, 'knife|knf_cyber': 80 };
+        const costs = { 'knife|knf_karambit|crimson_fade': 48, 'knife|knf_mantis|neon_plasma': 80, 'grd|grd_galaxy': 38, 'wpn|rpg7|gold_dragon': 55 };
         const cost = costs[val] || 50;
         if (as.gems < cost) { hostApi.showToast('Недостаточно кристаллов!', 'violet'); return; }
         as.gems -= cost;
-        if (val === 'ak47|night_smoke') {
-          if (!as.ownedWeapons.includes('ak47')) as.ownedWeapons.push('ak47');
-          if (!as.ownedWeaponSkins.includes('night_smoke')) as.ownedWeaponSkins.push('night_smoke');
-          as.weaponSkinMap.ak47 = 'night_smoke';
-          as.equippedPrimary = 'ak47';
-        } else if (val === 'awp|gold_dragon') {
-          if (!as.ownedWeapons.includes('awp')) as.ownedWeapons.push('awp');
-          if (!as.ownedWeaponSkins.includes('gold_dragon')) as.ownedWeaponSkins.push('gold_dragon');
-          as.weaponSkinMap.awp = 'gold_dragon';
-          as.equippedPrimary = 'awp';
-        } else if (val === 'char|neon_cyber') {
-          if (!as.ownedChars.includes('neon_cyber')) as.ownedChars.push('neon_cyber');
-          as.equippedChar = 'neon_cyber';
-        } else if (val === 'knife|knf_cyber') {
-          if (!as.ownedKnives.includes('knf_cyber')) as.ownedKnives.push('knf_cyber');
-          as.equippedKnife = 'knf_cyber';
+        const parts = val.split('|');
+        if (parts[0] === 'knife') {
+          if (!as.ownedKnives.includes(parts[1])) as.ownedKnives.push(parts[1]);
+          if (!as.ownedKnifeFinishes.includes(parts[2])) as.ownedKnifeFinishes.push(parts[2]);
+          as.equippedKnife = parts[1]; as.knifeFinishMap[parts[1]] = parts[2];
+        } else if (parts[0] === 'grd') {
+          if (!as.ownedGrenadeSkins.includes(parts[1])) as.ownedGrenadeSkins.push(parts[1]);
+          ['he', 'flash', 'smoke', 'molotov'].forEach(g => { as.grenadeSkinMap[g] = parts[1]; });
+        } else if (parts[0] === 'wpn') {
+          if (!as.ownedWeapons.includes(parts[1])) as.ownedWeapons.push(parts[1]);
+          if (!as.ownedWeaponSkins.includes(parts[2])) as.ownedWeaponSkins.push(parts[2]);
+          as.equippedPrimary = parts[1]; as.weaponSkinMap[parts[1]] = parts[2];
         }
-        fpCache = {};
-        lobbyHeroKey = '';
-        window.GameAudio.playHatch(true);
-        hostApi.saveNow();
-        hostApi.showToast('Товар куплен и экипирован!', 'gold');
+        fpCache = {}; lobbyHeroKey = '';
+        window.GameAudio.playHatch(true); hostApi.saveNow();
+        hostApi.showToast('Куплено и экипировано!', 'gold');
         renderSubModal();
       });
     });
-
     body.querySelectorAll('[data-buy-bundle]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const isSniper = btn.dataset.buyBundle === 'sniper';
-        const cost = isSniper ? 5500 : 7200;
+        const isNinja = btn.dataset.buyBundle === 'ninja';
+        const cost = isNinja ? 4800 : 6900;
         if (as.coins < cost) { hostApi.showToast('Недостаточно монет!', 'violet'); return; }
         as.coins -= cost;
-        if (isSniper) {
-          ['awp', 'deagle'].forEach(w => { if (!as.ownedWeapons.includes(w)) as.ownedWeapons.push(w); });
-          as.grenades = (as.grenades || 0) + 5;
-          as.equippedPrimary = 'awp';
-          as.equippedSecondary = 'deagle';
+        if (isNinja) {
+          if (!as.ownedKnives.includes('knf_kunai')) as.ownedKnives.push('knf_kunai');
+          if (!as.ownedWeapons.includes('usps')) as.ownedWeapons.push('usps');
+          as.equippedKnife = 'knf_kunai'; as.equippedSecondary = 'usps';
+          ['he', 'flash', 'smoke', 'molotov'].forEach(g => { as.grenadeStocks[g] = (as.grenadeStocks[g] || 0) + 5; });
         } else {
-          if (!as.ownedWeapons.includes('ak47')) as.ownedWeapons.push('ak47');
-          if (!as.ownedWeaponSkins.includes('night_smoke')) as.ownedWeaponSkins.push('night_smoke');
-          if (!as.ownedChars.includes('crimson_shadow')) as.ownedChars.push('crimson_shadow');
-          as.weaponSkinMap.ak47 = 'night_smoke';
-          as.equippedPrimary = 'ak47';
-          as.equippedChar = 'crimson_shadow';
+          ['glauncher', 'xm1014'].forEach(w => { if (!as.ownedWeapons.includes(w)) as.ownedWeapons.push(w); });
+          if (!as.ownedGrenadeSkins.includes('grd_crimson')) as.ownedGrenadeSkins.push('grd_crimson');
+          as.equippedPrimary = 'glauncher';
+          ['he', 'flash', 'smoke', 'molotov'].forEach(g => { as.grenadeSkinMap[g] = 'grd_crimson'; });
         }
-        fpCache = {};
-        lobbyHeroKey = '';
-        window.GameAudio.playHatch(true);
-        hostApi.saveNow();
+        fpCache = {}; lobbyHeroKey = '';
+        window.GameAudio.playHatch(true); hostApi.saveNow();
         hostApi.showToast('Набор успешно приобретён!', 'gold');
         renderSubModal();
       });
     });
-
     const vipBtn = $('btnAsBuyVip');
     if (vipBtn && !as.vip) {
       vipBtn.addEventListener('click', () => {
         if (as.gems < 90) { hostApi.showToast('Нужно 90 кристаллов!', 'violet'); return; }
-        as.gems -= 90;
-        as.vip = true;
-        as.gems += 20;
-        window.GameAudio.playHatch(true);
-        hostApi.saveNow();
+        as.gems -= 90; as.vip = true; as.gems += 20;
+        window.GameAudio.playHatch(true); hostApi.saveNow();
         hostApi.showToast('VIP статус AceStrike активирован!', 'gold');
         renderSubModal();
       });
@@ -2060,21 +2436,9 @@ window.AceStrikeGame = (function () {
       </div>
     </div>`;
 
-    $('asOptSens').addEventListener('input', e => {
-      as.settings.sensitivity = parseFloat(e.target.value) || 1.0;
-      hostApi.scheduleSave();
-    });
-    $('asOptAutoFire').addEventListener('change', e => {
-      as.settings.autoFire = !!e.target.checked;
-      hostApi.scheduleSave();
-    });
-    body.querySelectorAll('[data-ch-col]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        as.settings.crosshairColor = btn.dataset.chCol;
-        hostApi.scheduleSave();
-        renderSubModal();
-      });
-    });
+    $('asOptSens').addEventListener('input', e => { as.settings.sensitivity = parseFloat(e.target.value) || 1.0; hostApi.scheduleSave(); });
+    $('asOptAutoFire').addEventListener('change', e => { as.settings.autoFire = !!e.target.checked; hostApi.scheduleSave(); });
+    body.querySelectorAll('[data-ch-col]').forEach(btn => btn.addEventListener('click', () => { as.settings.crosshairColor = btn.dataset.chCol; hostApi.scheduleSave(); renderSubModal(); }));
     $('btnAsOpenHudEd').addEventListener('click', () => {
       closeSubModal();
       if (subMode !== 'match') startMatch();
@@ -2115,7 +2479,6 @@ window.AceStrikeGame = (function () {
 
   /* ==================== INPUT BINDINGS ==================== */
   function bindInputs() {
-    // Lobby Navigation Buttons (matches reference screenshot!)
     $('btnAsPlay').addEventListener('click', () => { window.GameAudio.unlock(); window.GameAudio.playClick(); startMatch(); });
     $('btnAsShop').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('shop'); });
     $('btnAsInventory').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('inventory'); });
@@ -2131,16 +2494,14 @@ window.AceStrikeGame = (function () {
       const as = getAsState();
       const idx = Data.MAPS.findIndex(m => m.id === as.selectedMap);
       as.selectedMap = Data.MAPS[(idx + 1) % Data.MAPS.length].id;
-      hostApi.scheduleSave();
-      updateLobbyHud();
+      hostApi.scheduleSave(); updateLobbyHud();
     });
     $('btnAsCycleMode').addEventListener('click', () => {
       window.GameAudio.playClick();
       const as = getAsState();
       const idx = Data.MODES.findIndex(m => m.id === as.selectedMode);
       as.selectedMode = Data.MODES[(idx + 1) % Data.MODES.length].id;
-      hostApi.scheduleSave();
-      updateLobbyHud();
+      hostApi.scheduleSave(); updateLobbyHud();
     });
 
     $('btnAsSubClose').addEventListener('click', () => { window.GameAudio.playClick(); closeSubModal(); });
@@ -2152,26 +2513,27 @@ window.AceStrikeGame = (function () {
       renderSubModal();
     });
 
-    // Lobby 3D Hero Rotation Touch
     const lobbyTouch = $('asLobbyTouch');
     if (lobbyTouch) {
       lobbyTouch.addEventListener('pointerdown', e => {
         if (subMode !== 'lobby' || activeModal) return;
-        lobbyDrag.active = true;
-        lobbyDrag.id = e.pointerId;
-        lobbyDrag.lastX = e.clientX;
+        lobbyDrag.active = true; lobbyDrag.id = e.pointerId; lobbyDrag.lastX = e.clientX;
       });
     }
 
-    // Match HUD Buttons
     $('btnAsPause').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('pause'); });
     $('btnAsSlot1').addEventListener('click', () => switchSlot('primary'));
     $('btnAsSlot2').addEventListener('click', () => switchSlot('secondary'));
     $('btnAsSlot3').addEventListener('click', () => switchSlot('knife'));
+    if ($('btnAsSlot4')) $('btnAsSlot4').addEventListener('click', () => switchSlot('grenade'));
+    if ($('btnAsInspect')) $('btnAsInspect').addEventListener('click', () => triggerInspect());
     $('btnAsReload').addEventListener('click', () => startReload());
-    $('btnAsGrenade').addEventListener('click', () => throwGrenade());
+    $('btnAsGrenade').addEventListener('click', () => {
+      if (pl.slot !== 'grenade') switchSlot('grenade');
+      else cycleActiveGrenade();
+    });
     $('btnAsScope').addEventListener('click', () => {
-      if (pl.slot === 'knife') return;
+      if (pl.slot === 'knife' || pl.slot === 'grenade') return;
       pl.ads = !pl.ads;
       window.GameAudio.playClick();
       updateMatchHudValues();
@@ -2183,94 +2545,72 @@ window.AceStrikeGame = (function () {
     });
     $('btnAsJump').addEventListener('pointerdown', e => {
       e.preventDefault();
-      if (pl.onGround && pl.alive) {
-        pl.vy = 8.8;
-        pl.onGround = false;
-        pl.crouch = false;
-      }
+      if (pl.onGround && pl.alive) { pl.vy = 8.8; pl.onGround = false; pl.crouch = false; }
     });
 
-    // Fire Button (supports holding to spray AND dragging finger while firing to aim!)
     const btnFire = $('btnAsFire');
     if (btnFire) {
       btnFire.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        e.stopPropagation();
-        fireHold.active = true;
-        fireHold.id = e.pointerId;
-        fireHold.lastX = e.clientX;
-        fireHold.lastY = e.clientY;
+        e.preventDefault(); e.stopPropagation();
+        fireHold.active = true; fireHold.id = e.pointerId;
+        fireHold.lastX = e.clientX; fireHold.lastY = e.clientY;
         firePlayerWeapon();
       });
     }
 
-    // Match Left Virtual Joystick
     const joyZone = $('asJoystickZone');
     const joyKnob = $('asJoystickKnob');
     const setJoyFromPoint = (cx, cy) => {
       const rect = joyZone.getBoundingClientRect();
-      const ox = rect.left + rect.width * 0.5;
-      const oy = rect.top + rect.height * 0.5;
+      const ox = rect.left + rect.width * 0.5, oy = rect.top + rect.height * 0.5;
       const maxR = rect.width * 0.38;
       let dx = cx - ox, dy = cy - oy;
       const d = Math.hypot(dx, dy);
       if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      joy.dx = dx / maxR;
-      joy.dy = dy / maxR;
+      joy.dx = dx / maxR; joy.dy = dy / maxR;
       if (joyKnob) joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
     };
     if (joyZone) {
       joyZone.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        joy.active = true;
-        joy.id = e.pointerId;
+        e.preventDefault(); joy.active = true; joy.id = e.pointerId;
         setJoyFromPoint(e.clientX, e.clientY);
       });
     }
 
-    // Match Camera Look Touch Layer
     const lookLayer = $('asTouchLayer');
     if (lookLayer) {
       lookLayer.addEventListener('pointerdown', e => {
         if (subMode !== 'match' || activeModal) return;
-        lookDrag.active = true;
-        lookDrag.id = e.pointerId;
-        lookDrag.lastX = e.clientX;
-        lookDrag.lastY = e.clientY;
+        lookDrag.active = true; lookDrag.id = e.pointerId;
+        lookDrag.lastX = e.clientX; lookDrag.lastY = e.clientY;
       });
     }
 
-    // Global Pointer Move / Up
     window.addEventListener('pointermove', e => {
       if (!active) return;
       if (lobbyDrag.active && e.pointerId === lobbyDrag.id) {
         lobbyYaw += (e.clientX - lobbyDrag.lastX) * 0.011;
         lobbyDrag.lastX = e.clientX;
       }
-      if (joy.active && e.pointerId === joy.id) {
-        setJoyFromPoint(e.clientX, e.clientY);
-      }
+      if (joy.active && e.pointerId === joy.id) setJoyFromPoint(e.clientX, e.clientY);
       const as = getAsState();
       const sens = ((as.settings && as.settings.sensitivity) || 1.0) * (pl.ads ? 0.0024 : 0.0052);
       if (lookDrag.active && e.pointerId === lookDrag.id) {
         pl.yaw -= (e.clientX - lookDrag.lastX) * sens;
         pl.pitch = Math.max(-1.18, Math.min(1.18, pl.pitch - (e.clientY - lookDrag.lastY) * sens));
-        lookDrag.lastX = e.clientX;
-        lookDrag.lastY = e.clientY;
+        lookDrag.lastX = e.clientX; lookDrag.lastY = e.clientY;
       }
       if (fireHold.active && e.pointerId === fireHold.id) {
         pl.yaw -= (e.clientX - fireHold.lastX) * sens;
         pl.pitch = Math.max(-1.18, Math.min(1.18, pl.pitch - (e.clientY - fireHold.lastY) * sens));
-        fireHold.lastX = e.clientX;
-        fireHold.lastY = e.clientY;
+        fireHold.lastX = e.clientX; fireHold.lastY = e.clientY;
       }
     });
 
     const endPtr = e => {
       if (lobbyDrag.active && e.pointerId === lobbyDrag.id) lobbyDrag.active = false;
       if (joy.active && e.pointerId === joy.id) {
-        joy.active = false;
-        joy.dx = 0; joy.dy = 0;
+        joy.active = false; joy.dx = 0; joy.dy = 0;
         if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
       }
       if (lookDrag.active && e.pointerId === lookDrag.id) lookDrag.active = false;
@@ -2279,60 +2619,40 @@ window.AceStrikeGame = (function () {
     window.addEventListener('pointerup', endPtr);
     window.addEventListener('pointercancel', endPtr);
 
-    // Keyboard Support
     window.addEventListener('keydown', e => {
       if (!active || subMode !== 'match') return;
       keys[e.code] = true;
       if (e.code === 'KeyR') startReload();
-      if (e.code === 'KeyG') throwGrenade();
+      if (e.code === 'KeyF') triggerInspect();
+      if (e.code === 'KeyG') { if (pl.slot !== 'grenade') switchSlot('grenade'); else cycleActiveGrenade(); }
       if (e.code === 'Digit1') switchSlot('primary');
       if (e.code === 'Digit2') switchSlot('secondary');
       if (e.code === 'Digit3') switchSlot('knife');
+      if (e.code === 'Digit4') switchSlot('grenade');
       if (e.code === 'Space' && pl.onGround && pl.alive) { pl.vy = 8.8; pl.onGround = false; }
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
   }
 
   /* ==================== PUBLIC MODULE API ==================== */
-  function init(api) {
-    hostApi = api;
-    bindInputs();
-  }
+  function init(api) { hostApi = api; bindInputs(); }
 
   function start() {
-    active = true;
-    subMode = 'lobby';
-    activeModal = null;
-    ensureRendererAssets();
-    syncScreenVisibility();
-    updateLobbyHud();
+    active = true; subMode = 'lobby'; activeModal = null;
+    ensureRendererAssets(); syncScreenVisibility(); updateLobbyHud();
   }
 
   function stop() {
-    active = false;
-    fireHold.active = false;
-    joy.active = false;
-    lookDrag.active = false;
-    lobbyDrag.active = false;
-    closeSubModal();
-    syncScreenVisibility();
+    active = false; fireHold.active = false; joy.active = false;
+    lookDrag.active = false; lobbyDrag.active = false;
+    closeSubModal(); syncScreenVisibility();
   }
 
   function handleBack() {
     if (!active) return false;
-    if (pendingReveal) {
-      $('asCaseRevealOverlay').classList.add('hidden');
-      pendingReveal = null;
-      return true;
-    }
-    if (activeModal) {
-      closeSubModal();
-      return true;
-    }
-    if (subMode === 'match') {
-      openSubModal('pause');
-      return true;
-    }
+    if (pendingReveal) { $('asCaseRevealOverlay').classList.add('hidden'); pendingReveal = null; return true; }
+    if (activeModal) { closeSubModal(); return true; }
+    if (subMode === 'match') { openSubModal('pause'); return true; }
     return false;
   }
 
@@ -2344,16 +2664,7 @@ window.AceStrikeGame = (function () {
 
   return {
     createDefaultState: Data.createDefaultState,
-    init,
-    start,
-    stop,
-    updateAndRender,
-    handleBack,
-    updateHud,
-    isInMatch: () => active && subMode === 'match',
-    ensureMatchForHudEdit() {
-      if (!active) start();
-      if (subMode !== 'match') startMatch();
-    }
+    init, start, stop, updateAndRender, handleBack, updateHud,
+    isActive: () => active
   };
 })();

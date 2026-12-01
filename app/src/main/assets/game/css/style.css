@@ -5257,13 +5257,82 @@ html, body, #app {
   font-family: 'Russo One', sans-serif; font-size: 14px; color: #FEF08A;
 }
 
+/* AceStrike v28: Flashbang Glare, Inspect/Trick Button, Filter Pills, Grenade Grip Notes & 4-Case Grid */
+.as-flash-overlay {
+  position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, #FFFFFF 0%, #F0F9FF 62%, #E0F2FE 100%);
+  opacity: 0; transition: opacity 0.08s linear;
+}
+.as-btn-inspect {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: linear-gradient(180deg, rgba(14, 116, 144, 0.72), rgba(11, 18, 38, 0.88));
+  color: #BAE6FD;
+}
+.as-btn-inspect:active {
+  transform: scale(0.92);
+  background: rgba(14, 165, 233, 0.9); color: #FFFFFF;
+}
+
+.as-filter-row {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px;
+}
+.as-filter-pill {
+  min-height: 30px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(15, 26, 52, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  color: #CBD5E1; font-family: 'Russo One', sans-serif; font-size: 10.5px;
+  cursor: pointer; transition: all 0.14s ease;
+}
+.as-filter-pill.active {
+  background: linear-gradient(180deg, #0EA5E9, #2563EB);
+  border-color: #93C5FD; color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
+}
+
+.as-grip-notes {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 9px 10px; border-radius: 10px;
+  background: rgba(8, 15, 34, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: 11px; line-height: 1.4; color: #CBD5E1;
+}
+.as-grip-notes strong { color: #7DD3FC; font-weight: 700; }
+
+.as-btn-pair {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: auto;
+}
+.as-btn-pair .as-primary-cta,
+.as-btn-pair .as-sec-btn {
+  margin-top: 0; font-size: 11.5px; padding: 7px 8px;
+}
+
+.as-grd-quad {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+}
+.as-grd-mini {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 5px 3px; border-radius: 8px;
+  background: rgba(8, 15, 34, 0.9); border: 1px solid rgba(148, 163, 184, 0.24);
+}
+.as-grd-mini svg { width: 34px; height: 38px; }
+.as-grd-mini span { font-family: 'Russo One', sans-serif; font-size: 8.5px; color: #CBD5E1; }
+
+.as-cases-row.as-cases-four {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 /* Responsive: Portrait & Compact Landscape for AceStrike */
 @media (max-width: 760px) {
   .as-split-layout { grid-template-columns: 1fr; }
   .as-side-tabs { flex-direction: row; overflow-x: auto; }
   .as-side-tab { flex-shrink: 0; min-height: 38px; padding: 0 11px; }
   .as-cases-layout { grid-template-columns: 1fr; }
-  .as-weapon-slots { display: none; }
+  .as-weapon-slots {
+    gap: 4px; padding: 4px 5px; max-width: calc(100vw - 260px);
+    overflow-x: auto; flex-wrap: nowrap;
+  }
+  .as-slot-btn { min-width: 46px; min-height: 38px; padding: 3px 6px; }
+  .as-slot-btn span { font-size: 9.5px; }
 }
 @media (max-height: 480px) {
   .as-lobby-ui { padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 6px) calc(var(--safe-left) + 12px); }
@@ -5280,7 +5349,10 @@ html, body, #app {
   .as-joy-knob { width: 32px; height: 32px; margin: -16px 0 0 -16px; }
   .as-vitals-panel { padding: 4px 8px; min-width: 138px; }
   .as-vital-nums { font-size: 13px; }
-  .as-btn-sm { width: 38px; height: 38px; }
+  .as-weapon-slots { gap: 4px; padding: 3px 5px; }
+  .as-slot-btn { min-width: 48px; min-height: 34px; padding: 2px 6px; }
+  .as-slot-btn span { font-size: 9.5px; }
+  .as-btn-sm { width: 36px; height: 36px; }
   .as-btn-md { width: 44px; height: 44px; }
   .as-fire-btn { width: 64px; height: 64px; }
   .as-ammo-readout strong { font-size: 15px; }
@@ -5290,6 +5362,8 @@ html, body, #app {
   .as-split-layout { grid-template-columns: 122px 1fr 205px; min-height: 240px; gap: 8px; }
   .as-shop-split { grid-template-columns: 122px 1fr; }
   .as-side-tab { min-height: 34px; font-size: 11px; padding: 0 9px; }
+  .as-filter-pill { min-height: 26px; font-size: 9.5px; padding: 3px 8px; }
+  .as-grip-notes { font-size: 10px; padding: 6px 8px; }
   .as-detail-preview { height: 76px; }
   .as-detail-preview.is-char-big { height: 112px; }
   .as-case-hero-art { width: 108px; height: 90px; }
@@ -5297,4 +5371,5 @@ html, body, #app {
   .as-reveal-kicker { font-size: 20px; }
   .as-reveal-name { font-size: 16px; }
 }
+
 
