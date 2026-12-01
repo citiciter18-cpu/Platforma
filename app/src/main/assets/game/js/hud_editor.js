@@ -36,6 +36,12 @@ window.HudEditor = (function () {
       { id: 'mmoSkillPad', label: 'Кнопки боя и маунта' },
       { id: 'mmoBottomBar', label: 'Нижняя панель меню' },
       { id: 'mmoTopLeftGroup', label: 'Уровень, HP и MP' }
+    ],
+    acestrike: [
+      { id: 'asJoystickZone', label: 'Джойстик' },
+      { id: 'asCombatPad', label: 'Огонь, Прицел, Прыжок' },
+      { id: 'asWeaponSlots', label: 'Слоты оружия' },
+      { id: 'asTopLeft', label: 'Пауза и Радар' }
     ]
   };
 
@@ -46,12 +52,12 @@ window.HudEditor = (function () {
   let drag = { active: false, pointerId: null, id: null, startX: 0, startY: 0, origX: 0, origY: 0 };
 
   function getLayouts() {
-    if (!hostApi) return { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {} };
+    if (!hostApi) return { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {}, acestrike: {} };
     const st = hostApi.getState();
     if (!st.hudLayouts || typeof st.hudLayouts !== 'object') {
-      st.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {} };
+      st.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {}, acestrike: {} };
     }
-    ['ps99', 'gorilla', 'drive', 'adopt', 'mmorpg'].forEach(k => {
+    ['ps99', 'gorilla', 'drive', 'adopt', 'mmorpg', 'acestrike'].forEach(k => {
       if (!st.hudLayouts[k] || typeof st.hudLayouts[k] !== 'object') st.hudLayouts[k] = {};
     });
     return st.hudLayouts;
@@ -129,7 +135,7 @@ window.HudEditor = (function () {
     const bar = $('hudEditorBar');
     if (bar) bar.classList.remove('hidden');
 
-    const titleMap = { ps99: 'Pet Simulator 99', gorilla: 'Горилла 3D', drive: 'Мега Драйв 3D', adopt: 'Драконий Край 3D', mmorpg: 'MMORPG 3D' };
+    const titleMap = { ps99: 'Pet Simulator 99', gorilla: 'Горилла 3D', drive: 'Мега Драйв 3D', adopt: 'Драконий Край 3D', mmorpg: 'MMORPG 3D', acestrike: 'AceStrike 3D' };
     if ($('hudEditorGameTitle')) $('hudEditorGameTitle').textContent = 'HUD: ' + (titleMap[gameKey] || gameKey);
 
     const items = GAME_ITEMS[gameKey];

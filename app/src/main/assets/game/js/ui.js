@@ -147,6 +147,7 @@ window.GameUI = (function () {
     if (gameMode === 'gorilla') return 'Горилла 3D';
     if (gameMode === 'drive') return 'Мега Драйв 3D';
     if (gameMode === 'mmorpg') return 'MMORPG 3D';
+    if (gameMode === 'acestrike') return 'AceStrike 3D';
     return 'Игровой Портал';
   }
 
@@ -435,6 +436,14 @@ window.GameUI = (function () {
         gameApi.enterMmorpg();
       });
     }
+    const btnLaunchAceStrike = $('btnLaunchAceStrike');
+    if (btnLaunchAceStrike) {
+      btnLaunchAceStrike.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        gameApi.enterAceStrike();
+      });
+    }
     const btnHubGift = $('btnHubGift');
     if (btnHubGift) {
       btnHubGift.addEventListener('click', () => {
@@ -505,7 +514,8 @@ window.GameUI = (function () {
       ['btnHubEditHudGorilla', 'gorilla'],
       ['btnHubEditHudDrive', 'drive'],
       ['btnHubEditHudAdopt', 'adopt'],
-      ['btnHubEditHudMmorpg', 'mmorpg']
+      ['btnHubEditHudMmorpg', 'mmorpg'],
+      ['btnHubEditHudAceStrike', 'acestrike']
     ].forEach(([btnId, gKey]) => {
       const b = $(btnId);
       if (b) {
@@ -991,7 +1001,7 @@ window.GameUI = (function () {
       vig.classList.remove('hidden-fade');
       hud.classList.add('hidden');
       $('petOverheadTag').classList.add('hidden');
-    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg') {
+    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike') {
       hub.classList.add('hidden');
       menu.classList.add('hidden');
       vig.classList.add('hidden-fade');

@@ -11,13 +11,14 @@
   const Drive = window.DriveGame;
   const MMORPG = window.MmorpgGame;
   const MMORPGData = window.MMORPGData;
+  const AceStrike = window.AceStrikeGame;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const LS_PERM_ID = 'dr_permanent_player_id_v1';
   const SHOWCASE_IDS = ['starter_cat', 'starter_dog', 'moss_spirit', 'jelly_wisp', 'moss_stag', 'cosmic_dragon', 'astral_crown_dragon'];
 
   let state = Data.createDefaultState();
-  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'drive' | 'mmorpg' | 'menu' | 'play'
+  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'drive' | 'mmorpg' | 'acestrike' | 'menu' | 'play'
   let showcaseIndex = 0;
 
   let renderer = null;
@@ -168,10 +169,18 @@
         }
       }
     }
+    const defAs = AceStrike ? AceStrike.createDefaultState() : null;
+    if (defAs) {
+      if (!state.acestrike || typeof state.acestrike !== 'object') {
+        state.acestrike = defAs;
+      } else {
+        state.acestrike = Object.assign({}, defAs, state.acestrike);
+      }
+    }
     if (!state.hudLayouts || typeof state.hudLayouts !== 'object') {
-      state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {} };
+      state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {}, acestrike: {} };
     } else {
-      ['ps99', 'gorilla', 'drive', 'adopt', 'mmorpg'].forEach(k => {
+      ['ps99', 'gorilla', 'drive', 'adopt', 'mmorpg', 'acestrike'].forEach(k => {
         if (!state.hudLayouts[k] || typeof state.hudLayouts[k] !== 'object') state.hudLayouts[k] = {};
       });
     }
@@ -250,6 +259,7 @@
     if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
     if (Drive && Drive.updateHud) Drive.updateHud();
     if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
+    if (AceStrike && AceStrike.updateHud) AceStrike.updateHud();
   }
 
   function ensureMmorpgBagSynced() {
@@ -468,6 +478,7 @@
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
+      if (AceStrike) AceStrike.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -484,6 +495,7 @@
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
+      if (AceStrike) AceStrike.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
       if (Online) Online.syncNow();
@@ -501,6 +513,7 @@
       if (PS99) PS99.stop();
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
+      if (AceStrike) AceStrike.stop();
       UI.setMode('gorilla');
       Gorilla.start();
       if (Online) Online.syncNow();
@@ -518,6 +531,7 @@
       if (PS99) PS99.stop();
       if (Gorilla) Gorilla.stop();
       if (MMORPG) MMORPG.stop();
+      if (AceStrike) AceStrike.stop();
       UI.setMode('drive');
       Drive.start();
       if (Online) Online.syncNow();
@@ -535,8 +549,27 @@
       if (PS99) PS99.stop();
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
+      if (AceStrike) AceStrike.stop();
       UI.setMode('mmorpg');
       MMORPG.start();
+      if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    enterAceStrike() {
+      if (!AceStrike) {
+        UI.showToast('Модуль AceStrike 3D не загрузился — обнови страницу!', 'violet');
+        return;
+      }
+      mode = 'acestrike';
+      if (PS99) PS99.stop();
+      if (Gorilla) Gorilla.stop();
+      if (Drive) Drive.stop();
+      if (MMORPG) MMORPG.stop();
+      UI.setMode('acestrike');
+      AceStrike.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -614,6 +647,7 @@
       if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
       if (Drive && Drive.updateHud) Drive.updateHud();
       if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
+      if (AceStrike && AceStrike.updateHud) AceStrike.updateHud();
       return state.aisiki;
     },
 
@@ -627,6 +661,7 @@
       if (Gorilla && Gorilla.updateHud) Gorilla.updateHud();
       if (Drive && Drive.updateHud) Drive.updateHud();
       if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
+      if (AceStrike && AceStrike.updateHud) AceStrike.updateHud();
       return true;
     },
 
@@ -2262,6 +2297,8 @@
       Drive.updateAndRender(dt, timeSec);
     } else if (mode === 'mmorpg' && MMORPG) {
       MMORPG.updateAndRender(dt, timeSec);
+    } else if (mode === 'acestrike' && AceStrike) {
+      AceStrike.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(dt, timeSec);
@@ -2301,6 +2338,10 @@
       } else if (mode === 'mmorpg') {
         if (MMORPG && MMORPG.handleBack()) return;
         if (MMORPG) MMORPG.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'acestrike') {
+        if (AceStrike && AceStrike.handleBack()) return;
+        if (AceStrike) AceStrike.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -2388,6 +2429,20 @@
           openOnlineModal: gameApi.openOnlineModal
         });
       }
+      if (AceStrike) {
+        AceStrike.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          getAisiki: gameApi.getAisiki,
+          addAisiki: gameApi.addAisiki,
+          spendAisiki: gameApi.spendAisiki,
+          scheduleSave,
+          saveNow,
+          refreshAll: UI.refreshAll,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub
+        });
+      }
       if (window.HudEditor) {
         window.HudEditor.init({
           getState: () => state,
@@ -2402,12 +2457,16 @@
               gameApi.enterDrive();
             } else if (gameKey === 'mmorpg' && mode !== 'mmorpg') {
               gameApi.enterMmorpg();
+            } else if (gameKey === 'acestrike') {
+              if (mode !== 'acestrike') gameApi.enterAceStrike();
+              if (AceStrike && AceStrike.ensureMatchForHudEdit) AceStrike.ensureMatchForHudEdit();
             } else if (gameKey === 'adopt' && mode !== 'play') {
               mode = 'play';
               if (PS99) PS99.stop();
               if (Gorilla) Gorilla.stop();
               if (Drive) Drive.stop();
               if (MMORPG) MMORPG.stop();
+              if (AceStrike) AceStrike.stop();
               UI.setMode('play');
             }
           },
@@ -2418,6 +2477,7 @@
             else if (prevMode === 'gorilla' && mode !== 'gorilla') gameApi.enterGorilla();
             else if (prevMode === 'drive' && mode !== 'drive') gameApi.enterDrive();
             else if (prevMode === 'mmorpg' && mode !== 'mmorpg') gameApi.enterMmorpg();
+            else if (prevMode === 'acestrike' && mode !== 'acestrike') gameApi.enterAceStrike();
             else if (prevMode === 'play' && mode !== 'play') gameApi.enterWorld();
           }
         });

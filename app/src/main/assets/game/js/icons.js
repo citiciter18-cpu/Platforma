@@ -491,6 +491,79 @@ window.GameIcons = (function () {
       <rect x="13.5" y="9" width="5" height="19" fill="#FDE047"/>
       <rect x="4" y="13" width="24" height="2" fill="#DB2777" opacity="0.55"/>
       <path d="M16 9c-2.5-4.5-7.5-4.8-7.5-1.6C8.5 9.8 13.2 9.4 16 9zm0 0c2.5-4.5 7.5-4.8 7.5-1.6C23.5 9.8 18.8 9.4 16 9z" fill="#FEF08A" stroke="#F59E0B" stroke-width="1.4" stroke-linejoin="round"/>
+    </svg>`,
+
+    crosshair: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="16" cy="16" r="10.5" stroke="#38BDF8" stroke-width="2.4"/>
+      <circle cx="16" cy="16" r="5" stroke="#E0F2FE" stroke-width="1.6"/>
+      <path d="M16 2v6M16 24v6M2 16h6M24 16h6" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="16" cy="16" r="2" fill="#38BDF8"/>
+    </svg>`,
+
+    rifle: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 14h6l2-2h11l2 2h7v3h-6l-1 2h-4l-1.2 6h-3.4l.8-6h-3.8l-1.4 3.5H6.5L8 18H2v-4z" fill="#E0F2FE" stroke="#38BDF8" stroke-width="1.4" stroke-linejoin="round"/>
+      <rect x="12" y="9" width="6" height="2.6" rx="1" fill="#38BDF8"/>
+    </svg>`,
+
+    bullet: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M7 22l10.5-10.5c2.2-2.2 6-4.2 8.5-4.5-.3 2.5-2.3 6.3-4.5 8.5L11 26l-4-4z" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M14.5 14.5l4 4" stroke="#0284C7" stroke-width="2"/>
+      <path d="M4.5 24.5l3 3 2.5-2.5-3-3-2.5 2.5z" fill="#38BDF8"/>
+    </svg>`,
+
+    grenade: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="13" y="4" width="6" height="4" rx="1.2" fill="#CBD5E1"/>
+      <path d="M19 6h4l2 4" stroke="#FACC15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="16" cy="18.5" r="9" fill="#475569" stroke="#E2E8F0" stroke-width="1.6"/>
+      <path d="M9 15h14M9 22h14M16 10v17" stroke="#1E293B" stroke-width="1.8"/>
+    </svg>`,
+
+    knife: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M26 5c-4 1-9.5 4.5-13.5 9.5l4.5 4.5C22 15 25.5 9.5 26 5z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M12.5 14.5l-6.5 6.5 4.5 4.5 6.5-6.5" fill="#334155" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/>
+    </svg>`,
+
+    caseBox: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="10" width="24" height="16" rx="3" fill="#2563EB" stroke="#BAE6FD" stroke-width="1.7"/>
+      <path d="M11 10V7a2 2 0 012-2h6a2 2 0 012 2v3" stroke="#BAE6FD" stroke-width="2"/>
+      <path d="M4 16h24" stroke="#60A5FA" stroke-width="2.2"/>
+      <rect x="13" y="13.5" width="6" height="5" rx="1.2" fill="#FDE047" stroke="#1E3A8A" stroke-width="1.2"/>
+    </svg>`,
+
+    skinShirt: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 5l-6 5 3.5 4.5L10 13v14h12V13l2.5 1.5L28 10l-6-5c-1.5 2-4 3-6 3s-4.5-1-6-3z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.7" stroke-linejoin="round"/>
+    </svg>`,
+
+    diamondBlue: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="9,5 23,5 29,13 16,28 3,13" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.7" stroke-linejoin="round"/>
+      <polygon points="9,5 16,13 23,5" fill="#BAE6FD"/>
+      <polygon points="3,13 16,13 16,28" fill="#0284C7"/>
+      <polygon points="29,13 16,13 16,28" fill="#0EA5E9"/>
+    </svg>`,
+
+    pause: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="4" width="4.5" height="16" rx="1.5" fill="#FFFFFF"/>
+      <rect x="13.5" y="4" width="4.5" height="16" rx="1.5" fill="#FFFFFF"/>
+    </svg>`,
+
+    reload: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19 12a7 7 0 11-2.1-5L19 9" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M19 4v5h-5" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+
+    crouch: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="13" cy="6" r="2.5" fill="#FFFFFF"/>
+      <path d="M9 12l4-2 3 3M11 14l-3 5M14 14l4 2-2 4" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+
+    exitDoor: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 4H5a1.5 1.5 0 00-1.5 1.5v13A1.5 1.5 0 005 20h5" stroke="#94A3B8" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M14 8l5 4-5 4M19 12H9" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+
+    armorVest: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2.5L20 6v6c0 5-3.4 8.2-8 9.6-4.6-1.4-8-4.6-8-9.6V6l8-3.5z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.6"/>
+      <path d="M12 6v11" stroke="#0284C7" stroke-width="2"/>
     </svg>`
   };
 

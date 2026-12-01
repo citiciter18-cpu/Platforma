@@ -128,6 +128,84 @@ window.GameAudio = (function () {
       [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
         setTimeout(() => playTone(f, 0.24, 'triangle', 0.11), i * 70);
       });
+    },
+    playGunshot(kind) {
+      if (!sfxEnabled) return;
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const isSniper = kind === 'sniper';
+      const isSilenced = kind === 'silenced';
+      const isPistol = kind === 'pistol';
+      const isKnife = kind === 'knife';
+      if (isKnife) {
+        playTone(420, 0.09, 'triangle', 0.08, 160);
+        return;
+      }
+      // Noise burst for crisp gunshot snap
+      const dur = isSniper ? 0.28 : isSilenced ? 0.08 : isPistol ? 0.13 : 0.14;
+      const bufSize = Math.max(1, Math.floor(ac.sampleRate * dur));
+      const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, isSniper ? 1.6 : 2.4);
+      }
+      const noise = ac.createBufferSource();
+      noise.buffer = buf;
+      const filter = ac.createBiquadFilter();
+      filter.type = isSilenced ? 'bandpass' : 'lowpass';
+      filter.frequency.setValueAtTime(isSniper ? 1100 : isSilenced ? 2200 : isPistol ? 1800 : 1600, now);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(isSniper ? 0.26 : isSilenced ? 0.09 : 0.17, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter);
+      filter.connect(g);
+      g.connect(ac.destination);
+      noise.start(now);
+      // Punchy low thump
+      playTone(isSniper ? 140 : isSilenced ? 240 : 185, isSniper ? 0.18 : 0.08, isSilenced ? 'sine' : 'sawtooth', isSniper ? 0.18 : 0.09, 42);
+    },
+    playHitmarker(headshot) {
+      if (headshot) {
+        playTone(1380, 0.07, 'triangle', 0.14, 1850);
+        setTimeout(() => playTone(1960, 0.09, 'sine', 0.12, 2240), 40);
+      } else {
+        playTone(980, 0.05, 'square', 0.08, 620);
+      }
+    },
+    playReload() {
+      playTone(320, 0.07, 'square', 0.06, 220);
+      setTimeout(() => playTone(560, 0.08, 'triangle', 0.08, 720), 220);
+    },
+    playExplosion() {
+      if (!sfxEnabled) return;
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const dur = 0.48;
+      const bufSize = Math.floor(ac.sampleRate * dur);
+      const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.3);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const flt = ac.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(520, now);
+      flt.frequency.exponentialRampToValueAtTime(80, now + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.32, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(ac.destination);
+      src.start(now);
+      playTone(95, 0.32, 'sawtooth', 0.2, 28);
+    },
+    playCaseTick() {
+      playTone(720, 0.032, 'triangle', 0.07, 940);
     }
   };
 })();

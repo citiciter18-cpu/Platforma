@@ -592,11 +592,11 @@ window.Engine3D = (function () {
       this.activeProgName = 'main';
     }
 
-    beginFrame(eye, target, timeSec) {
+    beginFrame(eye, target, timeSec, fovDeg, nearPlane) {
       this.time = timeSec;
       this.camPos = eye;
       const aspect = Math.max(0.5, this.canvas.width / Math.max(1, this.canvas.height));
-      Mat4.perspective(this.projMatrix, 54 * Math.PI / 180, aspect, 0.5, 560);
+      Mat4.perspective(this.projMatrix, (fovDeg || 54) * Math.PI / 180, aspect, nearPlane || 0.5, 560);
       Mat4.lookAt(this.viewMatrix, eye, target, [0, 1, 0]);
       Mat4.multiply(this.vpMatrix, this.projMatrix, this.viewMatrix);
 
