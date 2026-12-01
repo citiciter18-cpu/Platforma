@@ -348,129 +348,166 @@ window.AceStrikeWorld3D = (function () {
   /* ==================== EXTENDED FIRST-PERSON TACTICAL ARMS & ARMORED 3D GLOVES ==================== */
   function addExtendedRightArm(mb, glv, glvEm, glvNe, hx, hy, hz, gripMode) {
     const sleeve = glv.sleeve || glv.main;
-    // Long extended tactical forearm reaching cleanly from lower-right into camera view!
-    const shX = hx + 0.34, shY = hy - 0.30, shZ = hz + 0.72;
-    const wrX = hx + 0.055, wrY = hy - 0.05, wrZ = hz + 0.115;
-    mb.addCapsule(shX, shY, shZ, wrX, wrY, wrZ, 0.066, 0.047, 9, sleeve);
-    // Double glowing tactical cuff straps around forearm & wrist (iconic spec-ops look!)
+    // Long extended tactical forearm flowing cleanly from lower-right into wrist
+    const shX = hx + 0.30, shY = hy - 0.28, shZ = hz + 0.68;
+    const wrX = hx + 0.036, wrY = hy - 0.044, wrZ = hz + 0.095;
+    mb.addCapsule(shX, shY, shZ, wrX, wrY, wrZ, 0.062, 0.044, 10, sleeve);
+    // Double glowing tactical cuff straps around forearm & wrist
     const lerpPt = (t) => [shX + (wrX - shX) * t, shY + (wrY - shY) * t, shZ + (wrZ - shZ) * t];
     const c1a = lerpPt(0.58), c1b = lerpPt(0.65);
     const c2a = lerpPt(0.76), c2b = lerpPt(0.84);
-    mb.addCapsule(c1a[0], c1a[1], c1a[2], c1b[0], c1b[1], c1b[2], 0.056, 0.054, 9, glv.accent, glvEm, glvNe);
-    mb.addCapsule(c2a[0], c2a[1], c2a[2], c2b[0], c2b[1], c2b[2], 0.052, 0.050, 9, glv.trim, glvEm * 0.4, glvNe);
-    // Wrist glove cuff
-    mb.addCapsule(wrX, wrY, wrZ, hx + 0.02, hy - 0.015, hz + 0.04, 0.047, 0.044, 8, glv.main);
+    mb.addCapsule(c1a[0], c1a[1], c1a[2], c1b[0], c1b[1], c1b[2], 0.052, 0.050, 10, glv.accent, glvEm, glvNe);
+    mb.addCapsule(c2a[0], c2a[1], c2a[2], c2b[0], c2b[1], c2b[2], 0.048, 0.046, 10, glv.trim, glvEm * 0.4, glvNe);
+    // Smooth glove wrist transition into palm
+    mb.addCapsule(wrX, wrY, wrZ, hx + 0.012, hy - 0.012, hz + 0.036, 0.044, 0.039, 9, glv.main);
 
-    // Sculpted Armored Tactical Glove Palm & Knuckle Guard
-    mb.addBox(hx + 0.012, hy - 0.005, hz + 0.01, 0.078, 0.072, 0.095, glv.main);
-    // Armored knuckle shell on back of hand
-    mb.addBox(hx + 0.022, hy + 0.012, hz - 0.018, 0.068, 0.026, 0.054, glv.trim, glvEm * 0.35, glvNe);
-    // 4 raised armored knuckle studs
+    // Sleek Sculpted Armored Tactical Glove Palm & Knuckle Guard
+    mb.addBox(hx + 0.008, hy - 0.008, hz + 0.010, 0.066, 0.072, 0.080, glv.main);
+    // Armored knuckle shell neatly seated on back of hand
+    mb.addBox(hx + 0.014, hy + 0.002, hz - 0.018, 0.056, 0.060, 0.024, glv.trim, glvEm * 0.35, glvNe);
+    // 4 neatly aligned raised armored knuckle studs matching finger spacing
     for (let k = 0; k < 4; k++) {
-      mb.addSphere(hx - 0.004 + k * 0.014, hy + 0.026 - k * 0.012, hz - 0.036, 0.010, 0.010, 0.011, 5, 6, glv.accent, glvEm, glvNe);
+      mb.addSphere(hx + 0.012, hy + 0.026 - k * 0.018, hz - 0.030, 0.009, 0.009, 0.009, 6, 6, glv.accent, glvEm, glvNe);
     }
 
-    // 5 Individually Sculpted Gloved Fingers matched to grip pose!
+    // 5 Individually Sculpted Gloved Fingers aligned snugly to grip pose!
     if (gripMode === 'karambit') {
-      // Index finger threaded cleanly around karambit ring + curled lower fingers!
-      mb.addCapsule(hx + 0.01, hy + 0.028, hz - 0.02, hx - 0.032, hy + 0.038, hz - 0.048, 0.014, 0.012, 6, glv.main);
-      mb.addCapsule(hx - 0.032, hy + 0.038, hz - 0.048, hx - 0.015, hy + 0.015, hz - 0.055, 0.012, 0.010, 6, glv.trim);
+      // Index finger threaded straight through vertical Karambit finger ring at [hx-0.022, hy+0.036, hz-0.026]!
+      const rx = hx - 0.022, ry = hy + 0.036, rz = hz - 0.026;
+      mb.addCapsule(hx + 0.008, hy + 0.026, hz - 0.012, rx, ry, rz + 0.012, 0.013, 0.0115, 7, glv.main);
+      mb.addCapsule(rx, ry, rz + 0.012, rx - 0.006, ry - 0.006, rz - 0.020, 0.0115, 0.010, 7, glv.trim);
+      // Lower 3 fingers curled cleanly along the curved karambit handle
       for (let f = 1; f < 4; f++) {
-        const fy = hy + 0.010 - f * 0.021;
-        mb.addCapsule(hx + 0.012, fy, hz - 0.028, hx - 0.040, fy - 0.006, hz - 0.044, 0.013, 0.011, 6, glv.main);
-        mb.addCapsule(hx - 0.040, fy - 0.006, hz - 0.044, hx - 0.026, fy - 0.018, hz - 0.020, 0.011, 0.010, 6, glv.trim);
+        const fy = hy + 0.026 - f * 0.018;
+        mb.addCapsule(hx + 0.008, fy, hz - 0.024, hx - 0.032, fy - 0.002, hz - 0.032, 0.012, 0.0105, 6, glv.main);
+        mb.addCapsule(hx - 0.032, fy - 0.002, hz - 0.032, hx - 0.020, fy - 0.008, hz - 0.002, 0.0105, 0.009, 6, glv.trim);
       }
-      // Thumb resting firmly along top-side grip spine
-      mb.addCapsule(hx - 0.018, hy + 0.022, hz + 0.015, hx - 0.044, hy + 0.036, hz - 0.018, 0.015, 0.012, 6, glv.trim);
-    } else if (gripMode === 'knife' || gripMode === 'he' || gripMode === 'flash' || gripMode === 'smoke' || gripMode === 'molotov') {
-      // Tight realistic 4-finger wrap around knife hilt / grenade canister
-      const span = gripMode === 'he' ? 0.048 : gripMode === 'flash' ? 0.038 : 0.042;
+      // Thumb bracing upper-left curve of the handle
+      mb.addCapsule(hx - 0.016, hy + 0.016, hz + 0.018, hx - 0.038, hy + 0.034, hz - 0.016, 0.0135, 0.011, 6, glv.trim);
+    } else if (gripMode === 'knife') {
+      // Tight, realistic 4-finger wrap directly around the knife handle at (hx - 0.018, hy, hz - 0.012)!
       for (let f = 0; f < 4; f++) {
-        const fy = hy + 0.028 - f * 0.021;
-        mb.addCapsule(hx + 0.014, fy, hz - 0.025, hx - span, fy + 0.004, hz - 0.044, 0.0135, 0.0115, 6, glv.main);
-        mb.addCapsule(hx - span, fy + 0.004, hz - 0.044, hx - span * 0.55, fy - 0.008, hz - 0.014, 0.0115, 0.010, 6, glv.trim);
+        const fy = hy + 0.026 - f * 0.018;
+        mb.addCapsule(hx + 0.010, fy, hz - 0.024, hx - 0.034, fy + 0.002, hz - 0.026, 0.0125, 0.011, 7, glv.main);
+        mb.addCapsule(hx - 0.034, fy + 0.002, hz - 0.026, hx - 0.022, fy - 0.003, hz + 0.004, 0.011, 0.0095, 7, glv.trim);
       }
-      // Thumb positioning per grip!
+      // Thumb resting firmly along the bolster/upper handle side
+      mb.addCapsule(hx - 0.014, hy + 0.018, hz + 0.022, hx - 0.032, hy + 0.040, hz - 0.014, 0.0135, 0.011, 7, glv.trim);
+    } else if (gripMode === 'he' || gripMode === 'flash' || gripMode === 'smoke' || gripMode === 'molotov') {
+      // Realistic CS2 grenade canister wrap
+      const span = gripMode === 'he' ? 0.044 : gripMode === 'flash' ? 0.036 : 0.040;
+      for (let f = 0; f < 4; f++) {
+        const fy = hy + 0.026 - f * 0.018;
+        mb.addCapsule(hx + 0.012, fy, hz - 0.024, hx - span, fy + 0.003, hz - 0.038, 0.0125, 0.011, 6, glv.main);
+        mb.addCapsule(hx - span, fy + 0.003, hz - 0.038, hx - span * 0.52, fy - 0.006, hz - 0.010, 0.011, 0.0095, 6, glv.trim);
+      }
       if (gripMode === 'he') {
-        mb.addCapsule(hx + 0.035, hy + 0.015, hz + 0.01, hx + 0.046, hy + 0.056, hz - 0.028, 0.015, 0.013, 6, glv.accent, glvEm * 0.5, glvNe);
+        mb.addCapsule(hx + 0.030, hy + 0.014, hz + 0.010, hx + 0.042, hy + 0.054, hz - 0.026, 0.014, 0.012, 6, glv.accent, glvEm * 0.5, glvNe);
       } else if (gripMode === 'smoke') {
-        // Thumb laid over index finger
-        mb.addCapsule(hx - 0.005, hy + 0.025, hz + 0.02, hx - 0.048, hy + 0.035, hz - 0.01, 0.015, 0.012, 6, glv.trim);
+        mb.addCapsule(hx - 0.004, hy + 0.024, hz + 0.018, hx - 0.044, hy + 0.034, hz - 0.010, 0.014, 0.0115, 6, glv.trim);
       } else {
-        mb.addCapsule(hx - 0.016, hy + 0.024, hz + 0.018, hx - 0.045, hy + 0.040, hz - 0.020, 0.015, 0.012, 6, glv.trim);
+        mb.addCapsule(hx - 0.014, hy + 0.022, hz + 0.018, hx - 0.042, hy + 0.038, hz - 0.018, 0.014, 0.0115, 6, glv.trim);
       }
     } else {
-      // Gun pistol-grip fingers + trigger finger
-      mb.addCapsule(hx - 0.006, hy + 0.022, hz - 0.03, hx - 0.010, hy + 0.026, hz - 0.088, 0.013, 0.011, 6, glv.trim);
+      // Gun pistol-grip fingers + extended trigger finger
+      mb.addCapsule(hx - 0.006, hy + 0.022, hz - 0.028, hx - 0.010, hy + 0.026, hz - 0.084, 0.012, 0.010, 6, glv.trim);
       for (let f = 1; f < 4; f++) {
-        const fy = hy + 0.012 - f * 0.020;
-        mb.addCapsule(hx + 0.012, fy, hz - 0.028, hx - 0.034, fy, hz - 0.045, 0.013, 0.011, 6, glv.main);
+        const fy = hy + 0.024 - f * 0.018;
+        mb.addCapsule(hx + 0.010, fy, hz - 0.026, hx - 0.032, fy, hz - 0.040, 0.012, 0.0105, 6, glv.main);
       }
-      mb.addCapsule(hx - 0.024, hy + 0.022, hz + 0.005, hx - 0.032, hy + 0.034, hz - 0.035, 0.015, 0.012, 6, glv.trim);
+      mb.addCapsule(hx - 0.022, hy + 0.020, hz + 0.006, hx - 0.030, hy + 0.032, hz - 0.032, 0.0135, 0.011, 6, glv.trim);
     }
   }
 
   function addExtendedLeftArm(mb, glv, glvEm, glvNe, hx, hy, hz, pose) {
     const sleeve = glv.sleeve || glv.main;
-    const shX = hx - 0.34, shY = hy - 0.30, shZ = hz + 0.70;
-    const wrX = hx - 0.055, wrY = hy - 0.045, wrZ = hz + 0.11;
-    mb.addCapsule(shX, shY, shZ, wrX, wrY, wrZ, 0.064, 0.046, 9, sleeve);
+    const shX = hx - 0.30, shY = hy - 0.28, shZ = hz + 0.66;
+    const wrX = hx - 0.038, wrY = hy - 0.042, wrZ = hz + 0.092;
+    mb.addCapsule(shX, shY, shZ, wrX, wrY, wrZ, 0.060, 0.043, 10, sleeve);
     const lerpPt = (t) => [shX + (wrX - shX) * t, shY + (wrY - shY) * t, shZ + (wrZ - shZ) * t];
     const c1a = lerpPt(0.58), c1b = lerpPt(0.65);
     const c2a = lerpPt(0.76), c2b = lerpPt(0.84);
-    mb.addCapsule(c1a[0], c1a[1], c1a[2], c1b[0], c1b[1], c1b[2], 0.055, 0.053, 9, glv.accent, glvEm, glvNe);
-    mb.addCapsule(c2a[0], c2a[1], c2a[2], c2b[0], c2b[1], c2b[2], 0.051, 0.049, 9, glv.trim, glvEm * 0.4, glvNe);
-    mb.addCapsule(wrX, wrY, wrZ, hx - 0.015, hy - 0.012, hz + 0.038, 0.045, 0.042, 8, glv.main);
+    mb.addCapsule(c1a[0], c1a[1], c1a[2], c1b[0], c1b[1], c1b[2], 0.051, 0.049, 10, glv.accent, glvEm, glvNe);
+    mb.addCapsule(c2a[0], c2a[1], c2a[2], c2b[0], c2b[1], c2b[2], 0.047, 0.045, 10, glv.trim, glvEm * 0.4, glvNe);
+    mb.addCapsule(wrX, wrY, wrZ, hx - 0.010, hy - 0.010, hz + 0.034, 0.043, 0.038, 9, glv.main);
 
-    // Gloved left palm & armored knuckle plate
-    mb.addBox(hx - 0.008, hy - 0.004, hz + 0.01, 0.076, 0.068, 0.092, glv.main);
-    mb.addBox(hx - 0.016, hy + 0.012, hz - 0.016, 0.064, 0.024, 0.052, glv.trim, glvEm * 0.35, glvNe);
+    // Gloved left palm & neatly aligned armored knuckle plate
+    mb.addBox(hx - 0.006, hy - 0.006, hz + 0.010, 0.064, 0.068, 0.078, glv.main);
+    mb.addBox(hx - 0.012, hy + 0.002, hz - 0.016, 0.054, 0.056, 0.022, glv.trim, glvEm * 0.35, glvNe);
     for (let k = 0; k < 4; k++) {
-      mb.addSphere(hx + 0.008 - k * 0.014, hy + 0.024 - k * 0.010, hz - 0.034, 0.010, 0.010, 0.010, 5, 6, glv.accent, glvEm, glvNe);
+      mb.addSphere(hx - 0.010, hy + 0.024 - k * 0.017, hz - 0.028, 0.0085, 0.0085, 0.0085, 6, 6, glv.accent, glvEm, glvNe);
     }
 
     if (pose === 'lighter') {
       // Fingers cupping open metal lighter
       for (let f = 0; f < 3; f++) {
-        const fy = hy + 0.012 - f * 0.019;
-        mb.addCapsule(hx + 0.01, fy, hz - 0.02, hx + 0.044, fy + 0.004, hz - 0.025, 0.012, 0.010, 6, glv.main);
+        const fy = hy + 0.014 - f * 0.017;
+        mb.addCapsule(hx + 0.008, fy, hz - 0.020, hx + 0.040, fy + 0.003, hz - 0.024, 0.0115, 0.0095, 6, glv.main);
       }
-      mb.addCapsule(hx + 0.015, hy + 0.03, hz + 0.01, hx + 0.048, hy + 0.052, hz - 0.012, 0.014, 0.012, 6, glv.trim);
+      mb.addCapsule(hx + 0.012, hy + 0.028, hz + 0.010, hx + 0.044, hy + 0.048, hz - 0.012, 0.013, 0.011, 6, glv.trim);
     } else if (pose === 'guard') {
-      // Semi-open tactical balance off-hand (CS2/Standoff knife stance!)
+      // Clean relaxed tactical balance off-hand (CS2/Standoff stance)
       for (let f = 0; f < 4; f++) {
-        const fy = hy + 0.022 - f * 0.017;
-        mb.addCapsule(hx + 0.010, fy, hz - 0.028, hx + 0.044, fy + 0.008, hz - 0.068, 0.012, 0.010, 6, glv.main);
+        const fy = hy + 0.022 - f * 0.016;
+        mb.addCapsule(hx + 0.006, fy, hz - 0.026, hx + 0.036, fy + 0.006, hz - 0.060, 0.0115, 0.0095, 6, glv.main);
+        mb.addCapsule(hx + 0.036, fy + 0.006, hz - 0.060, hx + 0.046, fy - 0.004, hz - 0.078, 0.0095, 0.008, 6, glv.trim);
       }
-      mb.addCapsule(hx + 0.026, hy + 0.022, hz - 0.01, hx + 0.052, hy + 0.038, hz - 0.046, 0.014, 0.011, 6, glv.trim);
+      mb.addCapsule(hx + 0.022, hy + 0.020, hz - 0.010, hx + 0.046, hy + 0.036, hz - 0.042, 0.013, 0.0105, 6, glv.trim);
     } else {
       // Supporting rifle handguard from underneath
       for (let f = 0; f < 4; f++) {
-        const fz = hz - 0.012 - f * 0.020;
-        mb.addCapsule(hx - 0.02, hy - 0.012, fz, hx + 0.032, hy + 0.012, fz - 0.006, 0.013, 0.011, 6, glv.main);
+        const fz = hz - 0.010 - f * 0.019;
+        mb.addCapsule(hx - 0.018, hy - 0.012, fz, hx + 0.030, hy + 0.012, fz - 0.006, 0.012, 0.010, 6, glv.main);
       }
-      mb.addCapsule(hx - 0.032, hy + 0.02, hz + 0.005, hx - 0.025, hy + 0.044, hz - 0.035, 0.014, 0.012, 6, glv.trim);
+      mb.addCapsule(hx - 0.028, hy + 0.018, hz + 0.005, hx - 0.022, hy + 0.042, hz - 0.032, 0.013, 0.011, 6, glv.trim);
     }
   }
 
-  /* ==================== SCULPTURAL FACETED 3D BLADE HELPER ==================== */
-  // Builds a true 3D beveled diamond-cross-section blade segment between two spine/edge profiles!
+  /* ==================== TRUE-NORMAL FACETED 3D BLADE & VERTICAL RING HELPERS ==================== */
+  // Builds a crisp vertical 3D ring in the XY plane (facing the camera along Z) for Karambit/Kunai/Mantis!
+  function addRingXY(mb, cx, cy, cz, majorR, minorR, segs, colorHex, emissive, neon) {
+    const n = segs || 14;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2;
+      const a1 = ((i + 1) / n) * Math.PI * 2;
+      mb.addCapsule(
+        cx + Math.cos(a0) * majorR, cy + Math.sin(a0) * majorR, cz,
+        cx + Math.cos(a1) * majorR, cy + Math.sin(a1) * majorR, cz,
+        minorR, minorR, 6, colorHex, emissive, neon
+      );
+    }
+  }
+
+  // Builds a symmetrical diamond-cross-section beveled 3D blade segment using the TRUE face normal!
   function addBladeSegment(mb, b0Spine, b0Edge, b1Spine, b1Edge, thick0, thick1, colFaceA, colFaceB, colEdge, em, ne) {
     const mid0 = [(b0Spine[0] + b0Edge[0]) * 0.5, (b0Spine[1] + b0Edge[1]) * 0.5, (b0Spine[2] + b0Edge[2]) * 0.5];
     const mid1 = [(b1Spine[0] + b1Edge[0]) * 0.5, (b1Spine[1] + b1Edge[1]) * 0.5, (b1Spine[2] + b1Edge[2]) * 0.5];
-    // Ridge perpendicular along X (left/right blade cheeks)
-    const rL0 = [mid0[0] - thick0, mid0[1], mid0[2]];
-    const rR0 = [mid0[0] + thick0, mid0[1], mid0[2]];
-    const rL1 = [mid1[0] - thick1, mid1[1], mid1[2]];
-    const rR1 = [mid1[0] + thick1, mid1[1], mid1[2]];
-    // Left bevels (facing camera!)
-    mb.addQuad(b0Spine, rL0, rL1, b1Spine, colFaceA, em * 0.45, ne);
-    mb.addQuad(rL0, b0Edge, b1Edge, rL1, colFaceB, em * 0.9, ne);
-    // Right bevels
-    mb.addQuad(rR0, b0Spine, b1Spine, rR1, colFaceA, em * 0.45, ne);
-    mb.addQuad(b0Edge, rR0, rR1, b1Edge, colFaceB, em * 0.9, ne);
-    // Razor edge glow strip
-    mb.addCapsule(b0Edge[0], b0Edge[1], b0Edge[2], b1Edge[0], b1Edge[1], b1Edge[2], 0.0032, 0.0026, 5, colEdge, Math.max(0.75, em), ne);
+
+    // True blade axis & chord to compute exact perpendicular face normal (works for ANY blade plane, including XY Karambit!)
+    const ax = mid1[0] - mid0[0], ay = mid1[1] - mid0[1], az = mid1[2] - mid0[2];
+    let wx = b0Edge[0] - b0Spine[0], wy = b0Edge[1] - b0Spine[1], wz = b0Edge[2] - b0Spine[2];
+    if (Math.hypot(wx, wy, wz) < 0.002) {
+      wx = b1Edge[0] - b1Spine[0]; wy = b1Edge[1] - b1Spine[1]; wz = b1Edge[2] - b1Spine[2];
+    }
+    let nx = ay * wz - az * wy;
+    let ny = az * wx - ax * wz;
+    let nz = ax * wy - ay * wx;
+    const nLen = Math.hypot(nx, ny, nz);
+    if (nLen > 0.0001) { nx /= nLen; ny /= nLen; nz /= nLen; }
+    else { nx = 1; ny = 0; nz = 0; }
+
+    const rA0 = [mid0[0] + nx * thick0, mid0[1] + ny * thick0, mid0[2] + nz * thick0];
+    const rB0 = [mid0[0] - nx * thick0, mid0[1] - ny * thick0, mid0[2] - nz * thick0];
+    const rA1 = [mid1[0] + nx * thick1, mid1[1] + ny * thick1, mid1[2] + nz * thick1];
+    const rB1 = [mid1[0] - nx * thick1, mid1[1] - ny * thick1, mid1[2] - nz * thick1];
+
+    // Double-sided crisp beveled facets so every angle & spin looks razor-sharp with zero backface holes!
+    mb.addDoubleQuad(b0Spine, rA0, rA1, b1Spine, colFaceA, em * 0.48, ne);
+    mb.addDoubleQuad(rA0, b0Edge, b1Edge, rA1, colFaceB, em * 0.92, ne);
+    mb.addDoubleQuad(rB0, b0Spine, b1Spine, rB1, colFaceA, em * 0.48, ne);
+    mb.addDoubleQuad(b0Edge, rB0, rB1, b1Edge, colFaceB, em * 0.92, ne);
+    // Razor-sharp gleaming cutting edge highlight
+    mb.addCapsule(b0Edge[0], b0Edge[1], b0Edge[2], b1Edge[0], b1Edge[1], b1Edge[2], 0.0028, 0.0022, 5, colEdge, Math.max(0.75, em), ne);
   }
 
   /* ==================== 7 ARTICULATED SCULPTURAL 3D KNIVES ==================== */
@@ -483,154 +520,152 @@ window.AceStrikeWorld3D = (function () {
     const em = fin.neon ? 0.96 : 0.25;
     const ne = fin.rainbow ? 1 : 0;
 
-    // Prominent foreground placement so both extended arms & full sculptural blade shine!
-    const pivot = knf.id === 'knf_karambit' ? [0.16, -0.11, -0.52] : [0.16, -0.14, -0.54];
+    // Clean foreground pivot placement so arms, gloves & blades align squarely in camera frame!
+    const pivot = knf.id === 'knf_karambit' ? [0.17, -0.12, -0.52] : [0.18, -0.14, -0.53];
     const handMb = new MeshBuilder();
     const offHandMb = new MeshBuilder();
     const bladeMb = new MeshBuilder();
     let handle2Mb = null;
 
-    // Left extended tactical off-hand visible at bottom-left for realistic FPS framing!
-    addExtendedLeftArm(offHandMb, glv, glvEm, glvNe, -0.25, -0.24, -0.50, 'guard');
+    // Left extended tactical off-hand framing bottom-left cleanly without blocking center view
+    addExtendedLeftArm(offHandMb, glv, glvEm, glvNe, -0.27, -0.25, -0.53, 'guard');
 
     if (knf.id === 'knf_butterfly') {
-      // --- 1. БАБОЧКА: Skeletonized safe handle in hand + Articulated jagged crystal blade + Articulated 2nd bite handle! ---
-      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.02, pivot[1] - 0.05, pivot[2] + 0.02, 'knife');
-      // Safe handle inside palm (with cutout holes & glowing spine ribs)
-      handMb.addBox(pivot[0] - 0.008, pivot[1] - 0.085, pivot[2] + 0.01, 0.016, 0.175, 0.026, fin.handle);
-      handMb.addBox(pivot[0] - 0.008, pivot[1] - 0.085, pivot[2] + 0.01, 0.019, 0.145, 0.011, fin.edge, em, ne);
+      // --- 1. БАБОЧКА: Skeletonized safe handle seated in palm + Symmetrical crystal blade + Articulated 2nd handle! ---
+      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
+      // Safe handle squarely inside the curled fingers
+      handMb.addBox(pivot[0] - 0.008, pivot[1] - 0.078, pivot[2] + 0.004, 0.015, 0.162, 0.024, fin.handle);
+      handMb.addBox(pivot[0] - 0.008, pivot[1] - 0.078, pivot[2] + 0.004, 0.018, 0.132, 0.010, fin.edge, em, ne);
       for (let h = 0; h < 3; h++) {
-        handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.035 - h * 0.042, pivot[2] + 0.01, 0.010, 0.010, 0.015, 5, 6, '#090D16');
+        handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.032 - h * 0.038, pivot[2] + 0.004, 0.0085, 0.0085, 0.014, 5, 6, '#090D16');
       }
-      // Pivot screw
-      handMb.addSphere(pivot[0], pivot[1], pivot[2], 0.016, 0.016, 0.016, 6, 8, '#E2E8F0', 0.4);
+      // Twin pivot pins
+      handMb.addSphere(pivot[0] - 0.006, pivot[1], pivot[2] + 0.004, 0.011, 0.011, 0.014, 6, 8, '#E2E8F0', 0.45);
+      handMb.addSphere(pivot[0] + 0.008, pivot[1], pivot[2] - 0.008, 0.011, 0.011, 0.014, 6, 8, '#E2E8F0', 0.45);
 
-      // Articulated Faceted Jagged Crystal Balisong Blade (local coords around pivot 0,0,0)
-      addBladeSegment(bladeMb, [0, 0.01, 0.012], [0, 0.01, -0.022], [-0.012, 0.11, 0.014], [-0.014, 0.11, -0.038], 0.011, 0.012, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.012, 0.11, 0.014], [-0.014, 0.11, -0.038], [-0.028, 0.21, 0.008], [-0.030, 0.22, -0.048], 0.012, 0.009, fin.blade2, fin.blade, fin.edge, em, ne);
-      // Sharp crystalline dagger tip
-      addBladeSegment(bladeMb, [-0.028, 0.21, 0.008], [-0.030, 0.22, -0.048], [-0.044, 0.30, -0.022], [-0.044, 0.30, -0.022], 0.009, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
-      // Glowing crystal core facet ridge
-      bladeMb.addCapsule(-0.004, 0.03, -0.004, -0.036, 0.25, -0.018, 0.0055, 0.003, 6, fin.edge, 1.0, ne);
+      // Sleek, crisp faceted crystal Balisong blade aligned along a clean 14° upward-left line
+      addBladeSegment(bladeMb, [0, 0.010, 0.012], [0, 0.010, -0.020], [-0.014, 0.105, 0.008], [-0.016, 0.105, -0.036], 0.009, 0.010, fin.blade, fin.blade2, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.014, 0.105, 0.008], [-0.016, 0.105, -0.036], [-0.030, 0.198, -0.002], [-0.032, 0.202, -0.044], 0.010, 0.0075, fin.blade2, fin.blade, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.030, 0.198, -0.002], [-0.032, 0.202, -0.044], [-0.048, 0.278, -0.026], [-0.048, 0.278, -0.026], 0.0075, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
+      bladeMb.addCapsule(-0.005, 0.026, -0.004, -0.040, 0.238, -0.022, 0.0045, 0.0025, 6, fin.edge, 1.0, ne);
 
-      // Articulated 2nd Skeletonized Bite Handle (swings independently around pivot during tricks!)
+      // Articulated 2nd Bite Handle sitting neatly beside safe handle & swinging cleanly on tricks
       handle2Mb = new MeshBuilder();
-      handle2Mb.addBox(0.014, -0.088, -0.014, 0.016, 0.175, 0.026, fin.handle);
-      handle2Mb.addBox(0.014, -0.088, -0.014, 0.019, 0.145, 0.011, fin.edge, em, ne);
+      handle2Mb.addBox(0.010, -0.080, -0.012, 0.015, 0.162, 0.024, fin.handle);
+      handle2Mb.addBox(0.010, -0.080, -0.012, 0.018, 0.132, 0.010, fin.edge, em, ne);
       for (let h = 0; h < 3; h++) {
-        handle2Mb.addSphere(0.014, -0.038 - h * 0.042, -0.014, 0.010, 0.010, 0.015, 5, 6, '#090D16');
+        handle2Mb.addSphere(0.010, -0.034 - h * 0.038, -0.012, 0.0085, 0.0085, 0.014, 5, 6, '#090D16');
       }
-      handle2Mb.addBox(0.014, -0.180, -0.014, 0.018, 0.020, 0.030, '#CBD5E1', 0.3);
+      handle2Mb.addBox(0.010, -0.164, -0.012, 0.016, 0.018, 0.026, '#CBD5E1', 0.35);
     } else if (knf.id === 'knf_flip') {
-      // --- 2. ФЛИП: Curved ergonomic bolster grip + Articulated upswept faceted drop-point folding blade! ---
-      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.02, pivot[1] - 0.05, pivot[2] + 0.02, 'knife');
-      // Sculpted folding handle with bolster & glowing rivets
-      handMb.addCapsule(pivot[0] + 0.01, pivot[1] - 0.16, pivot[2] + 0.035, pivot[0], pivot[1] - 0.005, pivot[2], 0.022, 0.024, 8, fin.handle);
-      handMb.addBox(pivot[0], pivot[1] - 0.025, pivot[2] + 0.004, 0.028, 0.046, 0.036, '#334155');
-      handMb.addSphere(pivot[0] - 0.012, pivot[1] - 0.010, pivot[2], 0.011, 0.011, 0.011, 6, 8, fin.edge, em, ne);
-      handMb.addSphere(pivot[0] - 0.010, pivot[1] - 0.125, pivot[2] + 0.024, 0.008, 0.008, 0.008, 5, 6, fin.edge, em, ne);
+      // --- 2. ФЛИП: Contoured folding bolster grip + Clean upswept Persian drop-point blade! ---
+      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
+      // Sculpted folding handle squarely inside fist
+      handMb.addCapsule(pivot[0] + 0.006, pivot[1] - 0.145, pivot[2] + 0.018, pivot[0], pivot[1] - 0.006, pivot[2], 0.019, 0.021, 8, fin.handle);
+      handMb.addBox(pivot[0], pivot[1] - 0.018, pivot[2], 0.024, 0.038, 0.032, '#334155');
+      handMb.addSphere(pivot[0] - 0.010, pivot[1] - 0.006, pivot[2], 0.009, 0.009, 0.009, 6, 8, fin.edge, em, ne);
+      handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.116, pivot[2] + 0.014, 0.007, 0.007, 0.007, 5, 6, fin.edge, em, ne);
 
-      // Articulated Upswept Faceted Flip Blade (pivots right out of hinge!)
-      addBladeSegment(bladeMb, [0, 0.005, 0.016], [0, 0.005, -0.020], [-0.018, 0.10, 0.006], [-0.022, 0.10, -0.042], 0.011, 0.012, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.018, 0.10, 0.006], [-0.022, 0.10, -0.042], [-0.042, 0.21, -0.012], [-0.046, 0.21, -0.056], 0.012, 0.009, fin.blade2, fin.blade, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.042, 0.21, -0.012], [-0.046, 0.21, -0.056], [-0.072, 0.30, -0.052], [-0.072, 0.30, -0.052], 0.009, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
-      // Thumb stud & crystalline spine highlight
-      bladeMb.addSphere(-0.016, 0.055, -0.004, 0.009, 0.009, 0.009, 6, 6, '#F8FAFC', 0.6);
-      bladeMb.addCapsule(-0.006, 0.02, 0.006, -0.062, 0.27, -0.044, 0.004, 0.0025, 6, fin.edge, 1.0, ne);
+      // Articulated Upswept Faceted Flip Blade
+      addBladeSegment(bladeMb, [0, 0.006, 0.014], [0, 0.006, -0.018], [-0.018, 0.098, 0.002], [-0.020, 0.096, -0.038], 0.009, 0.010, fin.blade, fin.blade2, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.018, 0.098, 0.002], [-0.020, 0.096, -0.038], [-0.042, 0.198, -0.016], [-0.044, 0.194, -0.054], 0.010, 0.0075, fin.blade2, fin.blade, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.042, 0.198, -0.016], [-0.044, 0.194, -0.054], [-0.072, 0.282, -0.052], [-0.072, 0.282, -0.052], 0.0075, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
+      bladeMb.addSphere(-0.014, 0.048, -0.006, 0.0075, 0.0075, 0.0075, 6, 6, '#F8FAFC', 0.6);
+      bladeMb.addCapsule(-0.006, 0.018, 0.004, -0.062, 0.256, -0.044, 0.0035, 0.002, 6, fin.edge, 1.0, ne);
     } else if (knf.id === 'knf_karambit') {
-      // --- 3. КЕРАМБИТ: Finger-ring grip + Sweeping 6-segment curved crescent sickle claw spinning around finger ring! ---
-      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.03, pivot[1] - 0.035, pivot[2] + 0.04, 'karambit');
+      // --- 3. КЕРАМБИТ: Vertical XY finger ring around index finger + Volumetric sweeping tiger-claw crescent! ---
+      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.022, pivot[1] - 0.036, pivot[2] + 0.026, 'karambit');
 
-      // Local [0,0,0] IS the exact center of the Karambit finger ring — so spinning around Z twirls it on the finger!
-      bladeMb.addTorus(0, 0, 0, 0.032, 0.0095, 16, 7, fin.handle);
-      bladeMb.addTorus(0, 0, -0.004, 0.032, 0.0055, 16, 6, fin.edge, em, ne);
-      // Ergonomic curved 3-finger handle sweeping up-left from ring
-      bladeMb.addCapsule(-0.022, 0.022, -0.005, -0.075, 0.046, -0.022, 0.018, 0.020, 8, fin.handle);
-      bladeMb.addCapsule(-0.075, 0.046, -0.022, -0.125, 0.042, -0.036, 0.020, 0.019, 8, fin.handle);
-      bladeMb.addSphere(-0.058, 0.048, -0.018, 0.011, 0.011, 0.011, 6, 6, fin.edge, em, ne);
-      // Iconic sweeping crescent claw blade curving dramatically leftward & downward toward crosshair!
+      // Vertical XY finger ring centered at local [0,0,0] right around index finger!
+      addRingXY(bladeMb, 0, 0, 0, 0.028, 0.0075, 16, fin.handle);
+      addRingXY(bladeMb, 0, 0, -0.004, 0.028, 0.0042, 16, fin.edge, em, ne);
+      // Curved 3-finger handle sweeping cleanly up-left from ring
+      bladeMb.addCapsule(-0.020, 0.020, -0.004, -0.068, 0.044, -0.016, 0.015, 0.017, 8, fin.handle);
+      bladeMb.addCapsule(-0.068, 0.044, -0.016, -0.114, 0.036, -0.026, 0.017, 0.016, 8, fin.handle);
+      bladeMb.addSphere(-0.054, 0.044, -0.014, 0.009, 0.009, 0.009, 6, 6, fin.edge, em, ne);
+      // Iconic sweeping crescent sickle claw (true-normal Z-thickness bevels!)
       const sPts = [
-        [-0.122, 0.056, -0.036],
-        [-0.175, 0.042, -0.048],
-        [-0.222, 0.004, -0.058],
-        [-0.252, -0.050, -0.064],
-        [-0.258, -0.112, -0.068]
+        [-0.110, 0.050, -0.026],
+        [-0.160, 0.036, -0.034],
+        [-0.200, -0.002, -0.040],
+        [-0.222, -0.054, -0.044],
+        [-0.218, -0.106, -0.048]
       ];
       const ePts = [
-        [-0.118, 0.018, -0.034],
-        [-0.158, 0.004, -0.045],
-        [-0.194, -0.024, -0.055],
-        [-0.222, -0.064, -0.062],
-        [-0.258, -0.112, -0.068]
+        [-0.106, 0.016, -0.026],
+        [-0.144, 0.004, -0.034],
+        [-0.174, -0.024, -0.040],
+        [-0.196, -0.062, -0.044],
+        [-0.218, -0.106, -0.048]
       ];
       for (let i = 0; i < 4; i++) {
-        const t0 = 0.011 * (1 - i * 0.2);
-        const t1 = 0.011 * (1 - (i + 1) * 0.22);
+        const t0 = 0.0095 * (1 - i * 0.18);
+        const t1 = 0.0095 * (1 - (i + 1) * 0.21);
         addBladeSegment(bladeMb, sPts[i], ePts[i], sPts[i + 1], ePts[i + 1], t0, Math.max(0.002, t1), fin.blade, fin.blade2, fin.edge, em, ne);
-        bladeMb.addCapsule(sPts[i][0], sPts[i][1], sPts[i][2], sPts[i + 1][0], sPts[i + 1][1], sPts[i + 1][2], 0.0055, 0.004, 6, fin.edge, Math.max(0.85, em), ne);
+        bladeMb.addCapsule(sPts[i][0], sPts[i][1], sPts[i][2], sPts[i + 1][0], sPts[i + 1][1], sPts[i + 1][2], 0.0045, 0.0032, 6, fin.edge, Math.max(0.85, em), ne);
       }
     } else if (knf.id === 'knf_kitchen') {
-      // --- 4. КУХОННЫЙ: Riveted full-tang grip + Broad gleaming tapered steel blade ---
-      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.02, pivot[1] - 0.04, pivot[2] + 0.02, 'knife');
-      handMb.addCapsule(pivot[0] + 0.02, pivot[1] - 0.13, pivot[2] + 0.05, pivot[0], pivot[1] - 0.01, pivot[2], 0.021, 0.022, 8, fin.handle);
-      handMb.addBox(pivot[0], pivot[1] - 0.005, pivot[2], 0.028, 0.032, 0.048, '#CBD5E1', 0.25);
+      // --- 4. КУХОННЫЙ: Straight full-tang grip + Broad gleaming steel chef/tactical blade ---
+      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
+      handMb.addCapsule(pivot[0] + 0.008, pivot[1] - 0.135, pivot[2] + 0.018, pivot[0], pivot[1] - 0.006, pivot[2], 0.018, 0.019, 8, fin.handle);
+      handMb.addBox(pivot[0], pivot[1] - 0.004, pivot[2] - 0.004, 0.022, 0.026, 0.042, '#CBD5E1', 0.25);
 
-      // Broad gleaming tapered steel kitchen blade angling naturally forward-left
-      addBladeSegment(bladeMb, [0, 0.012, 0.016], [0, 0.012, -0.048], [-0.036, 0.10, -0.035], [-0.038, 0.088, -0.105], 0.009, 0.009, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.036, 0.10, -0.035], [-0.038, 0.088, -0.105], [-0.078, 0.185, -0.092], [-0.078, 0.172, -0.148], 0.009, 0.006, fin.blade2, fin.blade, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.078, 0.185, -0.092], [-0.078, 0.172, -0.148], [-0.118, 0.258, -0.152], [-0.118, 0.258, -0.152], 0.006, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
+      // Broad straight-spined gleaming kitchen blade angling cleanly upward-left
+      addBladeSegment(bladeMb, [0, 0.010, 0.014], [0, 0.010, -0.042], [-0.030, 0.095, -0.018], [-0.032, 0.086, -0.076], 0.0075, 0.0075, fin.blade, fin.blade2, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.030, 0.095, -0.018], [-0.032, 0.086, -0.076], [-0.062, 0.180, -0.054], [-0.064, 0.168, -0.104], 0.0075, 0.0055, fin.blade2, fin.blade, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.062, 0.180, -0.054], [-0.064, 0.168, -0.104], [-0.092, 0.252, -0.098], [-0.092, 0.252, -0.098], 0.0055, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
     } else if (knf.id === 'knf_kukri') {
-      // --- 5. КУКРИ: Heavy contoured hilt w/ gold bolster + Wide forward-swept recurve machete blade! ---
-      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.02, pivot[1] - 0.05, pivot[2] + 0.02, 'knife');
-      handMb.addCapsule(pivot[0] + 0.02, pivot[1] - 0.16, pivot[2] + 0.04, pivot[0], pivot[1] - 0.005, pivot[2], 0.024, 0.025, 8, fin.handle);
-      handMb.addBox(pivot[0], pivot[1] - 0.004, pivot[2], 0.032, 0.028, 0.048, fin.edge, em, ne);
-      handMb.addSphere(pivot[0] + 0.02, pivot[1] - 0.165, pivot[2] + 0.042, 0.026, 0.022, 0.026, 6, 8, fin.edge, em, ne);
+      // --- 5. КУКРИ: Heavy contoured hilt w/ gold guard + Sweeping forward-weighted recurve machete blade! ---
+      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
+      handMb.addCapsule(pivot[0] + 0.008, pivot[1] - 0.148, pivot[2] + 0.018, pivot[0], pivot[1] - 0.006, pivot[2], 0.020, 0.022, 8, fin.handle);
+      handMb.addBox(pivot[0], pivot[1] - 0.004, pivot[2], 0.028, 0.024, 0.044, fin.edge, em, ne);
+      handMb.addSphere(pivot[0] + 0.008, pivot[1] - 0.154, pivot[2] + 0.020, 0.022, 0.018, 0.022, 6, 8, fin.edge, em, ne);
 
-      // Iconic curved forward-heavy Kukri recurve blade (narrow waist -> huge sweeping belly -> lethal beak tip)
-      const kS = [[0, 0.010, 0.015], [-0.024, 0.095, -0.008], [-0.068, 0.175, -0.050], [-0.128, 0.232, -0.102], [-0.188, 0.245, -0.148]];
-      const kE = [[0, 0.010, -0.026], [-0.028, 0.088, -0.054], [-0.082, 0.155, -0.118], [-0.142, 0.205, -0.155], [-0.188, 0.245, -0.148]];
+      // Smooth forward-heavy Kukri recurve curve
+      const kS = [[0, 0.008, 0.014], [-0.022, 0.090, -0.004], [-0.062, 0.166, -0.036], [-0.114, 0.218, -0.076], [-0.166, 0.228, -0.112]];
+      const kE = [[0, 0.008, -0.022], [-0.026, 0.082, -0.046], [-0.074, 0.146, -0.096], [-0.128, 0.192, -0.124], [-0.166, 0.228, -0.112]];
       for (let i = 0; i < 4; i++) {
-        addBladeSegment(bladeMb, kS[i], kE[i], kS[i + 1], kE[i + 1], 0.012 * (1 - i * 0.15), Math.max(0.002, 0.012 * (1 - (i + 1) * 0.2)), fin.blade, fin.blade2, fin.edge, em, ne);
-        bladeMb.addCapsule(kS[i][0], kS[i][1], kS[i][2], kS[i + 1][0], kS[i + 1][1], kS[i + 1][2], 0.006, 0.0045, 6, fin.edge, Math.max(0.75, em), ne);
+        addBladeSegment(bladeMb, kS[i], kE[i], kS[i + 1], kE[i + 1], 0.010 * (1 - i * 0.15), Math.max(0.002, 0.010 * (1 - (i + 1) * 0.2)), fin.blade, fin.blade2, fin.edge, em, ne);
+        bladeMb.addCapsule(kS[i][0], kS[i][1], kS[i][2], kS[i + 1][0], kS[i + 1][1], kS[i + 1][2], 0.005, 0.0038, 6, fin.edge, Math.max(0.75, em), ne);
       }
     } else if (knf.id === 'knf_mantis') {
-      // --- 6. МАНТИС: Futuristic split twin-prong cyber balisong + Articulated second glowing cyber handle! ---
-      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.02, pivot[1] - 0.05, pivot[2] + 0.02, 'knife');
-      handMb.addBox(pivot[0] - 0.012, pivot[1] - 0.085, pivot[2] + 0.01, 0.018, 0.18, 0.028, fin.handle);
-      handMb.addBox(pivot[0] - 0.012, pivot[1] - 0.085, pivot[2] + 0.01, 0.022, 0.15, 0.012, fin.edge, 1.0, ne);
-      handMb.addTorus(pivot[0], pivot[1], pivot[2], 0.020, 0.006, 12, 6, fin.edge, 1.0, ne);
+      // --- 6. МАНТИС: Futuristic split twin-prong cyber balisong + Vertical glowing pivot + 2nd cyber handle! ---
+      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
+      handMb.addBox(pivot[0] - 0.010, pivot[1] - 0.078, pivot[2] + 0.006, 0.016, 0.166, 0.024, fin.handle);
+      handMb.addBox(pivot[0] - 0.010, pivot[1] - 0.078, pivot[2] + 0.006, 0.019, 0.138, 0.010, fin.edge, 1.0, ne);
+      addRingXY(handMb, pivot[0], pivot[1], pivot[2], 0.018, 0.005, 12, fin.edge, 1.0, ne);
 
-      // Twin futuristic neon plasma prongs splitting upward-left!
-      // Prong A (upper-left)
-      addBladeSegment(bladeMb, [-0.012, 0.015, 0.010], [-0.012, 0.015, -0.014], [-0.052, 0.155, -0.010], [-0.052, 0.155, -0.036], 0.009, 0.008, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.052, 0.155, -0.010], [-0.052, 0.155, -0.036], [-0.095, 0.295, -0.035], [-0.095, 0.295, -0.035], 0.008, 0.002, fin.blade2, fin.edge, fin.edge, 1.0, ne);
-      // Prong B (lower-right, glowing offset plasma fang!)
-      addBladeSegment(bladeMb, [0.012, 0.015, -0.010], [0.012, 0.015, -0.032], [-0.020, 0.145, -0.036], [-0.020, 0.145, -0.060], 0.009, 0.008, fin.blade2, fin.blade, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.020, 0.145, -0.036], [-0.020, 0.145, -0.060], [-0.058, 0.275, -0.068], [-0.058, 0.275, -0.068], 0.008, 0.002, fin.edge, fin.blade2, fin.edge, 1.0, ne);
-      // Glowing energy core conduit between prongs
-      bladeMb.addCapsule(0, 0.02, -0.012, -0.048, 0.17, -0.038, 0.0045, 0.0025, 6, '#FFFFFF', 1.0, ne);
+      // Symmetrical twin neon plasma prongs rising cleanly at 16° up-left
+      // Upper-left plasma prong
+      addBladeSegment(bladeMb, [-0.010, 0.012, 0.010], [-0.010, 0.012, -0.012], [-0.044, 0.145, -0.008], [-0.044, 0.145, -0.032], 0.008, 0.007, fin.blade, fin.blade2, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.044, 0.145, -0.008], [-0.044, 0.145, -0.032], [-0.082, 0.275, -0.032], [-0.082, 0.275, -0.032], 0.007, 0.002, fin.blade2, fin.edge, fin.edge, 1.0, ne);
+      // Lower-right plasma fang
+      addBladeSegment(bladeMb, [0.010, 0.012, -0.008], [0.010, 0.012, -0.028], [-0.018, 0.136, -0.030], [-0.018, 0.136, -0.052], 0.008, 0.007, fin.blade2, fin.blade, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.018, 0.136, -0.030], [-0.018, 0.136, -0.052], [-0.050, 0.258, -0.060], [-0.050, 0.258, -0.060], 0.007, 0.002, fin.edge, fin.blade2, fin.edge, 1.0, ne);
+      // Glowing plasma core conduit between prongs
+      bladeMb.addCapsule(0, 0.018, -0.008, -0.040, 0.158, -0.034, 0.004, 0.0022, 6, '#FFFFFF', 1.0, ne);
 
-      // Articulated 2nd cyber handle
+      // Articulated 2nd cyber handle neatly paired beside safe handle
       handle2Mb = new MeshBuilder();
-      handle2Mb.addBox(0.016, -0.088, -0.016, 0.018, 0.18, 0.028, fin.handle);
-      handle2Mb.addBox(0.016, -0.088, -0.016, 0.022, 0.15, 0.012, fin.edge, 1.0, ne);
+      handle2Mb.addBox(0.012, -0.080, -0.014, 0.016, 0.166, 0.024, fin.handle);
+      handle2Mb.addBox(0.012, -0.080, -0.014, 0.019, 0.138, 0.010, fin.edge, 1.0, ne);
     } else {
-      // --- 7. КУНАЙ: Cord-wrapped ninja grip + Wide diamond-faceted leaf blade + Pommel throwing ring! ---
-      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.02, pivot[1] - 0.045, pivot[2] + 0.02, 'knife');
+      // --- 7. КУНАЙ: Straight cord-wrapped ninja grip + Symmetrical wide diamond leaf-blade + Vertical XY pommel ring! ---
+      addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
 
-      // Entire Kunai (shaft + pommel ring + wide diamond blade) in bladeMb so it can TOSS & SPIN 360° in midair!
-      bladeMb.addCapsule(0, -0.14, 0.02, 0, 0.02, 0, 0.014, 0.016, 8, fin.handle);
-      // Cord-wrap bands along hilt
+      // Entire Kunai in bladeMb so it tosses & spins 360° cleanly in midair!
+      bladeMb.addCapsule(0.004, -0.132, 0.006, 0, 0.018, 0, 0.013, 0.015, 8, fin.handle);
+      // Horizontal cord-wrap bands along hilt
       for (let w = 0; w < 4; w++) {
-        bladeMb.addTorus(0, -0.025 - w * 0.028, 0.005 + w * 0.004, 0.016, 0.0045, 10, 5, '#475569');
+        bladeMb.addTorus(0.001 * w, -0.022 - w * 0.026, 0.0015 * w, 0.015, 0.004, 10, 5, '#475569');
       }
-      // Iconic ninja pommel finger ring
-      bladeMb.addTorus(0, -0.168, 0.026, 0.028, 0.0075, 16, 6, fin.edge, em, ne);
-      // Wide faceted diamond leaf-blade!
-      addBladeSegment(bladeMb, [0, 0.02, 0.002], [0, 0.02, -0.002], [-0.018, 0.095, 0.038], [-0.018, 0.095, -0.048], 0.014, 0.016, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.018, 0.095, 0.038], [-0.018, 0.095, -0.048], [-0.056, 0.295, -0.018], [-0.056, 0.295, -0.018], 0.016, 0.002, fin.blade2, fin.blade, fin.edge, em, ne);
-      // Glowing rune spine along center of Kunai
-      bladeMb.addCapsule(0, 0.035, 0, -0.046, 0.25, -0.015, 0.0055, 0.0025, 6, fin.edge, 1.0, ne);
+      // Vertical XY ninja pommel throwing ring hanging neatly beneath the fist!
+      addRingXY(bladeMb, 0.006, -0.158, 0.008, 0.024, 0.0062, 14, fin.edge, em, ne);
+      // Symmetrical wide faceted diamond leaf-blade!
+      addBladeSegment(bladeMb, [0, 0.018, 0.002], [0, 0.018, -0.002], [-0.014, 0.092, 0.034], [-0.014, 0.092, -0.042], 0.011, 0.013, fin.blade, fin.blade2, fin.edge, em, ne);
+      addBladeSegment(bladeMb, [-0.014, 0.092, 0.034], [-0.014, 0.092, -0.042], [-0.048, 0.278, -0.018], [-0.048, 0.278, -0.018], 0.013, 0.002, fin.blade2, fin.blade, fin.edge, em, ne);
+      // Glowing rune spine along center axis
+      bladeMb.addCapsule(0, 0.028, 0, -0.040, 0.240, -0.014, 0.0048, 0.0022, 6, fin.edge, 1.0, ne);
     }
 
     return {

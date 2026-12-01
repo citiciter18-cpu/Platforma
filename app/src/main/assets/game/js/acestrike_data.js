@@ -414,58 +414,101 @@ window.AceStrikeData = (function () {
 
   const CASES = [
     {
-      id: 'common_case', name: 'Обычный Кейс', subtitle: 'Пистолеты, винтовки, скины и перчатки',
-      costCoins: 1000, costGems: 0, accent: '#38BDF8', body: '#1D4ED8', lid: '#2563EB', rarity: 'common',
+      id: 'common_case', name: 'Обычный Кейс', subtitle: 'Скины оружия, гранат, перчаток и бойцов',
+      costCoins: 3500, costGems: 0, accent: '#38BDF8', body: '#1D4ED8', lid: '#2563EB', rarity: 'common',
       pool: [
-        { type: 'skin', weaponId: 'usps', skinId: 'cyber_blue', weight: 20, rarity: 'rare' },
-        { type: 'skin', weaponId: 'deagle', skinId: 'chrome_steel', weight: 18, rarity: 'common' },
-        { type: 'skin', weaponId: 'm4a4', skinId: 'cobalt_strike', weight: 16, rarity: 'rare' },
-        { type: 'skin', weaponId: 'tec9', skinId: 'night_smoke', weight: 14, rarity: 'epic' },
-        { type: 'glove', gloveId: 'glv_arctic_frost', weight: 14, rarity: 'rare' },
-        { type: 'char', charId: 'desert_trooper', weight: 12, rarity: 'common' },
-        { type: 'coins', amount: 1600, label: '1 600 монет', weight: 6, rarity: 'epic' }
+        { type: 'skin', weaponId: 'ak47', skinId: 'classic_wood', weight: 14, rarity: 'common' },
+        { type: 'skin', weaponId: 'aug', skinId: 'olive_specops', weight: 14, rarity: 'common' },
+        { type: 'skin', weaponId: 'scar20', skinId: 'desert_tan', weight: 13, rarity: 'common' },
+        { type: 'skin', weaponId: 'deagle', skinId: 'chrome_steel', weight: 13, rarity: 'common' },
+        { type: 'skin', weaponId: 'm4a4', skinId: 'cobalt_strike', weight: 11, rarity: 'rare' },
+        { type: 'skin', weaponId: 'usps', skinId: 'cyber_blue', weight: 11, rarity: 'rare' },
+        { type: 'glove', gloveId: 'glv_desert_ops', weight: 11, rarity: 'common' },
+        { type: 'glove', gloveId: 'glv_neon_blue', weight: 10, rarity: 'rare' },
+        { type: 'glove', gloveId: 'glv_arctic_frost', weight: 9, rarity: 'rare' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_cyber', weight: 9, rarity: 'rare' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_frost', weight: 8, rarity: 'rare' },
+        { type: 'char', charId: 'desert_trooper', weight: 10, rarity: 'common' },
+        { type: 'char', charId: 'arctic_trooper', weight: 8, rarity: 'rare' }
       ]
     },
     {
-      id: 'rare_case', name: 'Редкий Кейс', subtitle: 'Ножи, Перчатки и Эпик-пушки',
-      costCoins: 2500, costGems: 0, accent: '#D946EF', body: '#6D28D9', lid: '#7C3AED', rarity: 'rare',
+      id: 'rare_case', name: 'Редкий Кейс', subtitle: 'Эпик-скины оружия, гранат, перчаток и ножи',
+      costCoins: 7500, costGems: 0, accent: '#D946EF', body: '#6D28D9', lid: '#7C3AED', rarity: 'rare',
       pool: [
-        { type: 'skin', weaponId: 'ak47', skinId: 'night_smoke', weight: 18, rarity: 'epic' },
-        { type: 'skin', weaponId: 'p90', skinId: 'blaze_orange', weight: 15, rarity: 'rare' },
-        { type: 'skin', weaponId: 'aug', skinId: 'emerald_venom', weight: 14, rarity: 'epic' },
-        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 12, rarity: 'epic' },
-        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 11, rarity: 'epic' },
-        { type: 'glove', gloveId: 'glv_crimson', weight: 12, rarity: 'epic' },
-        { type: 'glove', gloveId: 'glv_blaze_tiger', weight: 10, rarity: 'epic' },
-        { type: 'skin', weaponId: 'scar20', skinId: 'gold_dragon', weight: 8, rarity: 'legendary' }
+        { type: 'skin', weaponId: 'p90', skinId: 'blaze_orange', weight: 14, rarity: 'rare' },
+        { type: 'skin', weaponId: 'awp', skinId: 'arctic_frost', weight: 13, rarity: 'rare' },
+        { type: 'skin', weaponId: 'sg553', skinId: 'crimson_fury', weight: 12, rarity: 'epic' },
+        { type: 'skin', weaponId: 'ak47', skinId: 'night_smoke', weight: 12, rarity: 'epic' },
+        { type: 'skin', weaponId: 'm4a1s', skinId: 'emerald_venom', weight: 11, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_crimson', weight: 10, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_violet', weight: 10, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_emerald', weight: 9, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_blaze_tiger', weight: 9, rarity: 'epic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_crimson', weight: 9, rarity: 'epic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_toxic', weight: 9, rarity: 'epic' },
+        { type: 'char', charId: 'crimson_shadow', weight: 9, rarity: 'rare' },
+        { type: 'char', charId: 'stealth_hood', weight: 8, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 6, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 5, rarity: 'epic' }
       ]
     },
     {
-      id: 'knife_case', name: 'Кейс Ножей 7+', subtitle: 'Бабочка, Керамбит, Кунай, Мантис!',
-      costCoins: 3800, costGems: 0, accent: '#22D3EE', body: '#0E7490', lid: '#0284C7', rarity: 'epic',
+      id: 'gear_case', name: 'Кейс Снаряжения', subtitle: 'Эксклюзивные перчатки, скины гранат и бойцы',
+      costCoins: 9500, costGems: 0, accent: '#34D399', body: '#047857', lid: '#059669', rarity: 'epic',
       pool: [
-        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 19, rarity: 'rare' },
-        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 17, rarity: 'epic' },
-        { type: 'knife', knifeId: 'knf_kunai', finishId: 'azure_pulse', weight: 17, rarity: 'epic' },
-        { type: 'knife', knifeId: 'knf_karambit', finishId: 'crimson_fade', weight: 15, rarity: 'legendary' },
-        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 14, rarity: 'legendary' },
-        { type: 'glove', gloveId: 'glv_gold', weight: 10, rarity: 'legendary' },
-        { type: 'knife', knifeId: 'knf_mantis', finishId: 'neon_plasma', weight: 8, rarity: 'mythic' }
+        { type: 'glove', gloveId: 'glv_neon_blue', weight: 12, rarity: 'rare' },
+        { type: 'glove', gloveId: 'glv_arctic_frost', weight: 11, rarity: 'rare' },
+        { type: 'glove', gloveId: 'glv_crimson', weight: 10, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_violet', weight: 10, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_emerald', weight: 10, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_blaze_tiger', weight: 9, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_gold', weight: 7, rarity: 'legendary' },
+        { type: 'glove', gloveId: 'glv_hyper_prism', weight: 4, rarity: 'mythic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_crimson', weight: 9, rarity: 'epic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_toxic', weight: 9, rarity: 'epic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_gold', weight: 7, rarity: 'legendary' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_galaxy', weight: 6, rarity: 'legendary' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_prism', weight: 4, rarity: 'mythic' },
+        { type: 'char', charId: 'royal_king', weight: 8, rarity: 'epic' },
+        { type: 'char', charId: 'pumpkin_reaper', weight: 6, rarity: 'legendary' },
+        { type: 'char', charId: 'neon_cyber', weight: 4, rarity: 'mythic' }
       ]
     },
     {
-      id: 'epic_case', name: 'Эпический Кейс', subtitle: 'RPG-7, AWP, Мантис, Перчатки Призма',
-      costCoins: 5000, costGems: 0, accent: '#FACC15', body: '#B45309', lid: '#D97706', rarity: 'legendary',
+      id: 'knife_case', name: 'Кейс Ножей 7+', subtitle: 'Бабочка, Керамбит, Кунай, Мантис и все клинки!',
+      costCoins: 14000, costGems: 0, accent: '#22D3EE', body: '#0E7490', lid: '#0284C7', rarity: 'epic',
       pool: [
-        { type: 'skin', weaponId: 'awp', skinId: 'arctic_frost', weight: 17, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 15, rarity: 'rare' },
+        { type: 'knife', knifeId: 'knf_kunai', finishId: 'azure_pulse', weight: 14, rarity: 'rare' },
+        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 13, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_kukri', finishId: 'emerald_jade', weight: 12, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 11, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_karambit', finishId: 'crimson_fade', weight: 11, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_karambit', finishId: 'blood_ruby', weight: 9, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_mantis', finishId: 'neon_plasma', weight: 8, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 5, rarity: 'mythic' },
+        { type: 'glove', gloveId: 'glv_gold', weight: 7, rarity: 'legendary' }
+      ]
+    },
+    {
+      id: 'epic_case', name: 'Эпический Кейс', subtitle: 'RPG-7, AWP, Золото, Мантис и Гипер Призма',
+      costCoins: 22000, costGems: 0, accent: '#FACC15', body: '#B45309', lid: '#D97706', rarity: 'legendary',
+      pool: [
         { type: 'skin', weaponId: 'rpg7', skinId: 'gold_dragon', weight: 15, rarity: 'legendary' },
-        { type: 'skin', weaponId: 'glauncher', skinId: 'crimson_fury', weight: 14, rarity: 'legendary' },
-        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 13, rarity: 'legendary' },
-        { type: 'knife', knifeId: 'knf_karambit', finishId: 'blood_ruby', weight: 11, rarity: 'legendary' },
-        { type: 'glove', gloveId: 'glv_hyper_prism', weight: 10, rarity: 'mythic' },
-        { type: 'char', charId: 'neon_cyber', weight: 8, rarity: 'mythic' },
-        { type: 'skin', weaponId: 'm4a4', skinId: 'hyper_plasma', weight: 6, rarity: 'mythic' },
-        { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 6, rarity: 'mythic' }
+        { type: 'skin', weaponId: 'awp', skinId: 'gold_dragon', weight: 13, rarity: 'legendary' },
+        { type: 'skin', weaponId: 'glauncher', skinId: 'crimson_fury', weight: 12, rarity: 'legendary' },
+        { type: 'skin', weaponId: 'm4a4', skinId: 'hyper_plasma', weight: 10, rarity: 'mythic' },
+        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 11, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_karambit', finishId: 'blood_ruby', weight: 10, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 8, rarity: 'mythic' },
+        { type: 'glove', gloveId: 'glv_gold', weight: 9, rarity: 'legendary' },
+        { type: 'glove', gloveId: 'glv_hyper_prism', weight: 8, rarity: 'mythic' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_gold', weight: 8, rarity: 'legendary' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_galaxy', weight: 7, rarity: 'legendary' },
+        { type: 'grenadeSkin', grenadeSkinId: 'grd_prism', weight: 6, rarity: 'mythic' },
+        { type: 'char', charId: 'pumpkin_reaper', weight: 7, rarity: 'legendary' },
+        { type: 'char', charId: 'neon_cyber', weight: 6, rarity: 'mythic' }
       ]
     }
   ];
@@ -592,28 +635,22 @@ window.AceStrikeData = (function () {
       grenades: 8,
       grenadeStocks: { he: 4, flash: 4, smoke: 4, molotov: 4 },
       equippedGrenade: 'he',
-      ownedGrenadeSkins: ['grd_cs2', 'grd_cyber'],
+      ownedGrenadeSkins: ['grd_cs2'],
       grenadeSkinMap: { he: 'grd_cs2', flash: 'grd_cs2', smoke: 'grd_cs2', molotov: 'grd_cs2' },
       ownedWeapons: ['m4a1', 'glock'],
-      ownedWeaponSkins: ['tactical_dark', 'cyber_blue', 'cobalt_strike'],
+      ownedWeaponSkins: ['tactical_dark'],
       equippedPrimary: 'm4a1',
       equippedSecondary: 'glock',
-      weaponSkinMap: { m4a1: 'cyber_blue', glock: 'tactical_dark' },
+      weaponSkinMap: { m4a1: 'tactical_dark', glock: 'tactical_dark' },
       ownedChars: ['specops_blue'],
       equippedChar: 'specops_blue',
-      ownedGloves: ['glv_tactical', 'glv_neon_blue'],
-      equippedGlove: 'glv_neon_blue',
-      ownedKnives: ['knf_kitchen', 'knf_butterfly'],
-      equippedKnife: 'knf_butterfly',
-      ownedKnifeFinishes: ['steel_classic', 'ice_crystal', 'violet_crystal', 'crimson_fade'],
+      ownedGloves: ['glv_tactical'],
+      equippedGlove: 'glv_tactical',
+      ownedKnives: ['knf_kitchen'],
+      equippedKnife: 'knf_kitchen',
+      ownedKnifeFinishes: ['steel_classic'],
       knifeFinishMap: {
-        knf_kitchen: 'steel_classic',
-        knf_butterfly: 'ice_crystal',
-        knf_flip: 'violet_crystal',
-        knf_karambit: 'crimson_fade',
-        knf_kukri: 'gold_tiger',
-        knf_mantis: 'neon_plasma',
-        knf_kunai: 'azure_pulse'
+        knf_kitchen: 'steel_classic'
       },
       selectedMap: 'dust_citadel',
       selectedMode: 'tdm',
@@ -639,6 +676,22 @@ window.AceStrikeData = (function () {
   function getGrenadeById(id) { return GRENADES.find(g => g.id === id) || GRENADES[0]; }
   function getGrenadeSkinById(id) { return GRENADE_SKINS.find(s => s.id === id) || GRENADE_SKINS[0]; }
   function getCaseById(id) { return CASES.find(c => c.id === id) || CASES[0]; }
+  function findCaseForDrop(kind, id) {
+    for (let i = 0; i < CASES.length; i++) {
+      const c = CASES[i];
+      const match = c.pool.some(d => {
+        if (kind === 'weaponSkin') return d.type === 'skin' && d.skinId === id;
+        if (kind === 'knife') return d.type === 'knife' && d.knifeId === id;
+        if (kind === 'knifeFinish') return d.type === 'knife' && d.finishId === id;
+        if (kind === 'glove') return d.type === 'glove' && d.gloveId === id;
+        if (kind === 'grenadeSkin') return d.type === 'grenadeSkin' && d.grenadeSkinId === id;
+        if (kind === 'char') return d.type === 'char' && d.charId === id;
+        return false;
+      });
+      if (match) return c;
+    }
+    return CASES[CASES.length - 1];
+  }
   function getMapById(id) { return MAPS.find(m => m.id === id) || MAPS[0]; }
   function getModeById(id) { return MODES.find(m => m.id === id) || MODES[0]; }
 
@@ -1053,7 +1106,7 @@ window.AceStrikeData = (function () {
     createDefaultState,
     getWeaponById, getSkinById, getCharById, getGloveById,
     getKnifeById, getKnifeFinishById, getGrenadeById, getGrenadeSkinById,
-    getCaseById, getMapById, getModeById,
+    getCaseById, findCaseForDrop, getMapById, getModeById,
     getWeaponSvg, getCharSvg, getGloveSvg, getKnifeSvg, getGrenadeSvg, getCaseSvg
   };
 })();

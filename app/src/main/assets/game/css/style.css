@@ -5517,5 +5517,72 @@ html, body, #app {
   .as-map-info strong { font-size: 11.5px; }
 }
 
+/* AceStrike v32: Case-only skins badges, CTAs & drop pool preview */
+.as-card-tag.is-case-only {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.96), rgba(217, 119, 6, 0.96));
+  color: #FEF08A;
+  border: 1px solid rgba(253, 224, 71, 0.65);
+  letter-spacing: 0.4px;
+}
+.as-case-chip-tag {
+  color: #FDE047;
+  font-weight: 800;
+}
+.as-case-hint-note {
+  font-size: 11px;
+  font-weight: 700;
+  color: #FDE047;
+  text-align: center;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(180, 83, 9, 0.25);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+.as-primary-cta.is-case-cta {
+  background: linear-gradient(180deg, #F59E0B, #B45309);
+  border-color: #FDE047;
+  color: #FFFBEB;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.42);
+}
+.as-case-drops-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  max-height: 82px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+.as-case-drop-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(10, 17, 38, 0.92);
+  border: 1px solid color-mix(in srgb, var(--rar-col, #38BDF8) 58%, transparent);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #E2E8F0;
+  max-width: 170px;
+}
+.as-case-drop-pill span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.as-drop-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+@media (max-height: 480px) {
+  .as-case-drops-list { max-height: 52px; }
+  .as-case-card { padding: 7px 6px; gap: 4px; }
+  .as-case-card-art { width: 64px; height: 54px; }
+}
+
 
 
