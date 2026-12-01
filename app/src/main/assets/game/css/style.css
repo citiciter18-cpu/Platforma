@@ -5372,4 +5372,150 @@ html, body, #app {
   .as-reveal-name { font-size: 16px; }
 }
 
+/* AceStrike v30: Inline Weapon/Knife Skin Strip, 7-Map Visual Picker & Fire-Throw Grenade Highlight */
+.as-fire-btn.is-grenade-mode {
+  background: radial-gradient(circle at 35% 30%, #FB923C 0%, #EA580C 60%, #9A3412 100%);
+  border-color: #FDE047;
+  box-shadow: 0 0 24px rgba(249, 115, 22, 0.72), 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+.as-mini-skins-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #93C5FD;
+  letter-spacing: 0.3px;
+  margin-top: 2px;
+}
+.as-mini-skins-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 78px;
+  overflow-y: auto;
+  padding: 2px 1px;
+}
+.as-mini-skin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  min-height: 26px;
+  border-radius: 999px;
+  background: rgba(15, 26, 52, 0.92);
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+  color: #E2E8F0;
+  font-family: 'Rubik', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.as-mini-skin-chip:active { transform: scale(0.95); }
+.as-mini-skin-chip.active {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.42), rgba(37, 99, 235, 0.52));
+  border-color: var(--sk-col, #38BDF8);
+  color: #FFFFFF;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+.as-mini-skin-chip.locked { opacity: 0.78; }
+.as-mini-skin-chip em {
+  font-style: normal;
+  font-size: 9px;
+  color: #FDE047;
+  margin-left: 1px;
+}
+.as-sk-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+}
+
+.as-maps-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.as-maps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 10px;
+}
+.as-map-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 13px;
+  background: rgba(12, 22, 46, 0.92);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.as-map-card:active { transform: scale(0.97); }
+.as-map-card.selected {
+  border-color: var(--map-acc, #38BDF8);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+}
+.as-map-swatch {
+  position: relative;
+  height: 68px;
+  width: 100%;
+  overflow: hidden;
+}
+.as-map-horizon {
+  position: absolute;
+  left: 0; right: 0; bottom: 26%;
+  height: 3px;
+  opacity: 0.85;
+  box-shadow: 0 0 12px currentColor;
+}
+.as-map-badge {
+  position: absolute;
+  top: 7px; right: 7px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.94);
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.as-map-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+}
+.as-map-info strong {
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  color: #FFFFFF;
+}
+.as-map-info small {
+  font-size: 10.5px;
+  color: #94A3B8;
+  line-height: 1.25;
+}
+.as-maps-footer {
+  display: flex;
+  justify-content: center;
+}
+.as-maps-footer .as-primary-cta {
+  max-width: 340px;
+  width: 100%;
+  margin-top: 0;
+}
+@media (max-height: 480px) {
+  .as-mini-skins-row { max-height: 54px; }
+  .as-maps-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+  .as-map-swatch { height: 48px; }
+  .as-map-info { padding: 6px 8px 7px; }
+  .as-map-info strong { font-size: 11.5px; }
+}
+
+
 

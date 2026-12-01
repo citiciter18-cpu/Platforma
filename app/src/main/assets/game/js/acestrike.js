@@ -11,12 +11,12 @@ window.AceStrikeGame = (function () {
   let activeModal = null;
 
   // Modal UI state
-  let invTab = 'weapons'; // 'weapons' | 'knives' | 'grenades' | 'skins'
+  let invTab = 'weapons'; // 'weapons' | 'knives' | 'gloves'
   let invWeaponFilter = 'all'; // 'all' | 'pistols' | 'rifles' | 'snipers' | 'smg' | 'heavy'
   let invSelectedWeapon = 'm4a1';
   let invSelectedKnife = 'knf_butterfly';
-  let invSelectedGrenade = 'he';
-  let invSelectedSkin = 'cyber_blue';
+  let invSelectedGlove = 'glv_neon_blue';
+  let knifeCombo = 0;
 
   let skinsTab = 'chars'; // 'chars' | 'weapons' | 'knives' | 'grenades' | 'gloves'
   let skinsSelectedId = 'specops_blue';
@@ -110,6 +110,8 @@ window.AceStrikeGame = (function () {
   const matLeg = Mat4.create();
   const matFp = Mat4.create();
   const matFpRot = Mat4.create();
+  const matPart = Mat4.create();
+  const matOff = Mat4.create();
 
   function getAsState() {
     const st = hostApi ? hostApi.getState() : null;
@@ -347,16 +349,11 @@ window.AceStrikeGame = (function () {
     pl.spawnProtect = 2.0;
     pl.blindFlash = 0;
     pl.inspectTimer = 0;
-    pl.equipAnim = 0.35;
+    pl.equipAnim = 0.42;
     pl.grenadeThrowAnim = 0;
     pl.slot = 'primary';
     pl.activeGrenade = as.equippedGrenade || 'he';
-    pl.matchGrenades = {
-      he: Math.max(1, Math.min(3, as.grenadeStocks.he || 2)),
-      flash: Math.max(1, Math.min(3, as.grenadeStocks.flash || 2)),
-      smoke: Math.max(1, Math.min(3, as.grenadeStocks.smoke || 2)),
-      molotov: Math.max(1, Math.min(3, as.grenadeStocks.molotov || 2))
-    };
+    pl.matchGrenades = { he: 2, flash: 2, smoke: 2, molotov: 2 };
     const w1 = Data.getWeaponById(as.equippedPrimary);
     const w2 = Data.getWeaponById(as.equippedSecondary);
     pl.ammo.primary = w1.magSize;
@@ -553,7 +550,7 @@ window.AceStrikeGame = (function () {
 
   function triggerInspect() {
     if (!pl.alive || matchPaused || matchEnded) return;
-    pl.inspectTimer = 1.15;
+    pl.inspectTimer = pl.slot === 'knife' ? 1.65 : 1.15;
     pl.ads = false;
     if (pl.slot === 'knife') window.GameAudio.playKnifeTrick();
     else window.GameAudio.playClick();
@@ -717,17 +714,23 @@ window.AceStrikeGame = (function () {
 
   function throwActiveGrenade() {
     if (!pl.alive || matchPaused || matchEnded || pl.fireCooldown > 0) return;
-    const gType = pl.activeGrenade || 'he';
+    const order = ['he', 'flash', 'smoke', 'molotov'];
+    let gType = pl.activeGrenade || 'he';
     if ((pl.matchGrenades[gType] || 0) <= 0) {
-      if (hostApi) hostApi.showToast(`Нет гранат «${Data.getGrenadeById(gType).short}» — смени тип!`, 'violet');
-      cycleActiveGrenade();
-      return;
+      const avail = order.find(id => (pl.matchGrenades[id] || 0) > 0);
+      if (!avail) {
+        if (hostApi) hostApi.showToast('Гранаты закончились до возрождения!', 'violet');
+        fireHold.active = false;
+        switchSlot('primary');
+        return;
+      }
+      gType = avail;
+      pl.activeGrenade = avail;
     }
     pl.matchGrenades[gType] -= 1;
-    const as = getAsState();
-    if (as.grenadeStocks && as.grenadeStocks[gType] > 0) as.grenadeStocks[gType] -= 1;
     pl.fireCooldown = 0.65;
-    pl.grenadeThrowAnim = 0.42;
+    pl.grenadeThrowAnim = 0.44;
+    fireHold.active = false; // Single crisp throw per tap of Fire button
 
     const gDef = Data.getGrenadeById(gType);
     const eye = getPlayerEyePos();
@@ -744,6 +747,11 @@ window.AceStrikeGame = (function () {
       weaponName: gDef.name
     });
     window.GameAudio.playMount();
+    // Auto-select next available grenade if this type ran out
+    if ((pl.matchGrenades[gType] || 0) <= 0) {
+      const nextAvail = order.find(id => (pl.matchGrenades[id] || 0) > 0);
+      if (nextAvail) pl.activeGrenade = nextAvail;
+    }
     updateMatchHudValues();
   }
 
@@ -751,17 +759,18 @@ window.AceStrikeGame = (function () {
     if (!pl.alive || pl.reloading || pl.fireCooldown > 0 || matchPaused || matchEnded) return;
     const as = getAsState();
 
-    // Slot 4: Throw currently held CS2 grenade!
+    // Slot 4: Throw currently held CS2 grenade via Fire button!
     if (pl.slot === 'grenade') {
       throwActiveGrenade();
       return;
     }
 
-    // Slot 3: Melee Knife Attack (7 distinct knives!)
+    // Slot 3: Melee Knife Attack (7 distinct articulated knives w/ combo slashes!)
     if (pl.slot === 'knife') {
       const knf = Data.getKnifeById(as.equippedKnife);
       pl.fireCooldown = knf.speed || 0.42;
-      pl.knifeSwing = 0.34;
+      pl.knifeSwing = 0.38;
+      knifeCombo = (knifeCombo + 1) % 2;
       pl.inspectTimer = 0;
       window.GameAudio.playGunshot('knife');
       const eye = getPlayerEyePos();
@@ -1113,7 +1122,7 @@ window.AceStrikeGame = (function () {
       const targetFov = (pl.ads && pl.slot !== 'knife' && pl.slot !== 'grenade') ? wDef.adsFov : 64;
       pl.fov += (targetFov - pl.fov) * Math.min(1, dt * 14);
 
-      if (fireHold.active || checkAutoFireTarget()) {
+      if ((fireHold.active && pl.slot !== 'grenade') || checkAutoFireTarget()) {
         firePlayerWeapon();
       }
     }
@@ -1340,107 +1349,210 @@ window.AceStrikeGame = (function () {
     // 7. Particles
     renderer.drawParticles(particles);
 
-    // 8. First-Person 3D Viewmodel (23 Weapons + 7 Knives w/ Signature Animations + 4 CS2 Grenades w/ Grips!)
+    // 8. First-Person 3D Viewmodel (23 Weapons + 7 Articulated Multi-Part Knives + 4 CS2 Grenades + Extended Gloved Arms!)
     const wDef = Data.getWeaponById(getActiveWeaponId());
     const hideForSniperScope = pl.ads && wDef.type === 'sniper' && pl.slot !== 'knife' && pl.slot !== 'grenade';
     if (pl.alive && !hideForSniperScope) {
       renderer.clearDepth();
       const fp = getFpViewmodel(renderer);
-      const bobX = Math.cos(pl.bobCycle) * 0.014 * (pl.ads ? 0.2 : 1);
-      const bobY = Math.abs(Math.sin(pl.bobCycle)) * 0.018 * (pl.ads ? 0.2 : 1);
-      const adsShiftX = (pl.ads && pl.slot !== 'knife' && pl.slot !== 'grenade') ? -0.18 : 0;
-      const adsShiftY = (pl.ads && pl.slot !== 'knife' && pl.slot !== 'grenade') ? 0.055 : 0;
-      const reloadDip = pl.reloading ? Math.sin((pl.reloadTimer / Math.max(0.1, pl.reloadTotal)) * Math.PI) * -0.26 : 0;
-      const equipDip = pl.equipAnim > 0 ? -Math.sin((pl.equipAnim / 0.55) * Math.PI) * 0.16 : 0;
-
-      let offX = bobX + adsShiftX;
-      let offY = -bobY + adsShiftY + reloadDip + equipDip;
-      let offZ = pl.recoilKick;
-      let rotX = pl.recoilKick * 1.4 - (pl.reloading ? 0.45 : 0);
-      let rotY = 0;
-      let rotZ = pl.reloading ? 0.35 : 0;
-
-      // Signature 7-Knife Procedural Animations (Attack, Equip & Inspect/Trick!)
-      if (pl.slot === 'knife') {
-        const aType = fp.animType || 'kitchen';
-        if (pl.knifeSwing > 0) {
-          const p = Math.sin((pl.knifeSwing / 0.34) * Math.PI);
-          if (aType === 'kukri') {
-            // Heavy overhead chopping cleave
-            offY += p * 0.12 - p * p * 0.24; offZ -= p * 0.22; rotX -= p * 1.35; rotZ += p * 0.45;
-          } else if (aType === 'karambit') {
-            // Curved hooking claw slash
-            offX -= p * 0.34; offZ -= p * 0.18; rotY += p * 0.95; rotZ -= p * 1.1;
-          } else if (aType === 'mantis') {
-            // Ultra-fast rapid double flourish
-            const p2 = Math.sin((pl.knifeSwing / 0.34) * Math.PI * 2);
-            offX -= p * 0.26; offZ -= p * 0.24; rotZ += p2 * 1.4; rotY += p * 0.7;
-          } else if (aType === 'kunai') {
-            // Forward ninja thrust + spin
-            offZ -= p * 0.34; rotX -= p * 0.55; rotZ += p * 2.2;
-          } else {
-            // Butterfly / Flip / Kitchen crisp slash
-            offX -= p * 0.28; offZ -= p * 0.22; rotX -= p * 0.55; rotY += p * 0.65;
-          }
-        }
-        // Inspect / Trick & Equip Flourish
-        const trickP = pl.inspectTimer > 0 ? (1 - pl.inspectTimer / 1.15) : (pl.equipAnim > 0 ? (1 - pl.equipAnim / 0.55) : 0);
-        if (trickP > 0) {
-          const s1 = Math.sin(trickP * Math.PI);
-          if (aType === 'butterfly') {
-            // Вращение и трюки (multi-axis balisong twirl!)
-            offX -= s1 * 0.10; offY += s1 * 0.08;
-            rotX += Math.sin(trickP * Math.PI * 4) * 0.75;
-            rotY += trickP * Math.PI * 2;
-            rotZ += Math.sin(trickP * Math.PI * 3) * 0.95;
-          } else if (aType === 'flip') {
-            // Флип и вращение
-            offY += s1 * 0.07; rotX -= trickP * Math.PI * 2; rotZ += s1 * 0.55;
-          } else if (aType === 'karambit') {
-            // Хват и вращение на кольце
-            offX -= s1 * 0.12; offY += s1 * 0.06; rotZ -= trickP * Math.PI * 4;
-          } else if (aType === 'kukri') {
-            // Рубящее вращение
-            offX -= s1 * 0.08; rotX -= s1 * 0.85; rotY += Math.sin(trickP * Math.PI * 2) * 0.65;
-          } else if (aType === 'mantis') {
-            // Быстрые кибер-движения
-            offX -= s1 * 0.11; offY += Math.sin(trickP * Math.PI * 4) * 0.05;
-            rotY += trickP * Math.PI * 4; rotZ += Math.sin(trickP * Math.PI * 4) * 0.8;
-          } else if (aType === 'kunai') {
-            // Бросок-подброс и вращение
-            offY += s1 * 0.14; offZ -= s1 * 0.09; rotX += trickP * Math.PI * 4;
-          } else {
-            // Кухонный — аккуратный осмотр клинка
-            offX -= s1 * 0.09; rotY += s1 * 0.75; rotZ += s1 * 0.35;
-          }
-        }
-      } else if (pl.slot === 'grenade') {
-        // Live idle breathing + Molotov lighter flicker sway + throw windup!
-        offY += Math.sin(timeSec * 3.0) * 0.008;
-        if (pl.grenadeThrowAnim > 0) {
-          const tp = Math.sin((pl.grenadeThrowAnim / 0.42) * Math.PI);
-          offY += tp * 0.14; offZ -= tp * 0.25; rotX -= tp * 0.95;
-        }
-        if (pl.inspectTimer > 0) {
-          const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
-          offX -= ip * 0.09; rotY += ip * 0.72; rotZ += ip * 0.28;
-        }
-      } else if (pl.inspectTimer > 0) {
-        const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
-        offX -= ip * 0.08; offY += ip * 0.04; rotY += ip * 0.68; rotZ -= ip * 0.22;
-      }
+      const bobX = Math.cos(pl.bobCycle) * 0.015 * (pl.ads ? 0.2 : 1);
+      const bobY = Math.abs(Math.sin(pl.bobCycle)) * 0.019 * (pl.ads ? 0.2 : 1);
+      const breathY = Math.sin(timeSec * 2.4) * 0.0055 * (pl.ads ? 0.2 : 1);
 
       Mat4.fromTRS(matFp, eye[0], eye[1], eye[2], 0, pl.yaw, 0, 1, 1, 1);
       Mat4.fromTRS(matFpRot, 0, 0, 0, effPitch, 0, 0, 1, 1, 1);
       Mat4.multiply(matFp, matFp, matFpRot);
-      Mat4.fromTRS(matChild, offX, offY, offZ, rotX, rotY, rotZ, 1, 1, 1);
-      Mat4.multiply(matTemp, matFp, matChild);
-      renderer.drawMesh(fp.mesh, matTemp, fp.rainbow ? 2 : 0, fp.accent);
 
-      if (pl.muzzleTimer > 0 && pl.slot !== 'knife' && pl.slot !== 'grenade') {
-        Mat4.fromTRS(matChild, 0.22 + adsShiftX, -0.16 + adsShiftY, -1.25, 0, 0, timeSec * 30, 0.95, 0.95, 1.15);
+      if (fp.isArticulatedKnife) {
+        const aType = fp.animType || 'kitchen';
+        const pv = fp.pivot || [0.18, -0.17, -0.52];
+        const equipP = pl.equipAnim > 0 ? Math.max(0, Math.min(1, 1 - pl.equipAnim / 0.55)) : 0;
+        const inspP = pl.inspectTimer > 0 ? Math.max(0, Math.min(1, 1 - pl.inspectTimer / 1.65)) : 0;
+
+        let offX = bobX;
+        let offY = -bobY + breathY - (pl.equipAnim > 0 ? Math.sin((1 - equipP) * Math.PI * 0.5) * 0.14 : 0);
+        let offZ = 0;
+        let rotX = 0, rotY = 0, rotZ = 0;
+
+        // Left off-hand reactive framing motion
+        let offHX = -bobX * 0.8;
+        let offHY = -bobY * 0.8 + breathY * 0.8;
+        let offHZ = 0;
+        let offHRx = 0, offHRy = 0, offHRz = 0;
+
+        // Articulated blade & 2nd handle local motion around pivot
+        let bOffX = 0, bOffY = 0, bOffZ = 0;
+        let bRx = 0, bRy = 0, bRz = 0;
+        let h2Rx = 0, h2Ry = 0, h2Rz = 0;
+
+        // --- A. MELEE SLASH ANIMATIONS (alternating forehand/backhand combo!) ---
+        if (pl.knifeSwing > 0) {
+          const u = 1 - pl.knifeSwing / 0.38;
+          const p = Math.sin(u * Math.PI);
+          const dir = knifeCombo === 0 ? 1 : -1;
+          offHX -= p * 0.05; offHY -= p * 0.04; offHZ += p * 0.06;
+          if (aType === 'kukri') {
+            // Heavy overhead cleaving chop
+            offX += dir * p * 0.08 - u * 0.16 * dir;
+            offY += Math.sin(u * Math.PI * 0.6) * 0.14 - p * p * 0.25;
+            offZ -= p * 0.22;
+            rotX -= p * 1.15; rotZ += dir * p * 0.55;
+            bRx -= p * 0.28;
+          } else if (aType === 'karambit') {
+            // Sweeping curved claw slash + crisp ring flick
+            offX -= dir * p * 0.30; offY += p * 0.04; offZ -= p * 0.18;
+            rotY += dir * p * 0.85; rotZ -= dir * p * 0.65;
+            bRz -= dir * p * 1.45;
+          } else if (aType === 'kunai') {
+            // Lightning ninja forward thrust + blade spin
+            offX -= p * 0.09; offZ -= p * 0.34;
+            rotX -= p * 0.48; rotY += p * 0.32;
+            bRz += u * Math.PI * 2;
+          } else if (aType === 'mantis') {
+            // Ultra-fast twin-prong cyber X-slash with scissor snap
+            offX -= dir * p * 0.28; offZ -= p * 0.24;
+            rotY += dir * p * 0.72; rotZ += dir * Math.sin(u * Math.PI * 2) * 0.45;
+            h2Rz -= p * 1.35; bRz += dir * p * 0.45;
+          } else {
+            // Butterfly / Flip / Kitchen crisp forehand-backhand slash
+            offX -= dir * p * 0.27; offY -= p * 0.05; offZ -= p * 0.20;
+            rotX -= p * 0.45; rotY += dir * p * 0.65; rotZ -= dir * p * 0.42;
+            if (fp.handle2Mesh) h2Rz -= p * 0.55;
+          }
+        }
+
+        // --- B. SIGNATURE ARTICULATED TRICKS (Inspect button / Equip flourish!) ---
+        const isInspect = pl.inspectTimer > 0;
+        const t = isInspect ? inspP : (pl.equipAnim > 0 ? equipP : 0);
+        if (t > 0) {
+          const s1 = Math.sin(t * Math.PI);
+          const s2 = Math.sin(t * Math.PI * 2);
+          offHX += s1 * 0.03; offHY -= s1 * 0.03; offHRz += s1 * 0.14;
+
+          if (aType === 'butterfly') {
+            // БАБОЧКА: Genuine multi-part balisong aerial fan-out & reverse latch spin!
+            offX -= s1 * 0.09; offY += s1 * 0.06; offZ -= s1 * 0.03;
+            rotX += s2 * 0.22; rotY += s1 * 0.45; rotZ += Math.sin(t * Math.PI * 3) * 0.24;
+            if (isInspect) {
+              h2Rz = -Math.sin(t * Math.PI * 3) * 2.85;
+              h2Ry = Math.sin(t * Math.PI * 2) * 0.55;
+              bRz = Math.sin(t * Math.PI * 2) * Math.PI * 1.15;
+              bRy = Math.sin(t * Math.PI * 4) * 0.65;
+            } else {
+              // Fast crisp balisong open on draw
+              h2Rz = -(1 - t) * 2.9;
+              bRz = (1 - t) * 2.75;
+            }
+          } else if (aType === 'flip') {
+            // ФЛИП: Blade folds and snaps out cleanly from pivot hinge with elastic wrist flick!
+            offX -= s1 * 0.08; offY += s1 * 0.05;
+            rotY += s1 * 0.62; rotZ += s2 * 0.25;
+            if (isInspect) {
+              // Double folding snap-open showcase
+              const foldWave = Math.max(0, Math.sin(t * Math.PI * 2));
+              bRx = -foldWave * 2.65;
+              bRz = s2 * 0.35;
+              rotX += s1 * 0.24;
+            } else {
+              // Snap blade out of handle on equip
+              bRx = -(1 - Math.min(1, t * 1.35)) * 2.8;
+              rotX -= (1 - t) * 0.45;
+            }
+          } else if (aType === 'karambit') {
+            // КЕРАМБИТ: Spins 720° right around the player's gloved index finger ring!
+            offX -= s1 * 0.11; offY += s1 * 0.05; offZ -= s1 * 0.02;
+            rotX -= s1 * 0.18; rotY += s1 * 0.48; rotZ += s2 * 0.18;
+            bRz = -(isInspect ? t * Math.PI * 4 : (1 - t) * Math.PI * 2);
+            bRy = s1 * 0.24;
+          } else if (aType === 'kunai') {
+            // КУНАЙ: Tosses cleanly into the air (+0.20Y), spins 720° mid-air & catches back in palm!
+            offX -= s1 * 0.08; offY -= s1 * 0.04;
+            rotX += s1 * 0.28; rotY += s1 * 0.36;
+            const arc = Math.sin(t * Math.PI);
+            bOffY = arc * (isInspect ? 0.21 : 0.13);
+            bOffZ = -arc * 0.06;
+            bRx = (isInspect ? t * Math.PI * 4 : t * Math.PI * 2);
+            bRz = arc * 0.32;
+          } else if (aType === 'mantis') {
+            // МАНТИС: Lightning cyber scissor handle split + rapid glowing twin-prong whirl!
+            offX -= s1 * 0.10; offY += s1 * 0.06;
+            rotY += s1 * 0.55; rotZ += s2 * 0.30;
+            h2Rz = -Math.sin(t * Math.PI * (isInspect ? 4 : 2)) * 2.95;
+            h2Ry = s2 * 0.68;
+            bRy = (isInspect ? t * Math.PI * 4 : (1 - t) * Math.PI * 2);
+            bRz = Math.sin(t * Math.PI * 3) * 0.95;
+          } else if (aType === 'kukri') {
+            // КУКРИ: Heavy martial wrist draw twirl & gleaming recurve presentation
+            offX -= s1 * 0.09; offY += s1 * 0.05;
+            rotX -= s1 * 0.28; rotY += s2 * 0.72; rotZ += s1 * 0.35;
+            bRz = s2 * 0.45;
+          } else {
+            // КУХОННЫЙ: Smooth reverse-grip flip & metallic steel blade inspection
+            offX -= s1 * 0.09; offY += s1 * 0.04;
+            rotY += s1 * 0.78; rotZ += s1 * 0.22;
+            bRy = isInspect ? Math.sin(t * Math.PI) * Math.PI : 0;
+          }
+        }
+
+        // 1. Draw extended gloved Left Off-Hand
+        Mat4.fromTRS(matChild, offHX, offHY, offHZ, offHRx, offHRy, offHRz, 1, 1, 1);
+        Mat4.multiply(matOff, matFp, matChild);
+        renderer.drawMesh(fp.offHandMesh, matOff, fp.glvRainbow ? 2 : 0, fp.glvAccent);
+
+        // 2. Draw extended gloved Right Arm + stationary handle
+        Mat4.fromTRS(matChild, offX, offY, offZ, rotX, rotY, rotZ, 1, 1, 1);
         Mat4.multiply(matTemp, matFp, matChild);
-        renderer.drawMesh(commonProps.muzzleFlash, matTemp);
+        renderer.drawMesh(fp.handMesh, matTemp, fp.glvRainbow ? 2 : 0, fp.glvAccent);
+
+        // 3. Draw articulated sculpted 3D Blade around pivot
+        Mat4.fromTRS(matChild, pv[0] + bOffX, pv[1] + bOffY, pv[2] + bOffZ, bRx, bRy, bRz, 1, 1, 1);
+        Mat4.multiply(matPart, matTemp, matChild);
+        renderer.drawMesh(fp.bladeMesh, matPart, fp.rainbow ? 2 : 0, fp.accent);
+
+        // 4. Draw articulated 2nd Handle (Butterfly / Mantis) around pivot
+        if (fp.handle2Mesh) {
+          Mat4.fromTRS(matChild, pv[0], pv[1], pv[2], h2Rx, h2Ry, h2Rz, 1, 1, 1);
+          Mat4.multiply(matPart, matTemp, matChild);
+          renderer.drawMesh(fp.handle2Mesh, matPart, fp.rainbow ? 2 : 0, fp.accent);
+        }
+      } else {
+        // Weapons & 4 CS2 Grenades viewmodel
+        const adsShiftX = (pl.ads && pl.slot !== 'grenade') ? -0.18 : 0;
+        const adsShiftY = (pl.ads && pl.slot !== 'grenade') ? 0.055 : 0;
+        const reloadDip = pl.reloading ? Math.sin((pl.reloadTimer / Math.max(0.1, pl.reloadTotal)) * Math.PI) * -0.26 : 0;
+        const equipDip = pl.equipAnim > 0 ? -Math.sin((pl.equipAnim / 0.45) * Math.PI) * 0.14 : 0;
+
+        let offX = bobX + adsShiftX;
+        let offY = -bobY + breathY + adsShiftY + reloadDip + equipDip;
+        let offZ = pl.recoilKick;
+        let rotX = pl.recoilKick * 1.4 - (pl.reloading ? 0.45 : 0);
+        let rotY = 0;
+        let rotZ = pl.reloading ? 0.35 : 0;
+
+        if (pl.slot === 'grenade') {
+          offY += Math.sin(timeSec * 3.0) * 0.008;
+          if (pl.grenadeThrowAnim > 0) {
+            const tp = Math.sin((pl.grenadeThrowAnim / 0.44) * Math.PI);
+            offY += tp * 0.14; offZ -= tp * 0.26; rotX -= tp * 0.95;
+          }
+          if (pl.inspectTimer > 0) {
+            const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
+            offX -= ip * 0.09; rotY += ip * 0.72; rotZ += ip * 0.28;
+          }
+        } else if (pl.inspectTimer > 0) {
+          const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
+          offX -= ip * 0.08; offY += ip * 0.04; rotY += ip * 0.68; rotZ -= ip * 0.22;
+        }
+
+        Mat4.fromTRS(matChild, offX, offY, offZ, rotX, rotY, rotZ, 1, 1, 1);
+        Mat4.multiply(matTemp, matFp, matChild);
+        renderer.drawMesh(fp.mesh, matTemp, fp.rainbow ? 2 : 0, fp.accent);
+
+        if (pl.muzzleTimer > 0 && pl.slot !== 'grenade') {
+          Mat4.fromTRS(matChild, 0.22 + adsShiftX, -0.16 + adsShiftY, -1.25, 0, 0, timeSec * 30, 0.95, 0.95, 1.15);
+          Mat4.multiply(matTemp, matFp, matChild);
+          renderer.drawMesh(commonProps.muzzleFlash, matTemp);
+        }
       }
     }
 
@@ -1547,7 +1659,6 @@ window.AceStrikeGame = (function () {
 
     const gDef = Data.getGrenadeById(pl.activeGrenade);
     const gCnt = pl.matchGrenades[gDef.id] || 0;
-    if ($('asGrenadeCount')) $('asGrenadeCount').textContent = `${gDef.short[0]}:${gCnt}`;
 
     const ammoMain = $('asAmmoCurrent');
     const ammoRes = $('asAmmoReserve');
@@ -1556,7 +1667,7 @@ window.AceStrikeGame = (function () {
       if (ammoRes) ammoRes.textContent = Data.getKnifeById(as.equippedKnife).name;
     } else if (pl.slot === 'grenade') {
       if (ammoMain) ammoMain.textContent = String(gCnt);
-      if (ammoRes) ammoRes.textContent = gDef.short;
+      if (ammoRes) ammoRes.textContent = gDef.short + ' • ОГОНЬ';
     } else if (pl.reloading) {
       if (ammoMain) ammoMain.textContent = '...';
       if (ammoRes) ammoRes.textContent = 'ПЕРЕЗ.';
@@ -1571,12 +1682,12 @@ window.AceStrikeGame = (function () {
     if ($('asSlot1Name')) $('asSlot1Name').textContent = pDef.name;
     if ($('asSlot2Name')) $('asSlot2Name').textContent = sDef.name;
     if ($('asSlot3Name')) $('asSlot3Name').textContent = kDef.name;
-    if ($('asSlot4Name')) $('asSlot4Name').textContent = `${gDef.short} (${gCnt})`;
+    if ($('asSlot4Name')) $('asSlot4Name').textContent = `${gDef.short}:${gCnt}`;
     if ($('btnAsSlot1')) $('btnAsSlot1').classList.toggle('active', pl.slot === 'primary');
     if ($('btnAsSlot2')) $('btnAsSlot2').classList.toggle('active', pl.slot === 'secondary');
     if ($('btnAsSlot3')) $('btnAsSlot3').classList.toggle('active', pl.slot === 'knife');
     if ($('btnAsSlot4')) $('btnAsSlot4').classList.toggle('active', pl.slot === 'grenade');
-    if ($('btnAsGrenade')) $('btnAsGrenade').classList.toggle('active', pl.slot === 'grenade');
+    if ($('btnAsFire')) $('btnAsFire').classList.toggle('is-grenade-mode', pl.slot === 'grenade');
     if ($('btnAsScope')) $('btnAsScope').classList.toggle('active', pl.ads);
     if ($('btnAsCrouch')) $('btnAsCrouch').classList.toggle('active', pl.crouch);
   }
@@ -1643,11 +1754,15 @@ window.AceStrikeGame = (function () {
     updateLobbyHud();
 
     if (activeModal === 'inventory') {
-      if (titleEl) titleEl.textContent = 'Инвентарь — 23 Оружия • 7 Ножей • 4 Гранаты';
+      if (titleEl) titleEl.textContent = 'Инвентарь — Скины на оружие • Ножи • Перчатки';
       if (iconEl) iconEl.innerHTML = window.GameIcons.get('caseBox');
       renderInventoryModal(body);
+    } else if (activeModal === 'maps') {
+      if (titleEl) titleEl.textContent = `Выбор карты (${Data.MAPS.length} арен 3D)`;
+      if (iconEl) iconEl.innerHTML = window.GameIcons.get('map');
+      renderMapsModal(body);
     } else if (activeModal === 'skins') {
-      if (titleEl) titleEl.textContent = 'Скины — Бойцы, Пушки, Ножи и Гранаты';
+      if (titleEl) titleEl.textContent = 'Скины — Бойцы, Пушки, Ножи, Гранаты и Перчатки';
       if (iconEl) iconEl.innerHTML = window.GameIcons.get('skinShirt');
       renderSkinsModal(body);
     } else if (activeModal === 'cases') {
@@ -1673,14 +1788,59 @@ window.AceStrikeGame = (function () {
     }
   }
 
-  /* 1. INVENTORY MODAL (23 Weapons w/ Category Filters, 7 Knives, 4 CS2 Grenades, Weapon Skins) */
+  /* 0. 7-MAP VISUAL PICKER MODAL */
+  function renderMapsModal(body) {
+    const as = getAsState();
+    body.innerHTML = `<div class="as-maps-wrap">
+      <div class="as-maps-grid">
+        ${Data.MAPS.map(m => {
+          const isSel = as.selectedMap === m.id;
+          const th = m.theme || { sky: '#1E3A8A', ground: '#334155', accent: '#38BDF8', wall: '#475569' };
+          return `<button class="as-map-card ${isSel ? 'selected' : ''}" data-pick-map="${m.id}" style="--map-acc:${th.accent}">
+            <div class="as-map-swatch" style="background:linear-gradient(180deg, ${th.sky} 0%, ${th.wall} 58%, ${th.ground} 100%)">
+              <span class="as-map-horizon" style="background:${th.accent}"></span>
+              ${isSel ? '<span class="as-map-badge">ВЫБРАНА</span>' : ''}
+            </div>
+            <div class="as-map-info">
+              <strong>${m.name}</strong>
+              <small>${m.subtitle}</small>
+            </div>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="as-maps-footer">
+        <button id="btnAsMapPlayNow" class="as-primary-cta">Играть на карте «${Data.getMapById(as.selectedMap).name}»</button>
+      </div>
+    </div>`;
+
+    body.querySelectorAll('[data-pick-map]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        as.selectedMap = btn.dataset.pickMap;
+        hostApi.scheduleSave();
+        updateLobbyHud();
+        hostApi.showToast(`Карта: ${Data.getMapById(as.selectedMap).name}`, 'blue');
+        renderSubModal();
+      });
+    });
+    const playNow = $('btnAsMapPlayNow');
+    if (playNow) {
+      playNow.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        startMatch();
+      });
+    }
+  }
+
+  /* 1. INVENTORY MODAL — STRICTLY 3 TABS: WEAPON SKINS, KNIVES (7), GLOVES (10) */
   function renderInventoryModal(body) {
     const as = getAsState();
+    if (!['weapons', 'knives', 'gloves'].includes(invTab)) invTab = 'weapons';
     const tabs = [
-      { id: 'weapons', label: 'Оружие (23)', icon: 'rifle' },
+      { id: 'weapons', label: 'Скины на оружие', icon: 'rifle' },
       { id: 'knives', label: 'Ножи (7)', icon: 'knife' },
-      { id: 'grenades', label: 'Гранаты (4)', icon: 'grenade' },
-      { id: 'skins', label: 'Скины', icon: 'skinShirt' }
+      { id: 'gloves', label: 'Перчатки (10)', icon: 'climb' }
     ];
 
     let centerHtml = '';
@@ -1728,12 +1888,22 @@ window.AceStrikeGame = (function () {
         <div class="as-detail-title">${selW.name}</div>
         <div class="as-detail-sub">${selW.slot === 'primary' ? 'Основное' : 'Пистолет'} • Скин: ${Data.getSkinById(selSkinId).name}</div>
         <div class="as-detail-preview">${Data.getWeaponSvg(selW.id, selSkinId)}</div>
-        <div class="as-detail-desc">${selW.desc}</div>
+        <div class="as-mini-skins-lbl">Скины на ${selW.name}:</div>
+        <div class="as-mini-skins-row">
+          ${Data.WEAPON_SKINS.map(sk => {
+            const sOw = as.ownedWeaponSkins.includes(sk.id);
+            const activeSk = selSkinId === sk.id;
+            return `<button class="as-mini-skin-chip ${activeSk ? 'active' : ''} ${!sOw ? 'locked' : ''}" data-apply-wskin="${sk.id}" style="--sk-col:${sk.accent}" title="${sk.name}">
+              <span class="as-sk-dot" style="background:${sk.accent}"></span>
+              <span>${sk.name}</span>
+              ${!sOw ? `<em>${sk.costCoins > 0 ? fmt(sk.costCoins) : sk.costGems + 'кр'}</em>` : ''}
+            </button>`;
+          }).join('')}
+        </div>
         <div class="as-stats-list">
           <div class="as-stat-row"><span>Урон</span><div class="as-stat-bar"><div style="width:${dmgPct}%"></div></div></div>
-          <div class="as-stat-row"><span>Скорострельность</span><div class="as-stat-bar"><div style="width:${rpmPct}%"></div></div></div>
+          <div class="as-stat-row"><span>Скорость</span><div class="as-stat-bar"><div style="width:${rpmPct}%"></div></div></div>
           <div class="as-stat-row"><span>Точность</span><div class="as-stat-bar"><div style="width:${selW.accuracy}%"></div></div></div>
-          <div class="as-stat-row"><span>Дальность</span><div class="as-stat-bar"><div style="width:${selW.range}%"></div></div></div>
         </div>
         <button id="btnAsInvAction" class="as-primary-cta ${isEq ? 'is-equipped' : ''}">
           ${isEq ? 'Экипировано' : owned ? 'Экипировать' : selW.costCoins > 0 ? `Купить за ${fmt(selW.costCoins)} мон.` : `Купить за ${selW.costGems} крист.`}
@@ -1761,7 +1931,18 @@ window.AceStrikeGame = (function () {
         <div class="as-detail-title">${selK.name}</div>
         <div class="as-detail-sub">${selK.animLabel}</div>
         <div class="as-detail-preview">${Data.getKnifeSvg(selK.id, selFinId)}</div>
-        <div class="as-detail-desc">${selK.desc}<br><small style="color:#7DD3FC">Скин: ${Data.getKnifeFinishById(selFinId).name} • Кнопка «Трюк» в бою!</small></div>
+        <div class="as-mini-skins-lbl">Скин клинка (${Data.getKnifeFinishById(selFinId).name}):</div>
+        <div class="as-mini-skins-row">
+          ${Data.KNIFE_FINISHES.map(fn => {
+            const fOw = as.ownedKnifeFinishes.includes(fn.id);
+            const activeFn = selFinId === fn.id;
+            return `<button class="as-mini-skin-chip ${activeFn ? 'active' : ''} ${!fOw ? 'locked' : ''}" data-apply-kfin="${fn.id}" style="--sk-col:${fn.edge}" title="${fn.name}">
+              <span class="as-sk-dot" style="background:${fn.edge}"></span>
+              <span>${fn.name}</span>
+              ${!fOw ? `<em>${fn.costCoins > 0 ? fmt(fn.costCoins) : fn.costGems + 'кр'}</em>` : ''}
+            </button>`;
+          }).join('')}
+        </div>
         <div class="as-stats-list">
           <div class="as-stat-row"><span>Урон</span><div class="as-stat-bar"><div style="width:${Math.min(100, selK.damage)}%"></div></div></div>
           <div class="as-stat-row"><span>Скорость</span><div class="as-stat-bar"><div style="width:${Math.round((0.55 - selK.speed) * 380)}%"></div></div></div>
@@ -1770,59 +1951,32 @@ window.AceStrikeGame = (function () {
           ${isEq ? 'Экипировано' : owned ? 'Выбрать нож' : selK.costCoins > 0 ? `Купить за ${fmt(selK.costCoins)} мон.` : `Купить за ${selK.costGems} крист.`}
         </button>
       </div>`;
-    } else if (invTab === 'grenades') {
-      const selG = Data.getGrenadeById(invSelectedGrenade);
-      const gSkin = getGrenadeSkinFor(selG.id);
-      const stock = (as.grenadeStocks && as.grenadeStocks[selG.id]) || 0;
-      const isEq = as.equippedGrenade === selG.id;
+    } else {
+      // Tab 3: GLOVES (10 detailed tactical hand gloves visible in 1st-person view!)
+      if (!Data.GLOVE_SKINS.some(g => g.id === invSelectedGlove)) invSelectedGlove = as.equippedGlove || 'glv_neon_blue';
+      const selGlv = Data.getGloveById(invSelectedGlove);
+      const owned = as.ownedGloves.includes(selGlv.id);
+      const isEq = as.equippedGlove === selGlv.id;
+      const rarSel = Data.RARITIES[selGlv.rarity] || Data.RARITIES.common;
 
-      centerHtml = `<div class="as-item-grid">${Data.GRENADES.map(g => {
-        const gSk = getGrenadeSkinFor(g.id);
-        const cnt = (as.grenadeStocks && as.grenadeStocks[g.id]) || 0;
+      centerHtml = `<div class="as-item-grid">${Data.GLOVE_SKINS.map(g => {
+        const gOwned = as.ownedGloves.includes(g.id);
+        const gEq = as.equippedGlove === g.id;
         const rar = Data.RARITIES[g.rarity] || Data.RARITIES.common;
-        return `<button class="as-grid-card ${g.id === selG.id ? 'selected' : ''}" data-inv-grd="${g.id}" style="--rar-col:${rar.color}">
-          <span class="as-card-tag ${as.equippedGrenade === g.id ? '' : 'is-price'}">${as.equippedGrenade === g.id ? 'АКТИВНА' : cnt + ' шт.'}</span>
-          <div class="as-card-art is-char">${Data.getGrenadeSvg(g.id, gSk)}</div>
+        return `<button class="as-grid-card ${g.id === selGlv.id ? 'selected' : ''} ${!gOwned ? 'locked' : ''}" data-inv-glv="${g.id}" style="--rar-col:${rar.color}">
+          ${gEq ? '<span class="as-card-tag">НАДЕТО</span>' : !gOwned ? `<span class="as-card-tag is-price">${g.costCoins > 0 ? fmt(g.costCoins) : g.costGems + ' кр.'}</span>` : ''}
+          <div class="as-card-art is-char">${Data.getGloveSvg(g.id)}</div>
           <div class="as-card-name">${g.name}</div>
         </button>`;
       }).join('')}</div>`;
 
       detailHtml = `<div class="as-detail-panel">
-        <div class="as-detail-title">${selG.name}</div>
-        <div class="as-detail-sub">В наличии: ${stock} шт. • Скин: ${Data.getGrenadeSkinById(gSkin).name}</div>
-        <div class="as-detail-preview">${Data.getGrenadeSvg(selG.id, gSkin)}</div>
-        <div class="as-grip-notes">
-          <div><b>Модель:</b> ${selG.silhouette}</div>
-          <div><b>Хват от 1-го лица:</b> ${selG.grip}</div>
-        </div>
-        <div class="as-btn-pair">
-          <button id="btnAsEquipGrd" class="as-primary-cta ${isEq ? 'is-equipped' : ''}">${isEq ? 'Стартовая' : 'Взять в слот 4'}</button>
-          <button id="btnAsBuyGrdStock" class="as-sec-btn">+3 шт. (${selG.costRefill} м.)</button>
-        </div>
-      </div>`;
-    } else {
-      const selSk = Data.getSkinById(invSelectedSkin);
-      const owned = as.ownedWeaponSkins.includes(selSk.id);
-      const curW = Data.getWeaponById(as.equippedPrimary);
-      const isApplied = getWeaponSkinFor(curW.id) === selSk.id;
-
-      centerHtml = `<div class="as-item-grid">${Data.WEAPON_SKINS.map(sk => {
-        const sOwned = as.ownedWeaponSkins.includes(sk.id);
-        const rar = Data.RARITIES[sk.rarity] || Data.RARITIES.common;
-        return `<button class="as-grid-card ${sk.id === selSk.id ? 'selected' : ''} ${!sOwned ? 'locked' : ''}" data-inv-skin="${sk.id}" style="--rar-col:${rar.color}">
-          ${sOwned ? '' : `<span class="as-card-tag is-price">${sk.costCoins > 0 ? fmt(sk.costCoins) : sk.costGems + ' кр.'}</span>`}
-          <div class="as-card-art">${Data.getWeaponSvg(curW.id, sk.id)}</div>
-          <div class="as-card-name">${sk.name}</div>
-        </button>`;
-      }).join('')}</div>`;
-
-      detailHtml = `<div class="as-detail-panel">
-        <div class="as-detail-title">${selSk.name}</div>
-        <div class="as-detail-sub">Применяется на ${curW.name}</div>
-        <div class="as-detail-preview">${Data.getWeaponSvg(curW.id, selSk.id)}</div>
-        <div class="as-detail-desc">Редкость: <b style="color:${Data.RARITIES[selSk.rarity].color}">${Data.RARITIES[selSk.rarity].label}</b></div>
-        <button id="btnAsInvSkinAction" class="as-primary-cta ${isApplied ? 'is-equipped' : ''}">
-          ${isApplied ? 'Надето на ' + curW.name : owned ? 'Надеть на ' + curW.name : selSk.costCoins > 0 ? `Купить за ${fmt(selSk.costCoins)} мон.` : `Купить за ${selSk.costGems} крист.`}
+        <div class="as-detail-title">${selGlv.name}</div>
+        <div class="as-detail-sub" style="color:${rarSel.color}">${rarSel.label} • Перчатки на обе руки</div>
+        <div class="as-detail-preview is-char-big">${Data.getGloveSvg(selGlv.id)}</div>
+        <div class="as-detail-desc">Тактические 3D-перчатки с бронекостяшками и двойными манжетами — видны на вытянутых руках с любым оружием, ножом и гранатой!</div>
+        <button id="btnAsInvGloveAction" class="as-primary-cta ${isEq ? 'is-equipped' : ''}">
+          ${isEq ? 'Надето на руки' : owned ? 'Надеть перчатки' : selGlv.costCoins > 0 ? `Купить за ${fmt(selGlv.costCoins)} мон.` : `Купить за ${selGlv.costGems} крист.`}
         </button>
       </div>`;
     }
@@ -1842,8 +1996,51 @@ window.AceStrikeGame = (function () {
     body.querySelectorAll('[data-wpn-flt]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invWeaponFilter = btn.dataset.wpnFlt; renderSubModal(); }));
     body.querySelectorAll('[data-inv-wpn]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedWeapon = btn.dataset.invWpn; renderSubModal(); }));
     body.querySelectorAll('[data-inv-knf]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedKnife = btn.dataset.invKnf; renderSubModal(); }));
-    body.querySelectorAll('[data-inv-grd]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedGrenade = btn.dataset.invGrd; renderSubModal(); }));
-    body.querySelectorAll('[data-inv-skin]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedSkin = btn.dataset.invSkin; renderSubModal(); }));
+    body.querySelectorAll('[data-inv-glv]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedGlove = btn.dataset.invGlv; renderSubModal(); }));
+
+    // Apply or buy Weapon Skin directly onto selected weapon
+    body.querySelectorAll('[data-apply-wskin]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sk = Data.getSkinById(btn.dataset.applyWskin);
+        if (!as.ownedWeaponSkins.includes(sk.id)) {
+          if (sk.costCoins > 0) {
+            if (as.coins < sk.costCoins) { hostApi.showToast(`Нужно ${fmt(sk.costCoins)} монет!`, 'violet'); return; }
+            as.coins -= sk.costCoins;
+          } else {
+            if (as.gems < sk.costGems) { hostApi.showToast(`Нужно ${sk.costGems} кристаллов!`, 'violet'); return; }
+            as.gems -= sk.costGems;
+          }
+          as.ownedWeaponSkins.push(sk.id);
+          window.GameAudio.playCoin();
+        } else window.GameAudio.playMount();
+        as.weaponSkinMap[invSelectedWeapon] = sk.id;
+        fpCache = {}; lobbyHeroKey = ''; hostApi.scheduleSave();
+        hostApi.showToast(`Скин «${sk.name}» установлен!`, 'gold');
+        renderSubModal();
+      });
+    });
+
+    // Apply or buy Knife Finish directly onto selected knife
+    body.querySelectorAll('[data-apply-kfin]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const fn = Data.getKnifeFinishById(btn.dataset.applyKfin);
+        if (!as.ownedKnifeFinishes.includes(fn.id)) {
+          if (fn.costCoins > 0) {
+            if (as.coins < fn.costCoins) { hostApi.showToast(`Нужно ${fmt(fn.costCoins)} монет!`, 'violet'); return; }
+            as.coins -= fn.costCoins;
+          } else {
+            if (as.gems < fn.costGems) { hostApi.showToast(`Нужно ${fn.costGems} кристаллов!`, 'violet'); return; }
+            as.gems -= fn.costGems;
+          }
+          as.ownedKnifeFinishes.push(fn.id);
+          window.GameAudio.playCoin();
+        } else window.GameAudio.playKnifeTrick();
+        as.knifeFinishMap[invSelectedKnife] = fn.id;
+        fpCache = {}; hostApi.scheduleSave();
+        hostApi.showToast(`Скин ножа «${fn.name}» применён!`, 'gold');
+        renderSubModal();
+      });
+    });
 
     const actBtn = $('btnAsInvAction');
     if (actBtn) {
@@ -1889,48 +2086,24 @@ window.AceStrikeGame = (function () {
       });
     }
 
-    const eqGrd = $('btnAsEquipGrd');
-    if (eqGrd) {
-      eqGrd.addEventListener('click', () => {
-        as.equippedGrenade = invSelectedGrenade;
-        pl.activeGrenade = invSelectedGrenade;
-        window.GameAudio.playMount();
-        hostApi.scheduleSave();
-        hostApi.showToast(`Активная граната: ${Data.getGrenadeById(invSelectedGrenade).name}`, 'gold');
-        renderSubModal();
-      });
-    }
-    const buyGrd = $('btnAsBuyGrdStock');
-    if (buyGrd) {
-      buyGrd.addEventListener('click', () => {
-        const g = Data.getGrenadeById(invSelectedGrenade);
-        if (as.coins < g.costRefill) { hostApi.showToast(`Нужно ${g.costRefill} монет!`, 'violet'); return; }
-        as.coins -= g.costRefill;
-        as.grenadeStocks[g.id] = (as.grenadeStocks[g.id] || 0) + 3;
-        window.GameAudio.playCoin(); hostApi.scheduleSave(); renderSubModal();
-      });
-    }
-
-    const skinAct = $('btnAsInvSkinAction');
-    if (skinAct) {
-      skinAct.addEventListener('click', () => {
-        const sk = Data.getSkinById(invSelectedSkin);
-        const curW = as.equippedPrimary || 'm4a1';
-        if (!as.ownedWeaponSkins.includes(sk.id)) {
-          if (sk.costCoins > 0) {
-            if (as.coins < sk.costCoins) { hostApi.showToast('Недостаточно монет!', 'violet'); return; }
-            as.coins -= sk.costCoins;
-          } else {
-            if (as.gems < sk.costGems) { hostApi.showToast('Недостаточно кристаллов!', 'violet'); return; }
-            as.gems -= sk.costGems;
-          }
-          as.ownedWeaponSkins.push(sk.id);
-          window.GameAudio.playCoin();
-        } else window.GameAudio.playMount();
-        as.weaponSkinMap[curW] = sk.id;
-        fpCache = {}; lobbyHeroKey = ''; hostApi.scheduleSave();
-        hostApi.showToast(`Скин «${sk.name}» установлен!`, 'gold');
-        renderSubModal();
+    const glvBtn = $('btnAsInvGloveAction');
+    if (glvBtn) {
+      glvBtn.addEventListener('click', () => {
+        const g = Data.getGloveById(invSelectedGlove);
+        if (as.ownedGloves.includes(g.id)) {
+          as.equippedGlove = g.id;
+          window.GameAudio.playMount();
+          hostApi.showToast(`Надеты перчатки: ${g.name}`, 'gold');
+        } else if (g.costCoins > 0) {
+          if (as.coins < g.costCoins) { hostApi.showToast('Недостаточно монет!', 'violet'); return; }
+          as.coins -= g.costCoins; as.ownedGloves.push(g.id); as.equippedGlove = g.id;
+          window.GameAudio.playHatch(true); hostApi.showToast(`Куплены перчатки «${g.name}»!`, 'gold');
+        } else {
+          if (as.gems < g.costGems) { hostApi.showToast('Недостаточно кристаллов!', 'violet'); return; }
+          as.gems -= g.costGems; as.ownedGloves.push(g.id); as.equippedGlove = g.id;
+          window.GameAudio.playHatch(true); hostApi.showToast(`Куплены перчатки «${g.name}»!`, 'gold');
+        }
+        fpCache = {}; hostApi.scheduleSave(); renderSubModal();
       });
     }
   }
@@ -2080,6 +2253,10 @@ window.AceStrikeGame = (function () {
       const f = Data.getKnifeFinishById(drop.finishId || k.defaultFinish);
       return { title: `${k.name} | ${f.name}`, art: Data.getKnifeSvg(k.id, f.id), rarity: drop.rarity || k.rarity };
     }
+    if (drop.type === 'glove') {
+      const g = Data.getGloveById(drop.gloveId);
+      return { title: `Перчатки | ${g.name}`, art: Data.getGloveSvg(g.id), rarity: drop.rarity || g.rarity };
+    }
     if (drop.type === 'grenadeSkin') {
       const gs = Data.getGrenadeSkinById(drop.grenadeSkinId);
       return { title: `Гранаты | ${gs.name}`, art: Data.getGrenadeSvg('he', gs.id), rarity: drop.rarity || gs.rarity };
@@ -2112,6 +2289,11 @@ window.AceStrikeGame = (function () {
       else if (hadKnife) { as.gems += 22; extraMsg = ' (Дубликат: +22 крист.)'; }
       as.equippedKnife = k.id;
       as.knifeFinishMap[k.id] = fId;
+      fpCache = {};
+    } else if (drop.type === 'glove') {
+      if (!as.ownedGloves.includes(drop.gloveId)) as.ownedGloves.push(drop.gloveId);
+      else { as.coins += 1100; extraMsg = ' (Дубликат: +1 100 монет)'; }
+      as.equippedGlove = drop.gloveId;
       fpCache = {};
     } else if (drop.type === 'grenadeSkin') {
       if (!as.ownedGrenadeSkins.includes(drop.grenadeSkinId)) as.ownedGrenadeSkins.push(drop.grenadeSkinId);
@@ -2491,10 +2673,7 @@ window.AceStrikeGame = (function () {
 
     $('btnAsCycleMap').addEventListener('click', () => {
       window.GameAudio.playClick();
-      const as = getAsState();
-      const idx = Data.MAPS.findIndex(m => m.id === as.selectedMap);
-      as.selectedMap = Data.MAPS[(idx + 1) % Data.MAPS.length].id;
-      hostApi.scheduleSave(); updateLobbyHud();
+      openSubModal('maps');
     });
     $('btnAsCycleMode').addEventListener('click', () => {
       window.GameAudio.playClick();
@@ -2528,10 +2707,6 @@ window.AceStrikeGame = (function () {
     if ($('btnAsSlot4')) $('btnAsSlot4').addEventListener('click', () => switchSlot('grenade'));
     if ($('btnAsInspect')) $('btnAsInspect').addEventListener('click', () => triggerInspect());
     $('btnAsReload').addEventListener('click', () => startReload());
-    $('btnAsGrenade').addEventListener('click', () => {
-      if (pl.slot !== 'grenade') switchSlot('grenade');
-      else cycleActiveGrenade();
-    });
     $('btnAsScope').addEventListener('click', () => {
       if (pl.slot === 'knife' || pl.slot === 'grenade') return;
       pl.ads = !pl.ads;

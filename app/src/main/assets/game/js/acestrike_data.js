@@ -400,39 +400,43 @@ window.AceStrikeData = (function () {
   ];
 
   const GLOVE_SKINS = [
-    { id: 'glv_tactical', name: 'Тактик Чёрные', rarity: 'common', main: '#1E293B', trim: '#475569', accent: '#94A3B8', neon: false, costCoins: 0, costGems: 0 },
-    { id: 'glv_neon_blue', name: 'Неон Синие', rarity: 'rare', main: '#0F172A', trim: '#1D4ED8', accent: '#38BDF8', neon: true, costCoins: 1600, costGems: 0 },
-    { id: 'glv_crimson', name: 'Алый Карбон', rarity: 'epic', main: '#18181B', trim: '#991B1B', accent: '#EF4444', neon: true, costCoins: 2800, costGems: 20 },
-    { id: 'glv_violet', name: 'Кибер Фиолет', rarity: 'epic', main: '#1E1038', trim: '#6D28D9', accent: '#E879F9', neon: true, costCoins: 3100, costGems: 25 },
-    { id: 'glv_emerald', name: 'Изумруд Тактик', rarity: 'epic', main: '#052E16', trim: '#047857', accent: '#34D399', neon: true, costCoins: 3200, costGems: 26 },
-    { id: 'glv_gold', name: 'Золотой Титан', rarity: 'legendary', main: '#451A03', trim: '#D97706', accent: '#FDE047', neon: false, costCoins: 4500, costGems: 40 }
+    { id: 'glv_tactical', name: 'Тактик Чёрные', rarity: 'common', sleeve: '#1E293B', main: '#111827', trim: '#475569', accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
+    { id: 'glv_neon_blue', name: 'Синий Спецназ', rarity: 'rare', sleeve: '#172554', main: '#0F172A', trim: '#1D4ED8', accent: '#38BDF8', neon: true, rainbow: false, costCoins: 1400, costGems: 0 },
+    { id: 'glv_desert_ops', name: 'Песчаный Шторм', rarity: 'common', sleeve: '#785D3E', main: '#4A3A28', trim: '#A68A64', accent: '#EAB308', neon: false, rainbow: false, costCoins: 1200, costGems: 0 },
+    { id: 'glv_arctic_frost', name: 'Арктик Белый', rarity: 'rare', sleeve: '#CBD5E1', main: '#E2E8F0', trim: '#38BDF8', accent: '#0EA5E9', neon: true, rainbow: false, costCoins: 2100, costGems: 0 },
+    { id: 'glv_crimson', name: 'Алый Карбон', rarity: 'epic', sleeve: '#271216', main: '#18181B', trim: '#991B1B', accent: '#EF4444', neon: true, rainbow: false, costCoins: 2800, costGems: 20 },
+    { id: 'glv_violet', name: 'Кибер Фиолет', rarity: 'epic', sleeve: '#2E1065', main: '#1E1038', trim: '#7C3AED', accent: '#E879F9', neon: true, rainbow: false, costCoins: 3100, costGems: 25 },
+    { id: 'glv_emerald', name: 'Изумруд Яд', rarity: 'epic', sleeve: '#064E3B', main: '#052E16', trim: '#047857', accent: '#34D399', neon: true, rainbow: false, costCoins: 3200, costGems: 26 },
+    { id: 'glv_blaze_tiger', name: 'Пламя Тигра', rarity: 'epic', sleeve: '#431407', main: '#1C1917', trim: '#EA580C', accent: '#FB923C', neon: true, rainbow: false, costCoins: 3500, costGems: 28 },
+    { id: 'glv_gold', name: 'Золотой Титан', rarity: 'legendary', sleeve: '#451A03', main: '#291509', trim: '#D97706', accent: '#FDE047', neon: true, rainbow: false, costCoins: 4600, costGems: 40 },
+    { id: 'glv_hyper_prism', name: 'Гипер Призма', rarity: 'mythic', sleeve: '#1E1B4B', main: '#0F172A', trim: '#7E22CE', accent: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 70 }
   ];
 
   const CASES = [
     {
-      id: 'common_case', name: 'Обычный Кейс', subtitle: 'Пистолеты, винтовки и скины',
+      id: 'common_case', name: 'Обычный Кейс', subtitle: 'Пистолеты, винтовки, скины и перчатки',
       costCoins: 1000, costGems: 0, accent: '#38BDF8', body: '#1D4ED8', lid: '#2563EB', rarity: 'common',
       pool: [
-        { type: 'skin', weaponId: 'usps', skinId: 'cyber_blue', weight: 22, rarity: 'rare' },
-        { type: 'skin', weaponId: 'deagle', skinId: 'chrome_steel', weight: 20, rarity: 'common' },
-        { type: 'skin', weaponId: 'm4a4', skinId: 'cobalt_strike', weight: 18, rarity: 'rare' },
+        { type: 'skin', weaponId: 'usps', skinId: 'cyber_blue', weight: 20, rarity: 'rare' },
+        { type: 'skin', weaponId: 'deagle', skinId: 'chrome_steel', weight: 18, rarity: 'common' },
+        { type: 'skin', weaponId: 'm4a4', skinId: 'cobalt_strike', weight: 16, rarity: 'rare' },
         { type: 'skin', weaponId: 'tec9', skinId: 'night_smoke', weight: 14, rarity: 'epic' },
-        { type: 'grenadeSkin', grenadeSkinId: 'grd_cyber', weight: 12, rarity: 'rare' },
-        { type: 'char', charId: 'desert_trooper', weight: 10, rarity: 'common' },
-        { type: 'coins', amount: 1600, label: '1 600 монет', weight: 4, rarity: 'epic' }
+        { type: 'glove', gloveId: 'glv_arctic_frost', weight: 14, rarity: 'rare' },
+        { type: 'char', charId: 'desert_trooper', weight: 12, rarity: 'common' },
+        { type: 'coins', amount: 1600, label: '1 600 монет', weight: 6, rarity: 'epic' }
       ]
     },
     {
-      id: 'rare_case', name: 'Редкий Кейс', subtitle: 'Ножи, Гранаты и Эпик-пушки',
+      id: 'rare_case', name: 'Редкий Кейс', subtitle: 'Ножи, Перчатки и Эпик-пушки',
       costCoins: 2500, costGems: 0, accent: '#D946EF', body: '#6D28D9', lid: '#7C3AED', rarity: 'rare',
       pool: [
         { type: 'skin', weaponId: 'ak47', skinId: 'night_smoke', weight: 18, rarity: 'epic' },
-        { type: 'skin', weaponId: 'p90', skinId: 'blaze_orange', weight: 16, rarity: 'rare' },
+        { type: 'skin', weaponId: 'p90', skinId: 'blaze_orange', weight: 15, rarity: 'rare' },
         { type: 'skin', weaponId: 'aug', skinId: 'emerald_venom', weight: 14, rarity: 'epic' },
         { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 12, rarity: 'epic' },
-        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 10, rarity: 'epic' },
-        { type: 'grenadeSkin', grenadeSkinId: 'grd_crimson', weight: 12, rarity: 'epic' },
-        { type: 'grenadeSkin', grenadeSkinId: 'grd_toxic', weight: 10, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 11, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_crimson', weight: 12, rarity: 'epic' },
+        { type: 'glove', gloveId: 'glv_blaze_tiger', weight: 10, rarity: 'epic' },
         { type: 'skin', weaponId: 'scar20', skinId: 'gold_dragon', weight: 8, rarity: 'legendary' }
       ]
     },
@@ -440,28 +444,28 @@ window.AceStrikeData = (function () {
       id: 'knife_case', name: 'Кейс Ножей 7+', subtitle: 'Бабочка, Керамбит, Кунай, Мантис!',
       costCoins: 3800, costGems: 0, accent: '#22D3EE', body: '#0E7490', lid: '#0284C7', rarity: 'epic',
       pool: [
-        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 20, rarity: 'rare' },
-        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 18, rarity: 'epic' },
+        { type: 'knife', knifeId: 'knf_flip', finishId: 'violet_crystal', weight: 19, rarity: 'rare' },
+        { type: 'knife', knifeId: 'knf_kukri', finishId: 'gold_tiger', weight: 17, rarity: 'epic' },
         { type: 'knife', knifeId: 'knf_kunai', finishId: 'azure_pulse', weight: 17, rarity: 'epic' },
         { type: 'knife', knifeId: 'knf_karambit', finishId: 'crimson_fade', weight: 15, rarity: 'legendary' },
-        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 13, rarity: 'legendary' },
-        { type: 'grenadeSkin', grenadeSkinId: 'grd_galaxy', weight: 10, rarity: 'legendary' },
-        { type: 'knife', knifeId: 'knf_mantis', finishId: 'neon_plasma', weight: 7, rarity: 'mythic' }
+        { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 14, rarity: 'legendary' },
+        { type: 'glove', gloveId: 'glv_gold', weight: 10, rarity: 'legendary' },
+        { type: 'knife', knifeId: 'knf_mantis', finishId: 'neon_plasma', weight: 8, rarity: 'mythic' }
       ]
     },
     {
-      id: 'epic_case', name: 'Эпический Кейс', subtitle: 'RPG-7, AWP, Мантис и Призма',
+      id: 'epic_case', name: 'Эпический Кейс', subtitle: 'RPG-7, AWP, Мантис, Перчатки Призма',
       costCoins: 5000, costGems: 0, accent: '#FACC15', body: '#B45309', lid: '#D97706', rarity: 'legendary',
       pool: [
-        { type: 'skin', weaponId: 'awp', skinId: 'arctic_frost', weight: 18, rarity: 'legendary' },
+        { type: 'skin', weaponId: 'awp', skinId: 'arctic_frost', weight: 17, rarity: 'legendary' },
         { type: 'skin', weaponId: 'rpg7', skinId: 'gold_dragon', weight: 15, rarity: 'legendary' },
         { type: 'skin', weaponId: 'glauncher', skinId: 'crimson_fury', weight: 14, rarity: 'legendary' },
         { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 13, rarity: 'legendary' },
         { type: 'knife', knifeId: 'knf_karambit', finishId: 'blood_ruby', weight: 11, rarity: 'legendary' },
-        { type: 'grenadeSkin', grenadeSkinId: 'grd_prism', weight: 10, rarity: 'mythic' },
+        { type: 'glove', gloveId: 'glv_hyper_prism', weight: 10, rarity: 'mythic' },
         { type: 'char', charId: 'neon_cyber', weight: 8, rarity: 'mythic' },
         { type: 'skin', weaponId: 'm4a4', skinId: 'hyper_plasma', weight: 6, rarity: 'mythic' },
-        { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 5, rarity: 'mythic' }
+        { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 6, rarity: 'mythic' }
       ]
     }
   ];
@@ -470,7 +474,7 @@ window.AceStrikeData = (function () {
     {
       id: 'dust_citadel',
       name: 'Пыльная Цитадель',
-      subtitle: 'Пустынная база с ящиками и арками',
+      subtitle: 'Пустынная крепость с арками и ящиками',
       skyColor: '#60A5FA',
       groundA: '#C9AD82',
       groundB: '#B89B6E',
@@ -484,7 +488,7 @@ window.AceStrikeData = (function () {
     {
       id: 'cargo_port',
       name: 'Грузовой Порт',
-      subtitle: 'Контейнеры, ангары и ближний бой',
+      subtitle: 'Контейнеры, краны и ближние коридоры',
       skyColor: '#38BDF8',
       groundA: '#64748B',
       groundB: '#475569',
@@ -508,6 +512,62 @@ window.AceStrikeData = (function () {
       containerColor: '#7C3AED',
       accentColor: '#22D3EE',
       size: 46
+    },
+    {
+      id: 'arctic_bunker',
+      name: 'Зимний Бункер',
+      subtitle: 'Заснеженная станция, льды и радар',
+      skyColor: '#7DD3FC',
+      groundA: '#E2E8F0',
+      groundB: '#CBD5E1',
+      wallMain: '#94A3B8',
+      wallTrim: '#475569',
+      crateColor: '#38BDF8',
+      containerColor: '#1E3A8A',
+      accentColor: '#0EA5E9',
+      size: 48
+    },
+    {
+      id: 'sky_office',
+      name: 'Офис Высотка',
+      subtitle: 'Крыша небоскрёба с вертолётной площадкой',
+      skyColor: '#38BDF8',
+      groundA: '#475569',
+      groundB: '#334155',
+      wallMain: '#CBD5E1',
+      wallTrim: '#1E293B',
+      crateColor: '#0EA5E9',
+      containerColor: '#0F172A',
+      accentColor: '#FACC15',
+      size: 46
+    },
+    {
+      id: 'jungle_temple',
+      name: 'Храм Джунглей',
+      subtitle: 'Древняя пирамида, колонны и золотые жаровни',
+      skyColor: '#34D399',
+      groundA: '#3F6212',
+      groundB: '#365314',
+      wallMain: '#78716C',
+      wallTrim: '#57534E',
+      crateColor: '#854D0E',
+      containerColor: '#14532D',
+      accentColor: '#FACC15',
+      size: 48
+    },
+    {
+      id: 'volcano_fort',
+      name: 'Вулкан Форт',
+      subtitle: 'Обсидиановая база над лавовыми каналами',
+      skyColor: '#7F1D1D',
+      groundA: '#27272A',
+      groundB: '#18181B',
+      wallMain: '#3F3F46',
+      wallTrim: '#18181B',
+      crateColor: '#991B1B',
+      containerColor: '#450A0A',
+      accentColor: '#F97316',
+      size: 48
     }
   ];
 
@@ -941,12 +1001,33 @@ window.AceStrikeData = (function () {
 
   function getGloveSvg(gloveId) {
     const g = getGloveById(gloveId);
-    const glow = g.neon ? `filter:drop-shadow(0 0 6px ${g.accent})` : '';
-    return `<svg viewBox="0 0 96 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
-      <path d="M16 42 L20 20 L27 20 L27 32 L31 16 L38 16 L38 34 L42 24 L47 26 L44 50 L40 62 L20 62 L16 42 Z" fill="${g.main}" stroke="${g.accent}" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="20" y="40" width="21" height="8" rx="2" fill="${g.trim}"/>
-      <path d="M80 42 L76 20 L69 20 L69 32 L65 16 L58 16 L58 34 L54 24 L49 26 L52 50 L56 62 L76 62 L80 42 Z" fill="${g.main}" stroke="${g.accent}" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="55" y="40" width="21" height="8" rx="2" fill="${g.trim}"/>
+    const uid = 'glv' + (svgUid++);
+    const glow = g.neon ? `filter:drop-shadow(0 0 7px ${g.accent})` : '';
+    const sleeve = g.sleeve || g.main;
+    return `<svg viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">
+      <defs>
+        <linearGradient id="${uid}m" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${g.trim}"/>
+          <stop offset="55%" stop-color="${g.main}"/>
+          <stop offset="100%" stop-color="${sleeve}"/>
+        </linearGradient>
+      </defs>
+      <!-- Left Armored Tactical Glove -->
+      <path d="M16 54 L18 22 L25 22 L26 35 L29 14 L36 14 L37 33 L40 16 L47 18 L46 37 L51 28 L57 32 L51 54 L48 76 L20 76 L16 54 Z" fill="url(#${uid}m)" stroke="${g.accent}" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="20" y="38" width="27" height="9" rx="3" fill="${g.trim}" stroke="${g.accent}" stroke-width="1.4"/>
+      <circle cx="25" cy="42.5" r="2.1" fill="${g.accent}"/>
+      <circle cx="33.5" cy="42.5" r="2.1" fill="${g.accent}"/>
+      <circle cx="42" cy="42.5" r="2.1" fill="${g.accent}"/>
+      <rect x="20" y="61" width="28" height="6" rx="2" fill="${g.accent}"/>
+      <rect x="20" y="70" width="28" height="4" rx="1.5" fill="${g.trim}"/>
+      <!-- Right Armored Tactical Glove -->
+      <path d="M104 54 L102 22 L95 22 L94 35 L91 14 L84 14 L83 33 L80 16 L73 18 L74 37 L69 28 L63 32 L69 54 L72 76 L100 76 L104 54 Z" fill="url(#${uid}m)" stroke="${g.accent}" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="73" y="38" width="27" height="9" rx="3" fill="${g.trim}" stroke="${g.accent}" stroke-width="1.4"/>
+      <circle cx="78" cy="42.5" r="2.1" fill="${g.accent}"/>
+      <circle cx="86.5" cy="42.5" r="2.1" fill="${g.accent}"/>
+      <circle cx="95" cy="42.5" r="2.1" fill="${g.accent}"/>
+      <rect x="72" y="61" width="28" height="6" rx="2" fill="${g.accent}"/>
+      <rect x="72" y="70" width="28" height="4" rx="1.5" fill="${g.trim}"/>
     </svg>`;
   }
 
