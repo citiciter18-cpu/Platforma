@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=32" />
+  <link rel="stylesheet" href="css/style.css?v=33" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -296,6 +296,10 @@
               <span class="svg-ic ic-sm" data-icon="chest"></span>
               <span>Кейсы</span>
             </button>
+            <button id="btnAsMarket" class="as-menu-btn as-menu-market">
+              <span class="svg-ic ic-sm" data-icon="aisik"></span>
+              <span>Рынок</span>
+            </button>
             <button id="btnAsSettings" class="as-menu-btn">
               <span class="svg-ic ic-sm" data-icon="settings"></span>
               <span>Настройки</span>
@@ -313,8 +317,12 @@
                 <strong id="asSelectedMapName">Пыльная Цитадель</strong>
               </button>
               <button id="btnAsCycleMode" class="as-cfg-chip">
-                <small>РЕЖИМ</small>
-                <strong id="asSelectedModeName">5v5 TDM</strong>
+                <small>РЕЖИМ (4)</small>
+                <strong id="asSelectedModeName">Бомба 5v5</strong>
+              </button>
+              <button id="btnAsCycleTeam" class="as-cfg-chip as-cfg-team">
+                <small>СТОРОНА</small>
+                <strong id="asSelectedTeamName">Спецназ (CT)</strong>
               </button>
               <div id="asLobbyStatsLine" class="as-lobby-stats">Убийств: 0 • Побед: 0</div>
             </div>
@@ -353,13 +361,26 @@
         <div id="asHitmarker" class="as-hitmarker hidden" aria-hidden="true"></div>
         <div id="asStreakBanner" class="as-streak-banner hidden" aria-live="polite">УБИЙСТВО! +100</div>
 
-        <!-- Respawn Overlay -->
-        <div id="asRespawnOverlay" class="as-respawn-overlay hidden">
-          <strong>ВЫ УБИТЫ</strong>
-          <span>Возрождение через <b id="asRespawnCountdown">3</b>с...</span>
+        <!-- Round / Objective Banner (Buy Timer, Bomb Status, Arms Race Tier) -->
+        <div id="asRoundBanner" class="as-round-banner hidden" aria-live="polite">РАУНД 1 • ЗАКУПКА 7с</div>
+
+        <!-- Contextual Bomb Plant / Defuse Action & Progress -->
+        <div id="asBombActionWrap" class="as-bomb-action-wrap hidden">
+          <div id="asBombProgressWrap" class="as-bomb-progress-wrap hidden">
+            <div id="asBombProgressLabel" class="as-bomb-progress-label">ЗАКЛАДКА C4...</div>
+            <div class="as-bomb-progress-track"><div id="asBombProgressFill" class="as-bomb-progress-fill" style="width:0%"></div></div>
+          </div>
+          <button id="btnAsBombAction" class="as-bomb-action-btn">ЗАЛОЖИТЬ C4</button>
         </div>
 
-        <!-- Top Tactical Bar: Pause + Radar | Scoreboard | Killfeed -->
+        <!-- Respawn / Spectator Overlay -->
+        <div id="asRespawnOverlay" class="as-respawn-overlay hidden">
+          <strong id="asRespawnTitle">ВЫ УБИТЫ</strong>
+          <span id="asRespawnSub">Возрождение через <b id="asRespawnCountdown">3</b>с...</span>
+          <button id="btnAsSkipRound" class="as-skip-round-btn hidden">Завершить раунд быстрее</button>
+        </div>
+
+        <!-- Top Tactical Bar: Pause + Radar | Scoreboard | Buy + Killfeed -->
         <div class="as-match-top">
           <div id="asTopLeft" class="as-match-top-left">
             <button id="btnAsPause" class="as-pause-btn" aria-label="Пауза">
@@ -368,11 +389,15 @@
             <div class="as-radar-box" aria-label="Радар карты">
               <canvas id="asRadarCanvas" width="96" height="96"></canvas>
             </div>
+            <button id="btnAsBuyMenu" class="as-buy-hud-btn" aria-label="Магазин оружия в матче">
+              <span class="svg-ic ic-xs" data-icon="shop"></span>
+              <span id="asBuyHudLabel">ЗАКУП $800</span>
+            </button>
           </div>
 
           <div class="as-scoreboard" aria-label="Счёт матча">
             <span id="asScoreBlue" class="as-sc-blue">0</span>
-            <span id="asScoreTimer" class="as-sc-time">04:30</span>
+            <span id="asScoreTimer" class="as-sc-time">01:45</span>
             <span id="asScoreRed" class="as-sc-red">0</span>
           </div>
 
@@ -407,10 +432,13 @@
               <small>2</small><span id="asSlot2Name">Glock-18</span>
             </button>
             <button id="btnAsSlot3" class="as-slot-btn">
-              <small>3</small><span id="asSlot3Name">Бабочка</span>
+              <small>3</small><span id="asSlot3Name">Кухонный</span>
             </button>
             <button id="btnAsSlot4" class="as-slot-btn">
               <small>4</small><span id="asSlot4Name">HE:2</span>
+            </button>
+            <button id="btnAsSlot5" class="as-slot-btn as-slot-bomb hidden">
+              <small>5</small><span id="asSlot5Name">C4</span>
             </button>
           </div>
 
@@ -457,6 +485,10 @@
               <h2 id="asModalTitle">Инвентарь</h2>
             </div>
             <div class="as-modal-head-right">
+              <div class="as-curr-pill as-curr-aisik is-compact" title="Айсики">
+                <span class="svg-ic ic-xs" data-icon="aisik"></span>
+                <span id="asModalAisiki">0</span>
+              </div>
               <div class="as-curr-pill as-curr-coins is-compact">
                 <span class="svg-ic ic-xs" data-icon="coin"></span>
                 <span id="asModalCoins">3 500</span>
@@ -471,6 +503,26 @@
             </div>
           </div>
           <div id="asModalBody" class="as-modal-body"></div>
+        </div>
+      </div>
+
+      <!-- IN-MATCH WEAPON BUY MENU (ALL 23 WEAPONS + ARMOR + GRENADES) -->
+      <div id="asBuyMenuOverlay" class="modal-backdrop hidden">
+        <div class="as-modal as-buy-modal">
+          <div class="as-modal-header">
+            <div class="as-modal-title-grp">
+              <span class="svg-ic ic-md" data-icon="shop"></span>
+              <h2>Закупка оружия</h2>
+            </div>
+            <div class="as-modal-head-right">
+              <div class="as-buy-money-pill" id="asBuyMoneyVal">$800</div>
+              <div class="as-buy-timer-pill" id="asBuyTimerVal">7с</div>
+              <button id="btnAsBuyClose" class="modal-close" aria-label="Закрыть закупку">
+                <span class="svg-ic ic-sm" data-icon="close"></span>
+              </button>
+            </div>
+          </div>
+          <div id="asBuyMenuBody" class="as-modal-body"></div>
         </div>
       </div>
 
@@ -1852,7 +1904,7 @@
   <script src="js/audio.js?v=28"></script>
   <script src="js/engine3d.js?v=29"></script>
   <script src="js/world3d.js?v=28"></script>
-  <script src="js/online.js?v=28"></script>
+  <script src="js/online.js?v=33"></script>
   <script src="js/ps99_data.js?v=28"></script>
   <script src="js/ps99_world3d.js?v=28"></script>
   <script src="js/ps99.js?v=28"></script>
@@ -1863,11 +1915,12 @@
   <script src="js/mmorpg_data.js?v=28"></script>
   <script src="js/mmorpg_world3d.js?v=28"></script>
   <script src="js/mmorpg.js?v=28"></script>
-  <script src="js/acestrike_data.js?v=32"></script>
-  <script src="js/acestrike_world3d.js?v=31"></script>
-  <script src="js/acestrike.js?v=32"></script>
+  <script src="js/acestrike_data.js?v=33"></script>
+  <script src="js/acestrike_world3d.js?v=33"></script>
+  <script src="js/acestrike_market.js?v=33"></script>
+  <script src="js/acestrike.js?v=33"></script>
   <script src="js/hud_editor.js?v=28"></script>
   <script src="js/ui.js?v=28"></script>
-  <script src="js/game.js?v=28"></script>
+  <script src="js/game.js?v=33"></script>
 </body>
 </html>

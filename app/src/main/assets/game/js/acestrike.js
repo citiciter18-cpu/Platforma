@@ -28,6 +28,10 @@ window.AceStrikeGame = (function () {
   let caseSpinning = false;
   let pendingReveal = null;
 
+  // In-Match Buy Menu state
+  let buyMenuOpen = false;
+  let buyCategory = 'rifles'; // 'pistols' | 'smg' | 'rifles' | 'snipers' | 'heavy' | 'gear'
+
   // 3D Assets
   let lobbyStageMesh = null;
   let lobbyHeroRig = null;
@@ -62,8 +66,40 @@ window.AceStrikeGame = (function () {
   let fireZones = [];  // { x, y, z, radius, ttl, tickCd }
   let particles = [];
 
+  // Arms Race State
+  let armsRaceTier = 0;
+
+  // Bomb Defusal (Закладка Бомбы) Round & C4 State
+  const defuse = {
+    round: 1,
+    phase: 'buy', // 'buy' | 'live' | 'post'
+    buyTimer: 7.0,
+    liveElapsed: 0,
+    postTimer: 0,
+    bombState: 'carried', // 'carried' | 'dropped' | 'planted' | 'defused' | 'exploded'
+    carrierId: null, // 'player' or bot.id
+    bombX: 0,
+    bombZ: 0,
+    bombSite: null, // 'A' | 'B'
+    bombFuse: 35.0,
+    beepTimer: 0,
+    plantProgress: 0,
+    defuseProgress: 0,
+    playerAction: null, // 'plant' | 'defuse' | null
+    botActorId: null,
+    botActionProgress: 0,
+    targetSite: 'A',
+    roundWinner: null,
+    roundReason: ''
+  };
+
   // FPS Player State
   const pl = {
+    team: 'blue', // 'blue' (CT / Спецназ) | 'red' (T / Террористы)
+    primaryId: 'm4a1',
+    secondaryId: 'glock',
+    matchMoney: 800,
+    hasBomb: false,
     x: 0, y: 0, z: -38, vy: 0,
     yaw: 0, pitch: 0,
     hp: 100, maxHp: 100,
@@ -74,7 +110,7 @@ window.AceStrikeGame = (function () {
     onGround: true,
     alive: true,
     respawnTimer: 0,
-    slot: 'primary', // 'primary' | 'secondary' | 'knife' | 'grenade'
+    slot: 'primary', // 'primary' | 'secondary' | 'knife' | 'grenade' | 'bomb'
     activeGrenade: 'he', // 'he' | 'flash' | 'smoke' | 'molotov'
     matchGrenades: { he: 2, flash: 2, smoke: 2, molotov: 2 },
     ammo: { primary: 30, secondary: 20 },
@@ -123,15 +159,19 @@ window.AceStrikeGame = (function () {
     const as = st.acestrike;
     if (typeof as.coins !== 'number' || !isFinite(as.coins)) as.coins = def.coins;
     if (typeof as.gems !== 'number' || !isFinite(as.gems)) as.gems = def.gems;
-    if (!Array.isArray(as.ownedWeapons) || as.ownedWeapons.length === 0) as.ownedWeapons = def.ownedWeapons.slice();
-    if (!Array.isArray(as.ownedWeaponSkins) || as.ownedWeaponSkins.length === 0) as.ownedWeaponSkins = def.ownedWeaponSkins.slice();
-    if (!as.weaponSkinMap || typeof as.weaponSkinMap !== 'object') as.weaponSkinMap = Object.assign({}, def.weaponSkinMap);
+    // All 23 weapons are always available to buy inside the match
+    as.ownedWeapons = Data.WEAPONS.map(w => w.id);
+    if (!Array.isArray(as.ownedWeaponSkins) || as.ownedWeaponSkins.length === 0) {
+      as.ownedWeaponSkins = ['default_classic'];
+    } else if (!as.ownedWeaponSkins.includes('default_classic')) {
+      as.ownedWeaponSkins.unshift('default_classic');
+    }
+    if (!as.weaponSkinMap || typeof as.weaponSkinMap !== 'object') as.weaponSkinMap = {};
     if (!Array.isArray(as.ownedChars) || as.ownedChars.length === 0) as.ownedChars = def.ownedChars.slice();
     if (!Array.isArray(as.ownedGloves) || as.ownedGloves.length === 0) as.ownedGloves = def.ownedGloves.slice();
     if (!Array.isArray(as.ownedKnives) || as.ownedKnives.length === 0) {
       as.ownedKnives = def.ownedKnives.slice();
     } else {
-      // Migrate legacy knife ids cleanly
       as.ownedKnives = as.ownedKnives.map(id => id === 'knf_bayonet' ? 'knf_kitchen' : id === 'knf_cyber' ? 'knf_mantis' : id);
       if (!as.ownedKnives.includes('knf_kitchen')) as.ownedKnives.unshift('knf_kitchen');
     }
@@ -152,7 +192,8 @@ window.AceStrikeGame = (function () {
     if (!as.equippedKnife || as.equippedKnife === 'knf_bayonet' || !as.ownedKnives.includes(as.equippedKnife)) as.equippedKnife = as.ownedKnives[0] || 'knf_kitchen';
     if (as.equippedKnife === 'knf_cyber') as.equippedKnife = as.ownedKnives.includes('knf_mantis') ? 'knf_mantis' : 'knf_kitchen';
     if (!as.selectedMap) as.selectedMap = 'dust_citadel';
-    if (!as.selectedMode) as.selectedMode = 'tdm';
+    if (!as.selectedMode || !Data.MODES.some(m => m.id === as.selectedMode)) as.selectedMode = 'defuse';
+    if (as.selectedTeam !== 'ct' && as.selectedTeam !== 't') as.selectedTeam = 'ct';
     return as;
   }
 
@@ -160,18 +201,22 @@ window.AceStrikeGame = (function () {
     return Math.floor(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
+  function isFriendlyBot(b) {
+    const m = getAsState().selectedMode;
+    return (m === 'tdm' || m === 'defuse') && b.team === pl.team;
+  }
+
   function getActiveWeaponId() {
-    const as = getAsState();
-    if (pl.slot === 'secondary') return as.equippedSecondary || 'glock';
-    return as.equippedPrimary || 'm4a1';
+    if (pl.slot === 'secondary') return pl.secondaryId || 'glock';
+    if (pl.primaryId) return pl.primaryId;
+    return pl.secondaryId || 'glock';
   }
 
   function getWeaponSkinFor(weaponId) {
     const as = getAsState();
     const mapped = as.weaponSkinMap && as.weaponSkinMap[weaponId];
     if (mapped && as.ownedWeaponSkins.includes(mapped)) return mapped;
-    const def = Data.getWeaponById(weaponId).defaultSkin;
-    return as.ownedWeaponSkins.includes(def) ? def : 'tactical_dark';
+    return 'default_classic';
   }
 
   function getKnifeFinishFor(knifeId) {
@@ -194,8 +239,8 @@ window.AceStrikeGame = (function () {
     if (!renderer) return null;
     if (!commonProps) commonProps = W3D.buildCommonProps(renderer);
     if (!lobbyStageMesh) lobbyStageMesh = W3D.buildLobbyStage(renderer);
-    if (!botRigBlue) botRigBlue = W3D.buildSoldierRig(renderer, 'blue_bot', 'm4a4', 'cobalt_strike');
-    if (!botRigRed) botRigRed = W3D.buildSoldierRig(renderer, 'red_bot', 'ak47', 'crimson_fury');
+    if (!botRigBlue) botRigBlue = W3D.buildSoldierRig(renderer, 'blue_bot', 'm4a4', 'default_classic');
+    if (!botRigRed) botRigRed = W3D.buildSoldierRig(renderer, 'red_bot', 'ak47', 'default_classic');
     return renderer;
   }
 
@@ -324,39 +369,92 @@ window.AceStrikeGame = (function () {
     return hit >= dist - 0.25;
   }
 
-  /* ==================== MATCH LIFECYCLE & BOTS ==================== */
+  /* ==================== MATCH LIFECYCLE, DEFUSE ROUNDS, ARMS RACE & BOTS ==================== */
   function pickSpawn(team) {
     const list = team === 'blue' ? curMap.blueSpawns : curMap.redSpawns;
     const sp = list[Math.floor(Math.random() * list.length)];
-    return { x: sp.x + (Math.random() - 0.5) * 2.5, z: sp.z + (Math.random() - 0.5) * 2.5 };
+    return { x: sp.x + (Math.random() - 0.5) * 2.4, z: sp.z + (Math.random() - 0.5) * 2.4 };
   }
 
-  function resetPlayerForSpawn() {
+  function applyArmsRaceWeapon(announce) {
+    const tierId = Data.ARMS_RACE_LADDER[Math.min(armsRaceTier, Data.ARMS_RACE_LADDER.length - 1)];
+    pl.reloading = false;
+    pl.reloadTimer = 0;
+    pl.ads = false;
+    pl.equipAnim = 0.45;
+    if (tierId === 'knife') {
+      pl.primaryId = null;
+      pl.secondaryId = null;
+      pl.slot = 'knife';
+      pl.ammo.primary = 0; pl.reserve.primary = 0;
+      pl.ammo.secondary = 0; pl.reserve.secondary = 0;
+      if (announce && hostApi) hostApi.showToast('ФИНАЛ ГОНКИ (16/16)! Убей врага НОЖОМ для победы!', 'gold');
+    } else {
+      const wDef = Data.getWeaponById(tierId);
+      pl.primaryId = wDef.id;
+      pl.secondaryId = null;
+      pl.slot = 'primary';
+      pl.ammo.primary = wDef.magSize;
+      pl.reserve.primary = wDef.reserve * 2;
+      if (announce && hostApi) hostApi.showToast(`Уровень ${armsRaceTier + 1}/${Data.ARMS_RACE_LADDER.length}: ${wDef.name}!`, 'gold');
+    }
+    updateMatchHudValues();
+  }
+
+  function resetPlayerForSpawn(keepDefuseGear) {
     const as = getAsState();
-    const sp = pickSpawn('blue');
+    const mode = as.selectedMode;
+    const sp = pickSpawn(pl.team);
     pl.x = sp.x; pl.y = 0; pl.z = sp.z; pl.vy = 0;
-    pl.yaw = Math.PI;
+    pl.yaw = pl.team === 'blue' ? Math.PI : 0;
     pl.pitch = 0;
     pl.hp = 100;
-    pl.armor = 100;
     pl.crouch = false;
     pl.ads = false;
     pl.alive = true;
     pl.reloading = false;
     pl.reloadTimer = 0;
     pl.fireCooldown = 0.2;
-    pl.spawnProtect = 2.0;
+    pl.spawnProtect = mode === 'defuse' ? 0.5 : 2.0;
     pl.blindFlash = 0;
     pl.inspectTimer = 0;
     pl.equipAnim = 0.42;
     pl.grenadeThrowAnim = 0;
-    pl.slot = 'primary';
     pl.activeGrenade = as.equippedGrenade || 'he';
-    pl.matchGrenades = { he: 2, flash: 2, smoke: 2, molotov: 2 };
-    const w1 = Data.getWeaponById(as.equippedPrimary);
-    const w2 = Data.getWeaponById(as.equippedSecondary);
-    pl.ammo.primary = w1.magSize;
-    pl.reserve.primary = w1.reserve;
+
+    if (mode === 'arms_race') {
+      pl.armor = 100;
+      pl.hasBomb = false;
+      pl.matchGrenades = { he: 0, flash: 0, smoke: 0, molotov: 0 };
+      applyArmsRaceWeapon(false);
+      return;
+    }
+
+    if (mode === 'defuse') {
+      if (!keepDefuseGear) {
+        pl.armor = 0;
+        pl.primaryId = null;
+        pl.secondaryId = pl.team === 'blue' ? 'usps' : 'glock';
+        pl.matchGrenades = { he: 0, flash: 0, smoke: 0, molotov: 0 };
+      }
+      pl.slot = pl.primaryId ? 'primary' : 'secondary';
+    } else {
+      pl.armor = 100;
+      pl.hasBomb = false;
+      if (!pl.primaryId) pl.primaryId = 'm4a1';
+      if (!pl.secondaryId) pl.secondaryId = 'glock';
+      pl.matchGrenades = { he: 2, flash: 2, smoke: 2, molotov: 2 };
+      pl.slot = 'primary';
+    }
+
+    if (pl.primaryId) {
+      const w1 = Data.getWeaponById(pl.primaryId);
+      pl.ammo.primary = w1.magSize;
+      pl.reserve.primary = w1.reserve;
+    } else {
+      pl.ammo.primary = 0; pl.reserve.primary = 0;
+    }
+    const w2 = Data.getWeaponById(pl.secondaryId || 'glock');
     pl.ammo.secondary = w2.magSize;
     pl.reserve.secondary = w2.reserve;
     updateMatchHudValues();
@@ -364,12 +462,19 @@ window.AceStrikeGame = (function () {
 
   function spawnBots() {
     const as = getAsState();
-    const isFfa = as.selectedMode === 'ffa';
+    const mode = as.selectedMode;
+    const isFfa = mode === 'ffa' || mode === 'arms_race';
     bots = [];
-    const totalBlue = isFfa ? 0 : 4;
-    const totalRed = isFfa ? 7 : 5;
-    const botWpnsBlue = ['M4A4', 'AUG', 'MP5', 'M4A1-S'];
-    const botWpnsRed = ['AK-47', 'P90', 'AWP', 'XM1014', 'SCAR-20'];
+    let totalBlue = 4;
+    let totalRed = 5;
+    if (isFfa) {
+      totalBlue = 0; totalRed = 7;
+    } else if (mode === 'defuse') {
+      totalBlue = pl.team === 'blue' ? 4 : 5;
+      totalRed = pl.team === 'red' ? 4 : 5;
+    }
+    const botWpnsBlue = ['M4A4', 'AUG', 'MP5', 'M4A1-S', 'FAMAS'];
+    const botWpnsRed = ['AK-47', 'P90', 'AWP', 'XM1014', 'SCAR-20', 'SG-553'];
     for (let i = 0; i < totalBlue; i++) {
       const sp = pickSpawn('blue');
       bots.push({
@@ -380,7 +485,9 @@ window.AceStrikeGame = (function () {
         fireCd: 0.6 + Math.random() * 0.8,
         strafeDir: Math.random() < 0.5 ? -1 : 1, strafeTimer: 1.5,
         walkCycle: Math.random() * 6, hitFlash: 0, muzzleTimer: 0,
-        weaponName: botWpnsBlue[i % botWpnsBlue.length]
+        weaponName: botWpnsBlue[i % botWpnsBlue.length],
+        raceTier: 0,
+        guardSite: i % 2 === 0 ? 'A' : 'B'
       });
     }
     for (let i = 0; i < totalRed; i++) {
@@ -393,9 +500,71 @@ window.AceStrikeGame = (function () {
         fireCd: 0.6 + Math.random() * 0.9,
         strafeDir: Math.random() < 0.5 ? -1 : 1, strafeTimer: 1.5,
         walkCycle: Math.random() * 6, hitFlash: 0, muzzleTimer: 0,
-        weaponName: botWpnsRed[i % botWpnsRed.length]
+        weaponName: isFfa && mode === 'arms_race' ? Data.getWeaponById(Data.ARMS_RACE_LADDER[0]).name : botWpnsRed[i % botWpnsRed.length],
+        raceTier: 0,
+        guardSite: i % 2 === 0 ? 'A' : 'B'
       });
     }
+  }
+
+  function startDefuseRound(isFirstRound) {
+    const modeDef = Data.getModeById('defuse');
+    const keepGear = !isFirstRound && pl.alive;
+    defuse.round = isFirstRound ? 1 : defuse.round + 1;
+    defuse.phase = 'buy';
+    defuse.buyTimer = modeDef.buyTimeSec || 7.0;
+    defuse.liveElapsed = 0;
+    defuse.postTimer = 0;
+    defuse.bombState = 'carried';
+    defuse.bombSite = null;
+    defuse.bombFuse = modeDef.bombFuseSec || 35.0;
+    defuse.beepTimer = 0;
+    defuse.plantProgress = 0;
+    defuse.defuseProgress = 0;
+    defuse.playerAction = null;
+    defuse.botActorId = null;
+    defuse.botActionProgress = 0;
+    defuse.targetSite = Math.random() < 0.5 ? 'A' : 'B';
+    defuse.roundWinner = null;
+    defuse.roundReason = '';
+    matchTimeLeft = modeDef.roundSec || 105;
+
+    tracers = [];
+    grenades3d = [];
+    rockets3d = [];
+    smokeZones = [];
+    fireZones = [];
+    particles = [];
+
+    if (isFirstRound) {
+      pl.matchMoney = 800;
+    }
+    pl.hasBomb = false;
+    resetPlayerForSpawn(keepGear);
+    spawnBots();
+
+    // Randomly assign C4 Bomb to one alive Terrorist (player if T, or any T bot)!
+    const tMembers = [];
+    if (pl.team === 'red') tMembers.push({ id: 'player', name: getPlayerNick() });
+    bots.forEach(b => { if (b.team === 'red' && b.alive) tMembers.push({ id: b.id, name: b.name }); });
+    const chosen = tMembers.length ? tMembers[Math.floor(Math.random() * tMembers.length)] : null;
+    if (chosen) {
+      defuse.carrierId = chosen.id;
+      pl.hasBomb = chosen.id === 'player';
+      if (hostApi) {
+        if (pl.hasBomb) {
+          hostApi.showToast(`Раунд ${defuse.round}: Бомба C4 выпала ТЕБЕ! Иди на A или B!`, 'gold');
+        } else if (pl.team === 'red') {
+          hostApi.showToast(`Раунд ${defuse.round}: C4 у ${chosen.name}. 7с на закупку!`, 'blue');
+        } else {
+          hostApi.showToast(`Раунд ${defuse.round}: Спецназ — 7с на закупку! Защищай A и B!`, 'blue');
+        }
+      }
+    }
+
+    const respEl = $('asRespawnOverlay');
+    if (respEl) respEl.classList.add('hidden');
+    updateMatchHudValues();
   }
 
   function startMatch() {
@@ -406,6 +575,7 @@ window.AceStrikeGame = (function () {
     curMap = getOrBuildMap(renderer, as.selectedMap);
     subMode = 'match';
     activeModal = null;
+    buyMenuOpen = false;
     matchPaused = false;
     matchEnded = false;
     blueScore = 0;
@@ -414,6 +584,7 @@ window.AceStrikeGame = (function () {
     matchDeaths = 0;
     killStreak = 0;
     killStreakTimer = 0;
+    armsRaceTier = 0;
     matchTimeLeft = modeDef.durationSec;
     killFeed = [];
     tracers = [];
@@ -422,9 +593,26 @@ window.AceStrikeGame = (function () {
     smokeZones = [];
     fireZones = [];
     particles = [];
-    resetPlayerForSpawn();
-    spawnBots();
-    ['asSubBackdrop', 'asCaseRevealOverlay', 'asRespawnOverlay', 'asSniperScope', 'asStreakBanner'].forEach(id => {
+
+    pl.team = (as.selectedMode === 'defuse' && as.selectedTeam === 't') ? 'red' : 'blue';
+    pl.hasBomb = false;
+
+    if (as.selectedMode === 'defuse') {
+      startDefuseRound(true);
+    } else if (as.selectedMode === 'arms_race') {
+      pl.matchMoney = 0;
+      resetPlayerForSpawn(false);
+      spawnBots();
+      if (hostApi) hostApi.showToast('Гонка Вооружений: 16 уровней до ножа!', 'gold');
+    } else {
+      pl.matchMoney = 4500;
+      pl.primaryId = as.equippedPrimary || 'm4a1';
+      pl.secondaryId = as.equippedSecondary || 'glock';
+      resetPlayerForSpawn(false);
+      spawnBots();
+    }
+
+    ['asSubBackdrop', 'asBuyMenuOverlay', 'asCaseRevealOverlay', 'asRespawnOverlay', 'asSniperScope', 'asStreakBanner'].forEach(id => {
       const el = $(id);
       if (el) el.classList.add('hidden');
     });
@@ -438,12 +626,13 @@ window.AceStrikeGame = (function () {
   function returnToLobby() {
     subMode = 'lobby';
     activeModal = null;
+    buyMenuOpen = false;
     matchPaused = false;
     fireHold.active = false;
     joy.active = false;
     pl.ads = false;
     pl.blindFlash = 0;
-    ['asSubBackdrop', 'asCaseRevealOverlay', 'asRespawnOverlay', 'asSniperScope', 'asStreakBanner'].forEach(id => {
+    ['asSubBackdrop', 'asBuyMenuOverlay', 'asCaseRevealOverlay', 'asRespawnOverlay', 'asSniperScope', 'asStreakBanner', 'asBombActionWrap', 'asRoundBanner'].forEach(id => {
       const el = $(id);
       if (el) el.classList.add('hidden');
     });
@@ -502,7 +691,7 @@ window.AceStrikeGame = (function () {
   }
 
   function startReload() {
-    if (pl.slot === 'knife' || pl.slot === 'grenade' || pl.reloading || !pl.alive) return;
+    if (pl.slot === 'knife' || pl.slot === 'grenade' || pl.slot === 'bomb' || pl.reloading || !pl.alive) return;
     const wDef = Data.getWeaponById(getActiveWeaponId());
     if (pl.ammo[pl.slot] >= wDef.magSize || pl.reserve[pl.slot] <= 0) return;
     pl.reloading = true;
@@ -527,6 +716,11 @@ window.AceStrikeGame = (function () {
   }
 
   function switchSlot(newSlot) {
+    const mode = getAsState().selectedMode;
+    if (newSlot === 'primary' && !pl.primaryId) return;
+    if (newSlot === 'secondary' && !pl.secondaryId) return;
+    if (newSlot === 'bomb' && !pl.hasBomb) return;
+    if (newSlot === 'grenade' && mode === 'arms_race') return;
     if (newSlot === 'grenade' && pl.slot === 'grenade') {
       cycleActiveGrenade();
       return;
@@ -542,6 +736,9 @@ window.AceStrikeGame = (function () {
     pl.fireCooldown = 0.16;
     pl.equipAnim = newSlot === 'knife' ? 0.55 : 0.35;
     pl.inspectTimer = 0;
+    defuse.playerAction = null;
+    defuse.plantProgress = 0;
+    defuse.defuseProgress = 0;
     if (newSlot === 'knife') window.GameAudio.playKnifeTrick();
     else window.GameAudio.playClick();
     updateMatchHudValues();
@@ -553,6 +750,274 @@ window.AceStrikeGame = (function () {
     pl.ads = false;
     if (pl.slot === 'knife') window.GameAudio.playKnifeTrick();
     else window.GameAudio.playClick();
+  }
+
+  /* ==================== IN-MATCH WEAPON BUY MENU (ALL 23 WEAPONS + GEAR) ==================== */
+  function canUseBuyMenu() {
+    if (subMode !== 'match' || matchEnded || !pl.alive) return false;
+    const mode = getAsState().selectedMode;
+    if (mode === 'arms_race') return false;
+    if (mode === 'defuse') {
+      return defuse.phase === 'buy' || (defuse.phase === 'live' && defuse.liveElapsed <= 10.0);
+    }
+    return true;
+  }
+
+  function openBuyMenu() {
+    if (!canUseBuyMenu()) {
+      if (hostApi) hostApi.showToast('Время закупки в этом раунде закончилось!', 'violet');
+      return;
+    }
+    buyMenuOpen = true;
+    fireHold.active = false;
+    joy.active = false;
+    pl.ads = false;
+    const ov = $('asBuyMenuOverlay');
+    if (ov) ov.classList.remove('hidden');
+    renderBuyMenu();
+  }
+
+  function closeBuyMenu() {
+    buyMenuOpen = false;
+    const ov = $('asBuyMenuOverlay');
+    if (ov) ov.classList.add('hidden');
+    updateMatchHudValues();
+  }
+
+  function buyMatchWeapon(weaponId) {
+    if (!canUseBuyMenu()) { closeBuyMenu(); return; }
+    const w = Data.getWeaponById(weaponId);
+    const cost = w.matchCost || 0;
+    if (pl.matchMoney < cost) {
+      if (hostApi) hostApi.showToast(`Не хватает денег! Нужно $${cost}`, 'violet');
+      return;
+    }
+    pl.matchMoney -= cost;
+    if (w.slot === 'primary') {
+      pl.primaryId = w.id;
+      pl.ammo.primary = w.magSize;
+      pl.reserve.primary = w.reserve;
+      pl.slot = 'primary';
+    } else {
+      pl.secondaryId = w.id;
+      pl.ammo.secondary = w.magSize;
+      pl.reserve.secondary = w.reserve;
+      if (!pl.primaryId) pl.slot = 'secondary';
+    }
+    pl.reloading = false;
+    pl.equipAnim = 0.36;
+    window.GameAudio.playCoin();
+    if (hostApi) hostApi.showToast(`Куплено: ${w.name} ($${cost})`, 'gold');
+    renderBuyMenu();
+    updateMatchHudValues();
+  }
+
+  function buyMatchGear(gearId) {
+    if (!canUseBuyMenu()) { closeBuyMenu(); return; }
+    const gearMap = {
+      armor:   { cost: 650, label: 'Бронежилет + Шлем (100)' },
+      he:      { cost: 300, label: 'Хаешка (HE)' },
+      flash:   { cost: 200, label: 'Флешка (Flash)' },
+      smoke:   { cost: 300, label: 'Дымовая (Smoke)' },
+      molotov: { cost: 400, label: 'Молик (Molotov)' }
+    };
+    const item = gearMap[gearId];
+    if (!item) return;
+    if (gearId === 'armor' && pl.armor >= 100) {
+      if (hostApi) hostApi.showToast('Броня уже 100%!', 'blue');
+      return;
+    }
+    if (pl.matchMoney < item.cost) {
+      if (hostApi) hostApi.showToast(`Нужно $${item.cost}!`, 'violet');
+      return;
+    }
+    pl.matchMoney -= item.cost;
+    if (gearId === 'armor') {
+      pl.armor = 100;
+    } else {
+      pl.matchGrenades[gearId] = (pl.matchGrenades[gearId] || 0) + 1;
+      pl.activeGrenade = gearId;
+    }
+    window.GameAudio.playCoin();
+    if (hostApi) hostApi.showToast(`Куплено: ${item.label}`, 'gold');
+    renderBuyMenu();
+    updateMatchHudValues();
+  }
+
+  function renderBuyMenu() {
+    const body = $('asBuyMenuBody');
+    if (!body) return;
+    const moneyEl = $('asBuyMoneyVal');
+    const timerEl = $('asBuyTimerVal');
+    if (moneyEl) moneyEl.textContent = `$${fmt(pl.matchMoney)}`;
+    if (timerEl) {
+      const mode = getAsState().selectedMode;
+      if (mode === 'defuse') {
+        timerEl.textContent = defuse.phase === 'buy'
+          ? `Закуп: ${Math.ceil(defuse.buyTimer)}с`
+          : `Окно: ${Math.max(0, Math.ceil(10 - defuse.liveElapsed))}с`;
+      } else {
+        timerEl.textContent = 'Свободный закуп';
+      }
+    }
+
+    const cats = [
+      { id: 'pistols', label: 'Пистолеты (7)' },
+      { id: 'smg', label: 'ПП (3)' },
+      { id: 'rifles', label: 'Винтовки (7)' },
+      { id: 'snipers', label: 'Снайперки (2)' },
+      { id: 'heavy', label: 'Тяжёлое / RPG (4)' },
+      { id: 'gear', label: 'Броня и Гранаты' }
+    ];
+
+    let gridHtml = '';
+    if (buyCategory === 'gear') {
+      const gearItems = [
+        { id: 'armor', name: 'Броня + Шлем', meta: `Сейчас: ${Math.ceil(pl.armor)}/100`, cost: 650, art: window.GameIcons.get('armorVest'), eq: pl.armor >= 100 },
+        { id: 'he', name: 'Хаешка (HE)', meta: `В наличии: ${pl.matchGrenades.he || 0}`, cost: 300, art: Data.getGrenadeSvg('he', getGrenadeSkinFor('he')), eq: false },
+        { id: 'flash', name: 'Флешка (Flash)', meta: `В наличии: ${pl.matchGrenades.flash || 0}`, cost: 200, art: Data.getGrenadeSvg('flash', getGrenadeSkinFor('flash')), eq: false },
+        { id: 'smoke', name: 'Дымовая (Smoke)', meta: `В наличии: ${pl.matchGrenades.smoke || 0}`, cost: 300, art: Data.getGrenadeSvg('smoke', getGrenadeSkinFor('smoke')), eq: false },
+        { id: 'molotov', name: 'Молик (Molotov)', meta: `В наличии: ${pl.matchGrenades.molotov || 0}`, cost: 400, art: Data.getGrenadeSvg('molotov', getGrenadeSkinFor('molotov')), eq: false }
+      ];
+      gridHtml = gearItems.map(g => {
+        const can = pl.matchMoney >= g.cost && !g.eq;
+        return `<button class="as-buy-card ${g.eq ? 'is-equipped' : ''}" data-buy-gear="${g.id}" ${can ? '' : 'disabled'}>
+          <div class="as-buy-art">${g.art}</div>
+          <div class="as-buy-name">${g.name}</div>
+          <div class="as-buy-meta">${g.meta}</div>
+          <div class="as-buy-price ${pl.matchMoney < g.cost ? 'is-too-exp' : ''}">${g.eq ? 'МАКС.' : '$' + g.cost}</div>
+        </button>`;
+      }).join('');
+    } else {
+      const list = Data.WEAPONS.filter(w => w.category === buyCategory);
+      gridHtml = list.map(w => {
+        const skId = getWeaponSkinFor(w.id);
+        const skName = Data.getResolvedWeaponPalette(w.id, skId).name;
+        const eq = pl.primaryId === w.id || pl.secondaryId === w.id;
+        const cost = w.matchCost || 0;
+        const can = pl.matchMoney >= cost;
+        return `<button class="as-buy-card ${eq ? 'is-equipped' : ''}" data-buy-wpn="${w.id}" ${can ? '' : 'disabled'}>
+          <div class="as-buy-art">${Data.getWeaponSvg(w.id, skId)}</div>
+          <div class="as-buy-name">${w.name}</div>
+          <div class="as-buy-meta">Урон ${w.damage} • ${skName}</div>
+          <div class="as-buy-price ${!can ? 'is-too-exp' : ''}">${eq ? 'В РУКАХ' : cost === 0 ? 'БЕСПЛАТНО' : '$' + fmt(cost)}</div>
+        </button>`;
+      }).join('');
+    }
+
+    body.innerHTML = `<div class="as-buy-layout">
+      <div class="as-buy-cats">
+        ${cats.map(c => `<button class="as-side-tab ${buyCategory === c.id ? 'active' : ''}" data-buy-cat="${c.id}">${c.label}</button>`).join('')}
+      </div>
+      <div class="as-buy-grid">${gridHtml}</div>
+    </div>`;
+
+    body.querySelectorAll('[data-buy-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.GameAudio.playClick();
+        buyCategory = btn.dataset.buyCat;
+        renderBuyMenu();
+      });
+    });
+    body.querySelectorAll('[data-buy-wpn]').forEach(btn => {
+      btn.addEventListener('click', () => buyMatchWeapon(btn.dataset.buyWpn));
+    });
+    body.querySelectorAll('[data-buy-gear]').forEach(btn => {
+      btn.addEventListener('click', () => buyMatchGear(btn.dataset.buyGear));
+    });
+  }
+
+  /* ==================== BOMB DEFUSAL HELPERS ==================== */
+  function getPlayerBombSite() {
+    if (!curMap || !curMap.sites) return null;
+    const sA = curMap.sites.A, sB = curMap.sites.B;
+    if (Math.hypot(pl.x - sA.x, pl.z - sA.z) <= sA.radius) return 'A';
+    if (Math.hypot(pl.x - sB.x, pl.z - sB.z) <= sB.radius) return 'B';
+    return null;
+  }
+
+  function finishDefuseRound(winnerTeam, reasonText) {
+    if (defuse.phase === 'post' || matchEnded) return;
+    defuse.phase = 'post';
+    defuse.postTimer = 3.2;
+    defuse.roundWinner = winnerTeam;
+    defuse.roundReason = reasonText;
+    defuse.playerAction = null;
+    defuse.plantProgress = 0;
+    defuse.defuseProgress = 0;
+    if (buyMenuOpen) closeBuyMenu();
+
+    if (winnerTeam === 'blue') blueScore += 1;
+    else redScore += 1;
+
+    const playerWonRound = winnerTeam === pl.team;
+    pl.matchMoney = Math.min(16000, pl.matchMoney + (playerWonRound ? 3250 : 1900));
+    window.GameAudio.playHatch(playerWonRound);
+
+    const winTeamRu = winnerTeam === 'blue' ? 'СПЕЦНАЗ (CT)' : 'ТЕРРОРИСТЫ (T)';
+    if (hostApi) hostApi.showToast(`${winTeamRu} выиграли раунд! ${reasonText}`, playerWonRound ? 'gold' : 'violet');
+
+    const modeDef = Data.getModeById('defuse');
+    if (blueScore >= modeDef.targetWins || redScore >= modeDef.targetWins) {
+      finishMatch();
+      return;
+    }
+    updateMatchHudValues();
+  }
+
+  function checkDefuseRoundElimination() {
+    if (getAsState().selectedMode !== 'defuse' || defuse.phase !== 'live' || matchEnded) return;
+    let aliveCT = (pl.team === 'blue' && pl.alive) ? 1 : 0;
+    let aliveT = (pl.team === 'red' && pl.alive) ? 1 : 0;
+    for (let i = 0; i < bots.length; i++) {
+      if (!bots[i].alive) continue;
+      if (bots[i].team === 'blue') aliveCT++;
+      else aliveT++;
+    }
+    if (aliveCT === 0) {
+      finishDefuseRound('red', 'Весь спецназ уничтожен');
+    } else if (aliveT === 0 && defuse.bombState !== 'planted') {
+      finishDefuseRound('blue', 'Все террористы уничтожены');
+    }
+  }
+
+  function togglePlayerBombAction() {
+    if (getAsState().selectedMode !== 'defuse' || defuse.phase !== 'live' || !pl.alive) return;
+    if (defuse.playerAction) {
+      defuse.playerAction = null;
+      defuse.plantProgress = 0;
+      defuse.defuseProgress = 0;
+      updateMatchHudValues();
+      return;
+    }
+    const site = getPlayerBombSite();
+    if (pl.team === 'red' && defuse.bombState === 'carried' && defuse.carrierId === 'player' && site) {
+      defuse.playerAction = 'plant';
+      defuse.plantProgress = 0;
+      pl.slot = 'bomb';
+      window.GameAudio.playClick();
+    } else if (pl.team === 'blue' && defuse.bombState === 'planted' && Math.hypot(pl.x - defuse.bombX, pl.z - defuse.bombZ) <= 3.8) {
+      defuse.playerAction = 'defuse';
+      defuse.defuseProgress = 0;
+      window.GameAudio.playClick();
+    }
+    updateMatchHudValues();
+  }
+
+  function skipDefuseRoundSpectate() {
+    if (getAsState().selectedMode !== 'defuse' || defuse.phase !== 'live' || pl.alive) return;
+    let aliveCT = 0, aliveT = 0;
+    bots.forEach(b => { if (b.alive) { if (b.team === 'blue') aliveCT++; else aliveT++; } });
+    let winner = 'blue';
+    let reason = 'Раунд завершён';
+    if (defuse.bombState === 'planted') {
+      winner = (aliveCT > aliveT + 1) ? 'blue' : 'red';
+      reason = winner === 'blue' ? 'Боты обезвредили C4' : 'Бомба C4 взорвалась';
+    } else {
+      winner = (aliveT > aliveCT) ? 'red' : 'blue';
+      reason = winner === 'blue' ? 'Спецназ удержал точки' : 'Террористы захватили точку';
+    }
+    finishDefuseRound(winner, reason);
   }
 
   function getPlayerEyePos() {
@@ -571,6 +1036,7 @@ window.AceStrikeGame = (function () {
 
   function rewardKill(headshot) {
     const as = getAsState();
+    const mode = as.selectedMode;
     const mult = as.vip ? 2 : 1;
     const coinGain = (headshot ? 150 : 100) * mult;
     as.coins = Math.floor((as.coins || 0) + coinGain);
@@ -579,6 +1045,14 @@ window.AceStrikeGame = (function () {
     killStreak += 1;
     killStreakTimer = 5.5;
     if (headshot) as.gems = Math.floor((as.gems || 0) + 1);
+
+    // In-match cash reward for Buy Menu!
+    if (mode === 'defuse') {
+      pl.matchMoney = Math.min(16000, pl.matchMoney + 300);
+    } else if (mode === 'tdm' || mode === 'ffa') {
+      pl.matchMoney = Math.min(16000, pl.matchMoney + (headshot ? 700 : 500));
+    }
+
     const banner = $('asStreakBanner');
     if (banner) {
       let txt = headshot ? `В ГОЛОВУ! +${coinGain}` : `УБИЙСТВО! +${coinGain}`;
@@ -589,28 +1063,66 @@ window.AceStrikeGame = (function () {
       banner.classList.remove('hidden');
       banner.classList.toggle('is-hs', !!headshot);
     }
+
+    // Arms Race instant weapon upgrade!
+    if (mode === 'arms_race') {
+      armsRaceTier += 1;
+      blueScore = armsRaceTier;
+      if (armsRaceTier >= Data.ARMS_RACE_LADDER.length) {
+        if (hostApi) hostApi.scheduleSave();
+        finishMatch();
+        return;
+      }
+      window.GameAudio.playHatch(true);
+      applyArmsRaceWeapon(true);
+    }
+
     if (hostApi) hostApi.scheduleSave();
   }
 
-  function damageBot(bot, dmg, attackerName, attackerTeam, weaponName, headshot) {
+  function damageBot(bot, dmg, attackerName, attackerTeam, weaponName, headshot, attackerBot) {
     if (!bot.alive) return;
     bot.hp -= dmg;
     bot.hitFlash = 0.14;
     if (bot.hp <= 0) {
       bot.alive = false;
-      bot.respawnTimer = 3.2;
+      const mode = getAsState().selectedMode;
+      bot.respawnTimer = mode === 'defuse' ? 9999 : 3.2;
       spawnSparkParticles(bot.x, bot.y + 1.3, bot.z, bot.team === 'red' ? '#EF4444' : '#38BDF8', 14, 6.2);
-      if (attackerTeam === 'blue') blueScore += 1;
-      else redScore += 1;
+
+      // If this bot carried the C4, drop it on the ground!
+      if (mode === 'defuse' && defuse.bombState === 'carried' && defuse.carrierId === bot.id) {
+        defuse.bombState = 'dropped';
+        defuse.carrierId = null;
+        defuse.bombX = bot.x;
+        defuse.bombZ = bot.z;
+        defuse.botActorId = null;
+        defuse.botActionProgress = 0;
+        if (hostApi) hostApi.showToast('Террорист уронил бомбу C4!', 'gold');
+      }
+
+      if (mode === 'tdm' || mode === 'ffa') {
+        if (attackerTeam === 'blue') blueScore += 1;
+        else redScore += 1;
+      } else if (mode === 'arms_race' && attackerBot) {
+        attackerBot.raceTier = Math.min(Data.ARMS_RACE_LADDER.length, (attackerBot.raceTier || 0) + 1);
+        if (attackerBot.raceTier > redScore) redScore = attackerBot.raceTier;
+        const nextW = Data.ARMS_RACE_LADDER[Math.min(attackerBot.raceTier, Data.ARMS_RACE_LADDER.length - 1)];
+        attackerBot.weaponName = nextW === 'knife' ? 'Нож' : Data.getWeaponById(nextW).name;
+      }
+
       pushKillFeed(attackerName, attackerTeam, weaponName, bot.name, bot.team, headshot);
       if (attackerName === getPlayerNick()) rewardKill(headshot);
-      checkMatchEndCondition();
+      if (mode === 'defuse') checkDefuseRoundElimination();
+      else checkMatchEndCondition();
       updateMatchHudValues();
     }
   }
 
-  function damagePlayer(dmg, attackerName, attackerTeam, weaponName) {
+  function damagePlayer(dmg, attackerName, attackerTeam, weaponName, attackerBot) {
     if (!pl.alive || pl.spawnProtect > 0 || matchEnded) return;
+    const mode = getAsState().selectedMode;
+    if (mode === 'defuse' && defuse.phase !== 'live') return;
     let rem = dmg;
     if (pl.armor > 0) {
       const absorb = Math.min(pl.armor, Math.round(dmg * 0.52));
@@ -622,14 +1134,35 @@ window.AceStrikeGame = (function () {
     if (pl.hp <= 0) {
       pl.alive = false;
       pl.ads = false;
-      pl.respawnTimer = 3.0;
+      if (buyMenuOpen) closeBuyMenu();
+      defuse.playerAction = null;
+      defuse.plantProgress = 0;
+      defuse.defuseProgress = 0;
+      pl.respawnTimer = mode === 'defuse' ? 9999 : 3.0;
       killStreak = 0;
       matchDeaths += 1;
       const as = getAsState();
       as.deaths = (as.deaths || 0) + 1;
-      redScore += 1;
-      pushKillFeed(attackerName, attackerTeam, weaponName, getPlayerNick(), 'blue', false);
-      checkMatchEndCondition();
+
+      // Drop C4 if player carried it
+      if (mode === 'defuse' && defuse.bombState === 'carried' && defuse.carrierId === 'player') {
+        defuse.bombState = 'dropped';
+        defuse.carrierId = null;
+        defuse.bombX = pl.x;
+        defuse.bombZ = pl.z;
+        pl.hasBomb = false;
+        if (hostApi) hostApi.showToast('Вы уронили бомбу C4!', 'violet');
+      }
+
+      if (mode === 'tdm' || mode === 'ffa') {
+        redScore += 1;
+      } else if (mode === 'arms_race' && attackerBot) {
+        attackerBot.raceTier = Math.min(Data.ARMS_RACE_LADDER.length, (attackerBot.raceTier || 0) + 1);
+        if (attackerBot.raceTier > redScore) redScore = attackerBot.raceTier;
+      }
+      pushKillFeed(attackerName, attackerTeam, weaponName, getPlayerNick(), pl.team, false);
+      if (mode === 'defuse') checkDefuseRoundElimination();
+      else checkMatchEndCondition();
     }
     updateMatchHudValues();
   }
@@ -642,11 +1175,11 @@ window.AceStrikeGame = (function () {
     for (let j = 0; j < bots.length; j++) {
       const b = bots[j];
       if (!b.alive) continue;
-      if (getAsState().selectedMode === 'tdm' && b.team === 'blue') continue;
+      if (isFriendlyBot(b)) continue;
       const dist = Math.hypot(b.x - x, b.z - z);
       if (dist < radius) {
         const dmg = Math.round(maxDmg * (1 - dist / (radius + 0.8)));
-        damageBot(b, Math.max(18, dmg), getPlayerNick(), 'blue', weaponLabel, false);
+        damageBot(b, Math.max(18, dmg), getPlayerNick(), pl.team, weaponLabel, false);
         anyHit = true;
       }
     }
@@ -667,12 +1200,11 @@ window.AceStrikeGame = (function () {
       window.GameAudio.playFlashbang();
       spawnSparkParticles(g.x, g.y + 0.5, g.z, '#FFFFFF', 24, 9.0);
       spawnSparkParticles(g.x, g.y + 0.5, g.z, '#38BDF8', 16, 7.0);
-      // Blind nearby enemy bots for 4.2s!
       let blinded = 0;
       for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
         if (!b.alive) continue;
-        if (getAsState().selectedMode === 'tdm' && b.team === 'blue') continue;
+        if (isFriendlyBot(b)) continue;
         const dist = Math.hypot(b.x - g.x, b.z - g.z);
         if (dist < gDef.radius) {
           b.blindTimer = gDef.blindSec;
@@ -684,7 +1216,6 @@ window.AceStrikeGame = (function () {
         pl.hitmarkerHead = false;
         if (hostApi) hostApi.showToast(`Флешка ослепила врагов: ${blinded}!`, 'blue');
       }
-      // Subtle flash glare if player is staring straight at it up close
       const eye = getPlayerEyePos();
       const dx = g.x - eye[0], dz = g.z - eye[2];
       const distP = Math.hypot(dx, dz);
@@ -713,14 +1244,15 @@ window.AceStrikeGame = (function () {
 
   function throwActiveGrenade() {
     if (!pl.alive || matchPaused || matchEnded || pl.fireCooldown > 0) return;
+    if (getAsState().selectedMode === 'defuse' && defuse.phase !== 'live') return;
     const order = ['he', 'flash', 'smoke', 'molotov'];
     let gType = pl.activeGrenade || 'he';
     if ((pl.matchGrenades[gType] || 0) <= 0) {
       const avail = order.find(id => (pl.matchGrenades[id] || 0) > 0);
       if (!avail) {
-        if (hostApi) hostApi.showToast('Гранаты закончились до возрождения!', 'violet');
+        if (hostApi) hostApi.showToast('Нет гранат — купи в меню ЗАКУП!', 'violet');
         fireHold.active = false;
-        switchSlot('primary');
+        switchSlot(pl.primaryId ? 'primary' : 'secondary');
         return;
       }
       gType = avail;
@@ -729,7 +1261,7 @@ window.AceStrikeGame = (function () {
     pl.matchGrenades[gType] -= 1;
     pl.fireCooldown = 0.65;
     pl.grenadeThrowAnim = 0.44;
-    fireHold.active = false; // Single crisp throw per tap of Fire button
+    fireHold.active = false;
 
     const gDef = Data.getGrenadeById(gType);
     const eye = getPlayerEyePos();
@@ -746,7 +1278,6 @@ window.AceStrikeGame = (function () {
       weaponName: gDef.name
     });
     window.GameAudio.playMount();
-    // Auto-select next available grenade if this type ran out
     if ((pl.matchGrenades[gType] || 0) <= 0) {
       const nextAvail = order.find(id => (pl.matchGrenades[id] || 0) > 0);
       if (nextAvail) pl.activeGrenade = nextAvail;
@@ -755,8 +1286,21 @@ window.AceStrikeGame = (function () {
   }
 
   function firePlayerWeapon() {
-    if (!pl.alive || pl.reloading || pl.fireCooldown > 0 || matchPaused || matchEnded) return;
+    if (!pl.alive || pl.reloading || pl.fireCooldown > 0 || matchPaused || matchEnded || buyMenuOpen) return;
     const as = getAsState();
+    if (as.selectedMode === 'defuse' && defuse.phase !== 'live') return;
+
+    // Slot 5: Plant C4 when on Site A or B!
+    if (pl.slot === 'bomb') {
+      fireHold.active = false;
+      const site = getPlayerBombSite();
+      if (site && defuse.bombState === 'carried' && defuse.carrierId === 'player') {
+        if (!defuse.playerAction) togglePlayerBombAction();
+      } else if (hostApi) {
+        hostApi.showToast('Дойди до точки A или B, чтобы заложить C4!', 'gold');
+      }
+      return;
+    }
 
     // Slot 4: Throw currently held CS2 grenade via Fire button!
     if (pl.slot === 'grenade') {
@@ -764,7 +1308,7 @@ window.AceStrikeGame = (function () {
       return;
     }
 
-    // Slot 3: Melee Knife Attack (7 distinct articulated knives w/ combo slashes!)
+    // Slot 3: Melee Knife Attack
     if (pl.slot === 'knife') {
       const knf = Data.getKnifeById(as.equippedKnife);
       pl.fireCooldown = knf.speed || 0.42;
@@ -777,7 +1321,7 @@ window.AceStrikeGame = (function () {
       for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
         if (!b.alive) continue;
-        if (as.selectedMode === 'tdm' && b.team === 'blue') continue;
+        if (isFriendlyBot(b)) continue;
         const dx = b.x - eye[0], dy = (b.y + 1.3) - eye[1], dz = b.z - eye[2];
         const dist = Math.hypot(dx, dy, dz);
         if (dist < (knf.range || 3.4)) {
@@ -786,7 +1330,7 @@ window.AceStrikeGame = (function () {
             pl.hitmarkerTimer = 0.24;
             pl.hitmarkerHead = true;
             window.GameAudio.playHitmarker(true);
-            damageBot(b, knf.damage, getPlayerNick(), 'blue', knf.name, false);
+            damageBot(b, knf.damage, getPlayerNick(), pl.team, knf.name, false);
             break;
           }
         }
@@ -811,7 +1355,6 @@ window.AceStrikeGame = (function () {
 
     const eye = getPlayerEyePos();
 
-    // RPG-7 Rocket Launcher & 6-shot Grenade Launcher!
     if (wDef.type === 'launcher') {
       const fwd = getForwardVec(pl.yaw, pl.pitch + (wDef.projectile === 'gl' ? 0.11 : 0));
       if (wDef.projectile === 'rocket') {
@@ -833,11 +1376,10 @@ window.AceStrikeGame = (function () {
       return;
     }
 
-    // Standard Hitscan + Multi-Pellet Shotgun (XM1014)
     const pellets = wDef.pellets || 1;
     const spreadBase = pl.ads ? wDef.adsSpread : wDef.spread * (pl.crouch ? 0.65 : 1.0);
     const maxRange = wDef.range * 1.15;
-    const sk = Data.getSkinById(getWeaponSkinFor(wId));
+    const sk = Data.getResolvedWeaponPalette(wId, getWeaponSkinFor(wId));
     const rightX = Math.cos(pl.yaw), rightZ = -Math.sin(pl.yaw);
     let hitAny = false;
     let hitAnyHead = false;
@@ -855,7 +1397,7 @@ window.AceStrikeGame = (function () {
       for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
         if (!b.alive) continue;
-        if (as.selectedMode === 'tdm' && b.team === 'blue') continue;
+        if (isFriendlyBot(b)) continue;
 
         const headBox = { minX: b.x - 0.36, maxX: b.x + 0.36, minY: b.y + 1.70, maxY: b.y + 2.26, minZ: b.z - 0.36, maxZ: b.z + 0.36 };
         const tH = rayIntersectsBox(eye[0], eye[1], eye[2], fwd[0], fwd[1], fwd[2], headBox, hitDist);
@@ -882,7 +1424,7 @@ window.AceStrikeGame = (function () {
         hitAny = true;
         if (hitHead) hitAnyHead = true;
         const dmg = Math.round(wDef.damage * (hitHead ? 2.0 : 1.0));
-        damageBot(hitBot, dmg, getPlayerNick(), 'blue', wDef.name, hitHead);
+        damageBot(hitBot, dmg, getPlayerNick(), pl.team, wDef.name, hitHead);
       } else if (wallDist < maxRange && p < 3) {
         spawnSparkParticles(endX, endY, endZ, '#FEF3C7', 4, 3.4);
       }
@@ -902,6 +1444,16 @@ window.AceStrikeGame = (function () {
     if (matchEnded) return;
     const as = getAsState();
     const modeDef = Data.getModeById(as.selectedMode);
+    if (as.selectedMode === 'defuse') {
+      if (blueScore >= modeDef.targetWins || redScore >= modeDef.targetWins) finishMatch();
+      return;
+    }
+    if (as.selectedMode === 'arms_race') {
+      if (armsRaceTier >= Data.ARMS_RACE_LADDER.length || redScore >= Data.ARMS_RACE_LADDER.length || matchTimeLeft <= 0) {
+        finishMatch();
+      }
+      return;
+    }
     if (blueScore >= modeDef.targetKills || redScore >= modeDef.targetKills || matchTimeLeft <= 0) {
       finishMatch();
     }
@@ -909,19 +1461,22 @@ window.AceStrikeGame = (function () {
 
   function finishMatch() {
     matchEnded = true;
+    if (buyMenuOpen) closeBuyMenu();
     fireHold.active = false;
     pl.ads = false;
-    const won = blueScore >= redScore;
     const as = getAsState();
+    const won = as.selectedMode === 'defuse'
+      ? (pl.team === 'blue' ? blueScore >= redScore : redScore >= blueScore)
+      : (blueScore >= redScore);
     const mult = as.vip ? 2 : 1;
-    const rewardCoins = (won ? 900 : 380) * mult + matchKills * 45;
-    const rewardGems = won ? 12 : 4;
+    const rewardCoins = (won ? 1100 : 450) * mult + matchKills * 55;
+    const rewardGems = won ? 15 : 5;
     as.coins = Math.floor((as.coins || 0) + rewardCoins);
     as.gems = Math.floor((as.gems || 0) + rewardGems);
     if (won) as.wins = (as.wins || 0) + 1;
     if (hostApi) { hostApi.saveNow(); hostApi.refreshAll(); }
     window.GameAudio.playHatch(won);
-    openSubModal('matchEnd', { won, rewardCoins, rewardGems });
+    openSubModal('matchEnd', { won, rewardCoins, rewardGems, modeId: as.selectedMode });
   }
 
   /* ==================== AI BOT SIMULATION ==================== */

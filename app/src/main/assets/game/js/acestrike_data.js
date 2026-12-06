@@ -8,56 +8,56 @@ window.AceStrikeData = (function () {
     mythic: { id: 'mythic', label: 'Мифический', color: '#E879F9', glow: 'rgba(232,121,249,0.72)' }
   };
 
-  /* ==================== 23 WEAPONS (7 PISTOLS + 16 PRIMARIES) ==================== */
+  /* ==================== 23 WEAPONS (7 PISTOLS + 16 PRIMARIES, ALL BUYABLE IN-MATCH) ==================== */
   const WEAPONS = [
     // --- 7 ПИСТОЛЕТОВ (SECONDARY) ---
     {
       id: 'glock', name: 'Glock-18', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
       damage: 20, rpm: 440, accuracy: 78, range: 54, magSize: 20, reserve: 80,
       reloadTime: 1.25, spread: 0.02, adsSpread: 0.008, recoil: 0.014, adsFov: 46,
-      costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'tactical_dark',
-      desc: 'Надёжный стартовый пистолет спецназа с ёмким магазином на 20 патронов.'
+      matchCost: 0, costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'default_classic',
+      desc: 'Надёжный стартовый пистолет с ёмким магазином на 20 патронов.'
     },
     {
       id: 'usps', name: 'USP-S', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'silenced',
       damage: 26, rpm: 370, accuracy: 92, range: 64, magSize: 12, reserve: 48,
       reloadTime: 1.32, spread: 0.011, adsSpread: 0.003, recoil: 0.012, adsFov: 44,
-      costCoins: 950, costGems: 0, rarity: 'common', defaultSkin: 'cyber_blue',
-      desc: 'Бесшумный тактический пистолет с глушителем и высокой точностью в голову.'
+      matchCost: 200, costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'default_classic',
+      desc: 'Бесшумный тактический пистолет спецназа с глушителем и высокой точностью в голову.'
     },
     {
       id: 'deagle', name: 'Deagle', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
       damage: 58, rpm: 240, accuracy: 86, range: 70, magSize: 7, reserve: 35,
       reloadTime: 1.45, spread: 0.018, adsSpread: 0.004, recoil: 0.045, adsFov: 44,
-      costCoins: 1400, costGems: 0, rarity: 'rare', defaultSkin: 'chrome_steel',
+      matchCost: 700, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Крупнокалиберный хром-пистолет, пробивающий броню с двух попаданий.'
     },
     {
       id: 'p250', name: 'P250', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
       damage: 28, rpm: 400, accuracy: 82, range: 58, magSize: 13, reserve: 52,
       reloadTime: 1.28, spread: 0.016, adsSpread: 0.006, recoil: 0.018, adsFov: 45,
-      costCoins: 800, costGems: 0, rarity: 'common', defaultSkin: 'cobalt_strike',
+      matchCost: 300, costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'default_classic',
       desc: 'Компактный пистолет с быстрой перезарядкой и отличной бронепробиваемостью.'
     },
     {
       id: 'fiveseven', name: 'Five-SeveN', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
       damage: 31, rpm: 420, accuracy: 85, range: 62, magSize: 20, reserve: 80,
       reloadTime: 1.35, spread: 0.015, adsSpread: 0.005, recoil: 0.017, adsFov: 45,
-      costCoins: 1150, costGems: 0, rarity: 'rare', defaultSkin: 'cyber_blue',
+      matchCost: 500, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Штурмовой пистолет на 20 патронов с повышенным уроном по бронежилетам.'
     },
     {
       id: 'tec9', name: 'Tec-9', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'pistol',
       damage: 24, rpm: 620, accuracy: 72, range: 52, magSize: 24, reserve: 96,
       reloadTime: 1.48, spread: 0.024, adsSpread: 0.011, recoil: 0.022, adsFov: 46,
-      costCoins: 1350, costGems: 0, rarity: 'rare', defaultSkin: 'night_smoke',
+      matchCost: 500, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Скорострельный автоматический пистолет с перфорированным кожухом ствола.'
     },
     {
       id: 'revolver', name: 'Revolver', slot: 'secondary', category: 'pistols', type: 'pistol', sound: 'sniper',
       damage: 82, rpm: 145, accuracy: 91, range: 78, magSize: 6, reserve: 24,
       reloadTime: 1.75, spread: 0.014, adsSpread: 0.002, recoil: 0.062, adsFov: 42,
-      costCoins: 2100, costGems: 0, rarity: 'epic', defaultSkin: 'chrome_steel',
+      matchCost: 800, costCoins: 0, costGems: 0, rarity: 'epic', defaultSkin: 'default_classic',
       desc: 'Тяжёлый 6-зарядный револьвер R8 с сокрушительной убойной силой.'
     },
 
@@ -66,63 +66,63 @@ window.AceStrikeData = (function () {
       id: 'm4a1', name: 'M4A1', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
       damage: 28, rpm: 660, accuracy: 84, range: 82, magSize: 30, reserve: 90,
       reloadTime: 1.72, spread: 0.016, adsSpread: 0.005, recoil: 0.022, adsFov: 38,
-      costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'cyber_blue',
+      matchCost: 3100, costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'default_classic',
       desc: 'Универсальная штурмовая винтовка спецназа с отличным контролем отдачи.'
     },
     {
       id: 'ak47', name: 'AK-47', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
       damage: 36, rpm: 575, accuracy: 76, range: 86, magSize: 30, reserve: 90,
       reloadTime: 1.88, spread: 0.021, adsSpread: 0.007, recoil: 0.032, adsFov: 38,
-      costCoins: 2400, costGems: 0, rarity: 'rare', defaultSkin: 'classic_wood',
+      matchCost: 2700, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Легендарный автомат с высоким уроном в голову и мощной пробивной силой.'
     },
     {
       id: 'm4a1s', name: 'M4A1-S', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'silenced',
       damage: 31, rpm: 635, accuracy: 93, range: 88, magSize: 25, reserve: 75,
       reloadTime: 1.6, spread: 0.011, adsSpread: 0.003, recoil: 0.015, adsFov: 36,
-      costCoins: 3200, costGems: 0, rarity: 'epic', defaultSkin: 'cyber_blue',
+      matchCost: 2900, costCoins: 0, costGems: 0, rarity: 'epic', defaultSkin: 'default_classic',
       desc: 'Бесшумный карабин с глушителем и лазерной кучностью на средней дистанции.'
     },
     {
       id: 'm4a4', name: 'M4A4', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
       damage: 30, rpm: 690, accuracy: 87, range: 84, magSize: 30, reserve: 90,
       reloadTime: 1.68, spread: 0.014, adsSpread: 0.004, recoil: 0.020, adsFov: 37,
-      costCoins: 2900, costGems: 0, rarity: 'rare', defaultSkin: 'cobalt_strike',
+      matchCost: 3100, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Скорострельная винтовка с тактической планкой и мгновенным откликом.'
     },
     {
       id: 'aug', name: 'AUG', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
       damage: 32, rpm: 640, accuracy: 91, range: 90, magSize: 30, reserve: 90,
       reloadTime: 1.85, spread: 0.015, adsSpread: 0.003, recoil: 0.019, adsFov: 30,
-      costCoins: 3100, costGems: 0, rarity: 'rare', defaultSkin: 'olive_specops',
+      matchCost: 3300, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Штурмовая булл-пап винтовка со встроенным тактическим оптическим прицелом.'
     },
     {
       id: 'famas', name: 'FAMAS', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
       damage: 25, rpm: 790, accuracy: 80, range: 74, magSize: 25, reserve: 75,
       reloadTime: 1.65, spread: 0.018, adsSpread: 0.006, recoil: 0.019, adsFov: 39,
-      costCoins: 1800, costGems: 0, rarity: 'common', defaultSkin: 'tactical_dark',
+      matchCost: 2050, costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'default_classic',
       desc: 'Компактная винтовка булл-пап с ураганным темпом стрельбы.'
     },
     {
       id: 'sg553', name: 'SG-553', slot: 'primary', category: 'rifles', type: 'rifle', sound: 'rifle',
       damage: 35, rpm: 610, accuracy: 89, range: 91, magSize: 30, reserve: 90,
       reloadTime: 1.82, spread: 0.016, adsSpread: 0.003, recoil: 0.024, adsFov: 29,
-      costCoins: 3400, costGems: 0, rarity: 'epic', defaultSkin: 'crimson_fury',
+      matchCost: 3300, costCoins: 0, costGems: 0, rarity: 'epic', defaultSkin: 'default_classic',
       desc: 'Штурмовая винтовка с оптикой и 100% пробитием тактической брони.'
     },
     {
       id: 'scar20', name: 'SCAR-20', slot: 'primary', category: 'snipers', type: 'sniper', sound: 'sniper',
       damage: 66, rpm: 230, accuracy: 95, range: 97, magSize: 20, reserve: 60,
       reloadTime: 2.15, spread: 0.025, adsSpread: 0.002, recoil: 0.042, adsFov: 22,
-      costCoins: 4600, costGems: 0, rarity: 'epic', defaultSkin: 'desert_tan',
+      matchCost: 5000, costCoins: 0, costGems: 0, rarity: 'epic', defaultSkin: 'default_classic',
       desc: 'Полуавтоматическая марксманская винтовка — быстрая серия точных выстрелов.'
     },
     {
       id: 'awp', name: 'AWP', slot: 'primary', category: 'snipers', type: 'sniper', sound: 'sniper',
       damage: 112, rpm: 56, accuracy: 99, range: 100, magSize: 10, reserve: 30,
       reloadTime: 2.35, spread: 0.035, adsSpread: 0.001, recoil: 0.08, adsFov: 18,
-      costCoins: 4900, costGems: 0, rarity: 'legendary', defaultSkin: 'arctic_frost',
+      matchCost: 4750, costCoins: 0, costGems: 0, rarity: 'legendary', defaultSkin: 'default_classic',
       desc: 'Королева снайперских винтовок — один выстрел решает исход дуэли.'
     },
 
@@ -131,55 +131,83 @@ window.AceStrikeData = (function () {
       id: 'ump45', name: 'UMP-45', slot: 'primary', category: 'smg', type: 'smg', sound: 'rifle',
       damage: 24, rpm: 680, accuracy: 78, range: 60, magSize: 25, reserve: 100,
       reloadTime: 1.55, spread: 0.020, adsSpread: 0.008, recoil: 0.016, adsFov: 42,
-      costCoins: 1450, costGems: 0, rarity: 'common', defaultSkin: 'tactical_dark',
+      matchCost: 1200, costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'default_classic',
       desc: 'Компактный пистолет-пулемёт крупного калибра .45 для быстрых прорывов.'
     },
     {
       id: 'mp5', name: 'MP5', slot: 'primary', category: 'smg', type: 'smg', sound: 'silenced',
       damage: 22, rpm: 760, accuracy: 82, range: 62, magSize: 30, reserve: 120,
       reloadTime: 1.52, spread: 0.017, adsSpread: 0.007, recoil: 0.014, adsFov: 41,
-      costCoins: 1750, costGems: 0, rarity: 'common', defaultSkin: 'chrome_steel',
+      matchCost: 1500, costCoins: 0, costGems: 0, rarity: 'common', defaultSkin: 'default_classic',
       desc: 'Классический ПП спецподразделений с мягкой отдачей и высокой мобильностью.'
     },
     {
       id: 'p90', name: 'P90', slot: 'primary', category: 'smg', type: 'smg', sound: 'rifle',
       damage: 21, rpm: 890, accuracy: 74, range: 58, magSize: 50, reserve: 150,
       reloadTime: 1.85, spread: 0.023, adsSpread: 0.01, recoil: 0.015, adsFov: 42,
-      costCoins: 2650, costGems: 0, rarity: 'rare', defaultSkin: 'blaze_orange',
+      matchCost: 2350, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Футуристичный ПП с магазином на 50 патронов — король штурма вблизи.'
     },
     {
       id: 'm249', name: 'M249', slot: 'primary', category: 'heavy', type: 'lmg', sound: 'rifle',
       damage: 27, rpm: 750, accuracy: 70, range: 78, magSize: 100, reserve: 200,
       reloadTime: 2.75, spread: 0.028, adsSpread: 0.012, recoil: 0.025, adsFov: 40,
-      costCoins: 4200, costGems: 0, rarity: 'epic', defaultSkin: 'olive_specops',
+      matchCost: 5200, costCoins: 0, costGems: 0, rarity: 'epic', defaultSkin: 'default_classic',
       desc: 'Тяжёлый ручной пулемёт с коробом на 100 патронов для шквального подавления.'
     },
     {
       id: 'xm1014', name: 'XM1014', slot: 'primary', category: 'heavy', type: 'shotgun', sound: 'shotgun',
       damage: 18, pellets: 7, rpm: 190, accuracy: 62, range: 44, magSize: 7, reserve: 35,
       reloadTime: 1.95, spread: 0.068, adsSpread: 0.048, recoil: 0.055, adsFov: 46,
-      costCoins: 2700, costGems: 0, rarity: 'rare', defaultSkin: 'tactical_dark',
+      matchCost: 2000, costCoins: 0, costGems: 0, rarity: 'rare', defaultSkin: 'default_classic',
       desc: 'Тактический полуавтоматический дробовик — 7 картечин сносят врага в упор.'
     },
     {
       id: 'rpg7', name: 'RPG-7', slot: 'primary', category: 'heavy', type: 'launcher', projectile: 'rocket', sound: 'launcher',
       damage: 135, splashRadius: 7.5, rpm: 36, accuracy: 88, range: 95, magSize: 1, reserve: 6,
       reloadTime: 2.45, spread: 0.01, adsSpread: 0.004, recoil: 0.095, adsFov: 40,
-      costCoins: 6200, costGems: 45, rarity: 'legendary', defaultSkin: 'classic_wood',
+      matchCost: 5600, costCoins: 0, costGems: 0, rarity: 'legendary', defaultSkin: 'default_classic',
       desc: 'Реактивный гранатомёт — запускает 3D-ракету с мощнейшим взрывом по площади!'
     },
     {
       id: 'glauncher', name: 'Grenade Launcher', slot: 'primary', category: 'heavy', type: 'launcher', projectile: 'gl', sound: 'launcher',
       damage: 112, splashRadius: 6.4, rpm: 82, accuracy: 82, range: 80, magSize: 6, reserve: 18,
       reloadTime: 2.35, spread: 0.016, adsSpread: 0.008, recoil: 0.065, adsFov: 42,
-      costCoins: 5800, costGems: 40, rarity: 'legendary', defaultSkin: 'tactical_dark',
+      matchCost: 5200, costCoins: 0, costGems: 0, rarity: 'legendary', defaultSkin: 'default_classic',
       desc: '6-зарядный револьверный гранатомёт — накрывает укрытия серией гранат!'
     }
   ];
 
-  /* ==================== 12 WEAPON SKINS ==================== */
+  /* ==================== AUTHENTIC CLASSIC FACTORY PALETTE PER WEAPON ==================== */
+  const WEAPON_CLASSIC_PALETTES = {
+    glock:     { body: '#272B33', trim: '#171A21', accent: '#6B7280' },
+    usps:      { body: '#232830', trim: '#14171D', accent: '#64748B' },
+    deagle:    { body: '#64748B', trim: '#272B33', accent: '#CBD5E1' },
+    p250:      { body: '#2B303A', trim: '#1B1F27', accent: '#6B7280' },
+    fiveseven: { body: '#2A2F38', trim: '#191D24', accent: '#64748B' },
+    tec9:      { body: '#374151', trim: '#1F2937', accent: '#9CA3AF' },
+    revolver:  { body: '#71717A', trim: '#3B281B', accent: '#D4D4D8' },
+    m4a1:      { body: '#252A32', trim: '#181C22', accent: '#64748B' },
+    ak47:      { body: '#26282B', trim: '#7C431D', accent: '#9A6338' },
+    m4a1s:     { body: '#21262E', trim: '#151920', accent: '#64748B' },
+    m4a4:      { body: '#2A303A', trim: '#1C2028', accent: '#71717A' },
+    aug:       { body: '#3E4C3A', trim: '#232B21', accent: '#6B7B65' },
+    famas:     { body: '#262B32', trim: '#181C21', accent: '#64748B' },
+    sg553:     { body: '#2B313B', trim: '#1D2229', accent: '#64748B' },
+    scar20:    { body: '#8C7A5B', trim: '#4F4432', accent: '#B8A582' },
+    awp:       { body: '#374838', trim: '#1E251F', accent: '#6B7F6C' },
+    ump45:     { body: '#282C34', trim: '#181B20', accent: '#64748B' },
+    mp5:       { body: '#252A33', trim: '#151920', accent: '#6B7280' },
+    p90:       { body: '#2C313A', trim: '#1B1F26', accent: '#64748B' },
+    m249:      { body: '#2B3038', trim: '#3D4C34', accent: '#71717A' },
+    xm1014:    { body: '#282D35', trim: '#1A1E24', accent: '#64748B' },
+    rpg7:      { body: '#3F444B', trim: '#854A24', accent: '#6B7280' },
+    glauncher: { body: '#282C34', trim: '#1A1D23', accent: '#64748B' }
+  };
+
+  /* ==================== CLASSIC + 14 CASE-ONLY WEAPON SKINS ==================== */
   const WEAPON_SKINS = [
+    { id: 'default_classic', name: 'Классика (Завод)', rarity: 'common', isClassic: true, body: '#2B303A', trim: '#4B5563', accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
     { id: 'tactical_dark', name: 'Тактик Графит', rarity: 'common', body: '#1E293B', trim: '#475569', accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
     { id: 'classic_wood', name: 'Классика Орех', rarity: 'common', body: '#27272A', trim: '#9A4E24', accent: '#D97706', neon: false, rainbow: false, costCoins: 900, costGems: 0 },
     { id: 'olive_specops', name: 'Олива Спецназ', rarity: 'common', body: '#364935', trim: '#1F2A1E', accent: '#84CC16', neon: false, rainbow: false, costCoins: 1100, costGems: 0 },
@@ -417,6 +445,7 @@ window.AceStrikeData = (function () {
       id: 'common_case', name: 'Обычный Кейс', subtitle: 'Скины оружия, гранат, перчаток и бойцов',
       costCoins: 3500, costGems: 0, accent: '#38BDF8', body: '#1D4ED8', lid: '#2563EB', rarity: 'common',
       pool: [
+        { type: 'skin', weaponId: 'm4a1', skinId: 'tactical_dark', weight: 14, rarity: 'common' },
         { type: 'skin', weaponId: 'ak47', skinId: 'classic_wood', weight: 14, rarity: 'common' },
         { type: 'skin', weaponId: 'aug', skinId: 'olive_specops', weight: 14, rarity: 'common' },
         { type: 'skin', weaponId: 'scar20', skinId: 'desert_tan', weight: 13, rarity: 'common' },
@@ -614,7 +643,14 @@ window.AceStrikeData = (function () {
     }
   ];
 
+  const ARMS_RACE_LADDER = [
+    'mp5', 'ump45', 'p90', 'xm1014', 'famas', 'm4a1', 'ak47', 'aug',
+    'sg553', 'm249', 'scar20', 'awp', 'deagle', 'revolver', 'usps', 'knife'
+  ];
+
   const MODES = [
+    { id: 'defuse', name: 'Закладка Бомбы 5v5', short: 'Бомба 5v5', targetWins: 5, buyTimeSec: 7, roundSec: 105, bombFuseSec: 35, durationSec: 105 },
+    { id: 'arms_race', name: 'Гонка Вооружений', short: 'Гонка', ladderLen: ARMS_RACE_LADDER.length, targetKills: ARMS_RACE_LADDER.length, durationSec: 300 },
     { id: 'tdm', name: 'Командный Бой 5v5', short: '5v5 TDM', targetKills: 35, durationSec: 270 },
     { id: 'ffa', name: 'Каждый за себя', short: 'FFA', targetKills: 25, durationSec: 240 }
   ];
@@ -637,11 +673,11 @@ window.AceStrikeData = (function () {
       equippedGrenade: 'he',
       ownedGrenadeSkins: ['grd_cs2'],
       grenadeSkinMap: { he: 'grd_cs2', flash: 'grd_cs2', smoke: 'grd_cs2', molotov: 'grd_cs2' },
-      ownedWeapons: ['m4a1', 'glock'],
-      ownedWeaponSkins: ['tactical_dark'],
+      ownedWeapons: WEAPONS.map(w => w.id),
+      ownedWeaponSkins: ['default_classic'],
       equippedPrimary: 'm4a1',
       equippedSecondary: 'glock',
-      weaponSkinMap: { m4a1: 'tactical_dark', glock: 'tactical_dark' },
+      weaponSkinMap: {},
       ownedChars: ['specops_blue'],
       equippedChar: 'specops_blue',
       ownedGloves: ['glv_tactical'],
@@ -653,7 +689,8 @@ window.AceStrikeData = (function () {
         knf_kitchen: 'steel_classic'
       },
       selectedMap: 'dust_citadel',
-      selectedMode: 'tdm',
+      selectedMode: 'defuse',
+      selectedTeam: 'ct',
       settings: {
         sensitivity: 1.0,
         autoFire: false,
@@ -665,6 +702,24 @@ window.AceStrikeData = (function () {
 
   function getWeaponById(id) { return WEAPONS.find(w => w.id === id) || WEAPONS[7]; }
   function getSkinById(id) { return WEAPON_SKINS.find(s => s.id === id) || WEAPON_SKINS[0]; }
+  function getResolvedWeaponPalette(weaponId, skinId) {
+    const sk = getSkinById(skinId || 'default_classic');
+    if (sk.isClassic) {
+      const cls = WEAPON_CLASSIC_PALETTES[weaponId] || { body: '#2B303A', trim: '#1B1F27', accent: '#6B7280' };
+      return {
+        id: 'default_classic',
+        name: 'Классика (Завод)',
+        rarity: 'common',
+        isClassic: true,
+        body: cls.body,
+        trim: cls.trim,
+        accent: cls.accent,
+        neon: false,
+        rainbow: false
+      };
+    }
+    return sk;
+  }
   function getCharById(id) { return CHARACTER_SKINS.find(c => c.id === id) || CHARACTER_SKINS[0]; }
   function getGloveById(id) { return GLOVE_SKINS.find(g => g.id === id) || GLOVE_SKINS[0]; }
   function getKnifeById(id) {
@@ -674,8 +729,17 @@ window.AceStrikeData = (function () {
   }
   function getKnifeFinishById(id) { return KNIFE_FINISHES.find(f => f.id === id) || KNIFE_FINISHES[0]; }
   function getGrenadeById(id) { return GRENADES.find(g => g.id === id) || GRENADES[0]; }
-  function getGrenadeSkinById(id) { return GRENADE_SKINS.find(s => s.id === id) || GRENADE_SKINS[0]; }
+  function getGrenadeSkinById(id) { return GRENADE_SKINS.find(g => g.id === id) || GRENADE_SKINS[0]; }
   function getCaseById(id) { return CASES.find(c => c.id === id) || CASES[0]; }
+  function isStarterCosmetic(kind, id) {
+    if (kind === 'weaponSkin') return id === 'default_classic';
+    if (kind === 'knife') return id === 'knf_kitchen';
+    if (kind === 'knifeFinish') return id === 'steel_classic';
+    if (kind === 'glove') return id === 'glv_tactical';
+    if (kind === 'grenadeSkin') return id === 'grd_cs2';
+    if (kind === 'char') return id === 'specops_blue';
+    return true;
+  }
   function findCaseForDrop(kind, id) {
     for (let i = 0; i < CASES.length; i++) {
       const c = CASES[i];
@@ -700,7 +764,7 @@ window.AceStrikeData = (function () {
   /* ==================== CRISP VECTOR ART FOR ALL 23 WEAPONS ==================== */
   function getWeaponSvg(weaponId, skinId) {
     const w = getWeaponById(weaponId);
-    const sk = getSkinById(skinId || w.defaultSkin);
+    const sk = getResolvedWeaponPalette(w.id, skinId || w.defaultSkin);
     const uid = 'w' + (svgUid++);
     const body = sk.body;
     const trim = sk.trim;
@@ -1099,14 +1163,78 @@ window.AceStrikeData = (function () {
     </svg>`;
   }
 
+  function getMarketItemMeta(kind, itemId, extraId) {
+    if (kind === 'weaponSkin') {
+      const sk = getSkinById(itemId);
+      const previewW = (extraId && WEAPONS.some(w => w.id === extraId)) ? extraId : 'ak47';
+      return {
+        title: sk.name,
+        subtitle: 'Скин на все 23 оружия',
+        kindLabel: 'Скин оружия',
+        rarity: sk.rarity || 'common',
+        art: getWeaponSvg(previewW, sk.id)
+      };
+    }
+    if (kind === 'knife') {
+      const k = getKnifeById(itemId);
+      const fin = getKnifeFinishById(extraId || k.defaultFinish);
+      return {
+        title: `${k.name} | ${fin.name}`,
+        subtitle: k.animLabel,
+        kindLabel: 'Нож',
+        rarity: k.rarity || 'rare',
+        art: getKnifeSvg(k.id, fin.id)
+      };
+    }
+    if (kind === 'knifeFinish') {
+      const fin = getKnifeFinishById(itemId);
+      return {
+        title: fin.name,
+        subtitle: 'Отделка для любого ножа',
+        kindLabel: 'Скин ножа',
+        rarity: fin.rarity || 'rare',
+        art: getKnifeSvg('knf_karambit', fin.id)
+      };
+    }
+    if (kind === 'glove') {
+      const g = getGloveById(itemId);
+      return {
+        title: g.name,
+        subtitle: 'Тактические перчатки 3D',
+        kindLabel: 'Перчатки',
+        rarity: g.rarity || 'common',
+        art: getGloveSvg(g.id)
+      };
+    }
+    if (kind === 'grenadeSkin') {
+      const gs = getGrenadeSkinById(itemId);
+      return {
+        title: gs.name,
+        subtitle: 'Скин для всех 4 гранат',
+        kindLabel: 'Скин гранат',
+        rarity: gs.rarity || 'rare',
+        art: getGrenadeSvg('he', gs.id)
+      };
+    }
+    const c = getCharById(itemId);
+    return {
+      title: c.name,
+      subtitle: 'Скин бойца 3D',
+      kindLabel: 'Боец',
+      rarity: c.rarity || 'common',
+      art: getCharSvg(c.id)
+    };
+  }
+
   return {
-    RARITIES, WEAPONS, WEAPON_SKINS, KNIVES, KNIFE_FINISHES, GRENADES, GRENADE_SKINS,
-    CHARACTER_SKINS, GLOVE_SKINS, CASES, MAPS, MODES,
-    BOT_NAMES_BLUE, BOT_NAMES_RED,
+    RARITIES, WEAPONS, WEAPON_CLASSIC_PALETTES, WEAPON_SKINS, KNIVES, KNIFE_FINISHES,
+    GRENADES, GRENADE_SKINS, CHARACTER_SKINS, GLOVE_SKINS, CASES, MAPS, MODES,
+    ARMS_RACE_LADDER, BOT_NAMES_BLUE, BOT_NAMES_RED,
     createDefaultState,
-    getWeaponById, getSkinById, getCharById, getGloveById,
+    getWeaponById, getSkinById, getResolvedWeaponPalette, getCharById, getGloveById,
     getKnifeById, getKnifeFinishById, getGrenadeById, getGrenadeSkinById,
-    getCaseById, findCaseForDrop, getMapById, getModeById,
+    getCaseById, isStarterCosmetic, findCaseForDrop, getMapById, getModeById,
+    getMarketItemMeta,
     getWeaponSvg, getCharSvg, getGloveSvg, getKnifeSvg, getGrenadeSvg, getCaseSvg
   };
 })();

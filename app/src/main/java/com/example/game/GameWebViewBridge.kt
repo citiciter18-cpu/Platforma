@@ -210,6 +210,61 @@ class GameWebViewBridge(
         }
     }
 
+    @JavascriptInterface
+    fun supabaseFetchMarket(playerId: String) {
+        netExecutor.execute {
+            val res = supabaseClient.fetchMarketListings(playerId)
+            dispatchOnlineEvent("marketListings", res)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseCreateMarketListing(
+        sellerId: String,
+        sellerNick: String,
+        itemKind: String,
+        itemId: String,
+        extraId: String,
+        priceAisiki: Int
+    ) {
+        netExecutor.execute {
+            val res = supabaseClient.createMarketListing(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki)
+            dispatchOnlineEvent("marketAction", res)
+            if (res.contains("\"ok\":true")) {
+                val listRes = supabaseClient.fetchMarketListings(sellerId)
+                dispatchOnlineEvent("marketListings", listRes)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseBuyMarketListing(listingId: Long, buyerId: String, buyerNick: String) {
+        netExecutor.execute {
+            val res = supabaseClient.buyMarketListing(listingId, buyerId, buyerNick)
+            dispatchOnlineEvent("marketAction", res)
+            val listRes = supabaseClient.fetchMarketListings(buyerId)
+            dispatchOnlineEvent("marketListings", listRes)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseCancelMarketListing(listingId: Long, sellerId: String) {
+        netExecutor.execute {
+            val res = supabaseClient.cancelMarketListing(listingId, sellerId)
+            dispatchOnlineEvent("marketAction", res)
+            val listRes = supabaseClient.fetchMarketListings(sellerId)
+            dispatchOnlineEvent("marketListings", listRes)
+        }
+    }
+
+    @JavascriptInterface
+    fun supabaseClaimMarketPayouts(sellerId: String) {
+        netExecutor.execute {
+            val res = supabaseClient.claimMarketPayouts(sellerId)
+            dispatchOnlineEvent("marketPayouts", res)
+        }
+    }
+
     private fun dispatchOnlineEvent(eventType: String, payloadJson: String) {
         val safeType = JSONObject.quote(eventType)
         val safeJson = JSONObject.quote(payloadJson)

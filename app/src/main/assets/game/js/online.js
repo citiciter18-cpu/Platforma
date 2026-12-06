@@ -20,7 +20,10 @@ window.SupabaseOnline = (function () {
     friends: [],
     friendAction: [],
     dmMessages: [],
-    dmSent: []
+    dmSent: [],
+    marketListings: [],
+    marketAction: [],
+    marketPayouts: []
   };
 
   let remotePlayers = [];
@@ -308,6 +311,24 @@ window.SupabaseOnline = (function () {
       });
     } else if (eventType === 'dmSent') {
       emit('dmSent', data);
+    } else if (eventType === 'marketListings') {
+      emit('marketListings', {
+        ok: !!data.ok,
+        configured: !!data.configured,
+        listings: Array.isArray(data.listings) ? data.listings : [],
+        myListings: Array.isArray(data.myListings) ? data.myListings : [],
+        history: Array.isArray(data.history) ? data.history : [],
+        error: data.error || null
+      });
+    } else if (eventType === 'marketAction') {
+      emit('marketAction', data);
+    } else if (eventType === 'marketPayouts') {
+      emit('marketPayouts', {
+        ok: !!data.ok,
+        configured: !!data.configured,
+        payouts: Array.isArray(data.payouts) ? data.payouts : [],
+        error: data.error || null
+      });
     }
   }
 
@@ -343,7 +364,7 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('presence', { configured: false, ok: false, players: [] });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1, acestrike: 1 };
     const hexRe = /^#[0-9A-Fa-f]{6}$/;
     const round2 = v => Math.round(v * 100) / 100;
     const body = {
@@ -443,7 +464,7 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('chatSent', { configured: false, ok: false, error: 'not_configured' });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1, acestrike: 1 };
     const body = {
       player_id: String(playerId || '').trim().slice(0, 48),
       nickname: sanitizeText(nickname, 20, 'Игрок'),
@@ -842,6 +863,180 @@ window.SupabaseOnline = (function () {
       });
   }
 
+  function browserFetchMarket(playerId) {
+    const cfg = readBrowserConfig();
+    const pid = sanitizeId(playerId);
+    if (!cfg.url || !cfg.key || typeof fetch !== 'function') {
+      _onNativeEvent('marketListings', { configured: false, ok: false, listings: [], myListings: [], history: [] });
+      return;
+    }
+    const cols = 'id,seller_id,seller_nick,item_kind,item_id,extra_id,price_aisiki,status,buyer_id,buyer_nick,seller_claimed,created_at,sold_at';
+    const actUrl = cfg.url + '/rest/v1/acestrike_market?select=' + cols + '&status=eq.active&order=created_at.desc&limit=120';
+    const mineUrl = pid
+      ? (cfg.url + '/rest/v1/acestrike_market?select=' + cols + '&or=' + encodeURIComponent(`(seller_id.eq.${pid},buyer_id.eq.${pid})`) + '&order=created_at.desc&limit=80')
+      : null;
+
+    Promise.all([
+      fetchWithTimeout(actUrl, { headers: buildBrowserHeaders(cfg.key) }, 6000).then(r => { if (!r.ok) throw new Error('http_' + r.status); return r.json(); }),
+      mineUrl
+        ? fetchWithTimeout(mineUrl, { headers: buildBrowserHeaders(cfg.key) }, 6000).then(r => r.ok ? r.json() : []).catch(() => [])
+        : Promise.resolve([])
+    ])
+      .then(([activeArr, mineArr]) => {
+        const myListings = [];
+        const history = [];
+        if (Array.isArray(mineArr)) {
+          mineArr.forEach(row => {
+            if (!row) return;
+            if (row.seller_id === pid && row.status === 'active') myListings.push(row);
+            else if (row.status === 'sold' || row.status === 'cancelled') history.push(row);
+          });
+        }
+        _onNativeEvent('marketListings', {
+          configured: true,
+          ok: true,
+          listings: Array.isArray(activeArr) ? activeArr : [],
+          myListings,
+          history
+        });
+      })
+      .catch(err => {
+        _onNativeEvent('marketListings', { configured: true, ok: false, listings: [], myListings: [], history: [], error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserCreateMarketListing(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki) {
+    const cfg = readBrowserConfig();
+    const sid = sanitizeId(sellerId);
+    if (!cfg.url || !cfg.key || !sid || typeof fetch !== 'function') {
+      _onNativeEvent('marketAction', { configured: !!cfg.url, ok: false, action: 'list', error: 'not_configured' });
+      return;
+    }
+    const price = Math.max(1, Math.min(1000000, Math.floor(Number(priceAisiki) || 1)));
+    const body = {
+      seller_id: sid,
+      seller_nick: sanitizeText(sellerNick, 20, 'Игрок'),
+      item_kind: sanitizeText(itemKind, 24, ''),
+      item_id: sanitizeText(itemId, 48, ''),
+      extra_id: sanitizeText(extraId || '', 48, ''),
+      price_aisiki: price,
+      status: 'active',
+      seller_claimed: false
+    };
+    fetchWithTimeout(cfg.url + '/rest/v1/acestrike_market', {
+      method: 'POST',
+      headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+      body: JSON.stringify(body)
+    }, 6000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(arr => {
+        const row = Array.isArray(arr) && arr.length ? arr[0] : body;
+        _onNativeEvent('marketAction', { configured: true, ok: true, action: 'listed', listing: row });
+        browserFetchMarket(sid);
+      })
+      .catch(err => {
+        _onNativeEvent('marketAction', { configured: true, ok: false, action: 'list', error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserBuyMarketListing(listingId, buyerId, buyerNick) {
+    const cfg = readBrowserConfig();
+    const bid = sanitizeId(buyerId);
+    const lid = Number(listingId);
+    if (!cfg.url || !cfg.key || !bid || !lid || typeof fetch !== 'function') {
+      _onNativeEvent('marketAction', { configured: !!cfg.url, ok: false, action: 'buy', listingId: lid, error: 'not_configured' });
+      return;
+    }
+    const url = cfg.url + '/rest/v1/acestrike_market?id=eq.' + encodeURIComponent(String(lid)) +
+      '&status=eq.active&seller_id=neq.' + encodeURIComponent(bid);
+    fetchWithTimeout(url, {
+      method: 'PATCH',
+      headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+      body: JSON.stringify({
+        status: 'sold',
+        buyer_id: bid,
+        buyer_nick: sanitizeText(buyerNick, 20, 'Игрок'),
+        sold_at: new Date().toISOString()
+      })
+    }, 6000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(arr => {
+        if (!Array.isArray(arr) || arr.length === 0) {
+          _onNativeEvent('marketAction', { configured: true, ok: false, action: 'buy', listingId: lid, error: 'already_sold' });
+        } else {
+          _onNativeEvent('marketAction', { configured: true, ok: true, action: 'bought', listing: arr[0] });
+        }
+        browserFetchMarket(bid);
+      })
+      .catch(err => {
+        _onNativeEvent('marketAction', { configured: true, ok: false, action: 'buy', listingId: lid, error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserCancelMarketListing(listingId, sellerId) {
+    const cfg = readBrowserConfig();
+    const sid = sanitizeId(sellerId);
+    const lid = Number(listingId);
+    if (!cfg.url || !cfg.key || !sid || !lid || typeof fetch !== 'function') {
+      _onNativeEvent('marketAction', { configured: !!cfg.url, ok: false, action: 'cancel', listingId: lid, error: 'not_configured' });
+      return;
+    }
+    const url = cfg.url + '/rest/v1/acestrike_market?id=eq.' + encodeURIComponent(String(lid)) +
+      '&seller_id=eq.' + encodeURIComponent(sid) + '&status=eq.active';
+    fetchWithTimeout(url, {
+      method: 'PATCH',
+      headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+      body: JSON.stringify({ status: 'cancelled' })
+    }, 6000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(arr => {
+        if (!Array.isArray(arr) || arr.length === 0) {
+          _onNativeEvent('marketAction', { configured: true, ok: false, action: 'cancel', listingId: lid, error: 'not_active' });
+        } else {
+          _onNativeEvent('marketAction', { configured: true, ok: true, action: 'cancelled', listing: arr[0] });
+        }
+        browserFetchMarket(sid);
+      })
+      .catch(err => {
+        _onNativeEvent('marketAction', { configured: true, ok: false, action: 'cancel', listingId: lid, error: (err && err.message) || 'network_error' });
+      });
+  }
+
+  function browserClaimMarketPayouts(sellerId) {
+    const cfg = readBrowserConfig();
+    const sid = sanitizeId(sellerId);
+    if (!cfg.url || !cfg.key || !sid || typeof fetch !== 'function') {
+      _onNativeEvent('marketPayouts', { configured: false, ok: false, payouts: [] });
+      return;
+    }
+    const url = cfg.url + '/rest/v1/acestrike_market?seller_id=eq.' + encodeURIComponent(sid) +
+      '&status=eq.sold&seller_claimed=eq.false';
+    fetchWithTimeout(url, {
+      method: 'PATCH',
+      headers: buildBrowserHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+      body: JSON.stringify({ seller_claimed: true })
+    }, 6000)
+      .then(resp => {
+        if (!resp.ok) throw new Error('http_' + resp.status);
+        return resp.json();
+      })
+      .then(arr => {
+        _onNativeEvent('marketPayouts', { configured: true, ok: true, payouts: Array.isArray(arr) ? arr : [] });
+      })
+      .catch(err => {
+        _onNativeEvent('marketPayouts', { configured: true, ok: false, payouts: [], error: (err && err.message) || 'network_error' });
+      });
+  }
+
   function computeSyncDelayMs() {
     if (typeof document !== 'undefined' && document.hidden) return 4500;
     if (!lastConnected && lastError) return 2200;
@@ -1105,6 +1300,82 @@ window.SupabaseOnline = (function () {
     }
   }
 
+  function fetchMarketListings(playerId) {
+    if (!isConfigured()) {
+      emit('marketListings', { ok: false, configured: false, listings: [], myListings: [], history: [] });
+      return;
+    }
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseFetchMarket === 'function') {
+        window.AndroidBridge.supabaseFetchMarket(String(playerId || ''));
+      } else {
+        browserFetchMarket(playerId);
+      }
+    } catch (e) {}
+  }
+
+  function createMarketListing(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki) {
+    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    const price = Math.max(1, Math.min(1000000, Math.floor(Number(priceAisiki) || 0)));
+    if (!price || price < 1) return { ok: false, msg: 'Укажи цену в Айсиках!' };
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseCreateMarketListing === 'function') {
+        window.AndroidBridge.supabaseCreateMarketListing(
+          String(sellerId || ''),
+          String(sellerNick || 'Игрок'),
+          String(itemKind || ''),
+          String(itemId || ''),
+          String(extraId || ''),
+          price
+        );
+      } else {
+        browserCreateMarketListing(sellerId, sellerNick, itemKind, itemId, extraId || '', price);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: 'Ошибка публикации лота' };
+    }
+  }
+
+  function buyMarketListing(listingId, buyerId, buyerNick) {
+    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseBuyMarketListing === 'function') {
+        window.AndroidBridge.supabaseBuyMarketListing(Number(listingId), String(buyerId || ''), String(buyerNick || 'Игрок'));
+      } else {
+        browserBuyMarketListing(listingId, buyerId, buyerNick);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: 'Ошибка покупки лота' };
+    }
+  }
+
+  function cancelMarketListing(listingId, sellerId) {
+    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseCancelMarketListing === 'function') {
+        window.AndroidBridge.supabaseCancelMarketListing(Number(listingId), String(sellerId || ''));
+      } else {
+        browserCancelMarketListing(listingId, sellerId);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: 'Ошибка снятия лота' };
+    }
+  }
+
+  function claimMarketPayouts(sellerId) {
+    if (!isConfigured() || !sellerId) return;
+    try {
+      if (useBridge() && typeof window.AndroidBridge.supabaseClaimMarketPayouts === 'function') {
+        window.AndroidBridge.supabaseClaimMarketPayouts(String(sellerId));
+      } else {
+        browserClaimMarketPayouts(sellerId);
+      }
+    } catch (e) {}
+  }
+
   function startLoop(getPayloadFn) {
     payloadProvider = getPayloadFn;
     if (syncTimer) clearTimeout(syncTimer);
@@ -1300,6 +1571,11 @@ window.SupabaseOnline = (function () {
     respondFriendRequest,
     fetchPrivateMessages,
     sendPrivateMessage,
+    fetchMarketListings,
+    createMarketListing,
+    buyMarketListing,
+    cancelMarketListing,
+    claimMarketPayouts,
     getFriends: () => friendsList,
     getRecentIncomingDms: () => recentIncomingDms,
     getDirectMessages: friendId => (friendId ? (dmByFriend[friendId] || []) : []),

@@ -212,6 +212,55 @@ window.AceStrikeWorld3D = (function () {
       }
     }
 
+    // === BOMB SITES A & B (CLEAR OPEN TACTICAL ZONES FOR DEFUSE MODE ON ALL 7 MAPS) ===
+    const SITE_COORDS = {
+      arctic_bunker: { A: { x: -33, z: 12, radius: 5.8 }, B: { x: 33, z: -12, radius: 5.8 } },
+      sky_office:    { A: { x: -32, z: 17, radius: 5.8 }, B: { x: 32, z: -17, radius: 5.8 } },
+      jungle_temple: { A: { x: -33, z: -10, radius: 5.8 }, B: { x: 33, z: 10, radius: 5.8 } },
+      volcano_fort:  { A: { x: -36, z: 0, radius: 5.8 },  B: { x: 36, z: 0, radius: 5.8 } },
+      cargo_port:    { A: { x: -34, z: -18, radius: 5.8 }, B: { x: 34, z: 18, radius: 5.8 } },
+      dust_citadel:  { A: { x: -36, z: 0, radius: 5.8 },  B: { x: 36, z: 0, radius: 5.8 } },
+      cyber_arena:   { A: { x: -36, z: 0, radius: 5.8 },  B: { x: 36, z: 0, radius: 5.8 } }
+    };
+    const sites = SITE_COORDS[mapId] || SITE_COORDS.dust_citadel;
+
+    const addBombSite = (cx, cz, letter) => {
+      const col = letter === 'A' ? '#F97316' : '#38BDF8';
+      const darkPad = '#1E293B';
+      const r = 4.6;
+      // Ground tactical pad + glowing perimeter border
+      mb.addBox(cx, 0.04, cz, r * 2, 0.06, r * 2, darkPad);
+      mb.addBox(cx, 0.08, cz - r, r * 2 + 0.3, 0.08, 0.34, col, 0.95);
+      mb.addBox(cx, 0.08, cz + r, r * 2 + 0.3, 0.08, 0.34, col, 0.95);
+      mb.addBox(cx - r, 0.08, cz, 0.34, 0.08, r * 2 + 0.3, col, 0.95);
+      mb.addBox(cx + r, 0.08, cz, 0.34, 0.08, r * 2 + 0.3, col, 0.95);
+      // 4 low tactical corner bollards (pure visual markers, zero movement snag)
+      [[-r, -r], [r, -r], [-r, r], [r, r]].forEach(c => {
+        mb.addCylinder(cx + c[0], 0.45, cz + c[1], 0.16, 0.20, 0.9, 6, '#334155');
+        mb.addSphere(cx + c[0], 0.96, cz + c[1], 0.18, 0.18, 0.18, 6, 6, col, 1.0);
+      });
+      // Giant crisp floor letter A or B + overhead glowing marker beacon
+      if (letter === 'A') {
+        mb.addBox(cx - 1.0, 0.09, cz, 0.55, 0.06, 3.6, col, 0.95);
+        mb.addBox(cx + 1.0, 0.09, cz, 0.55, 0.06, 3.6, col, 0.95);
+        mb.addBox(cx, 0.09, cz - 1.55, 2.5, 0.06, 0.55, col, 0.95);
+        mb.addBox(cx, 0.09, cz + 0.15, 2.1, 0.06, 0.5, col, 0.95);
+      } else {
+        mb.addBox(cx - 1.0, 0.09, cz, 0.55, 0.06, 3.6, col, 0.95);
+        mb.addBox(cx + 0.85, 0.09, cz - 0.8, 0.52, 0.06, 1.55, col, 0.95);
+        mb.addBox(cx + 0.95, 0.09, cz + 0.85, 0.52, 0.06, 1.65, col, 0.95);
+        mb.addBox(cx, 0.09, cz - 1.55, 2.3, 0.06, 0.52, col, 0.95);
+        mb.addBox(cx, 0.09, cz, 2.2, 0.06, 0.48, col, 0.95);
+        mb.addBox(cx, 0.09, cz + 1.55, 2.4, 0.06, 0.52, col, 0.95);
+      }
+      // Floating overhead holo diamond beacon visible from across the map
+      mb.addOctahedron(cx, 6.2, cz, 0.72, 1.15, 0.72, col, 1.0);
+      mb.addTorus(cx, 6.2, cz, 1.25, 0.12, 16, 6, col, 0.95);
+    };
+
+    addBombSite(sites.A.x, sites.A.z, 'A');
+    addBombSite(sites.B.x, sites.B.z, 'B');
+
     const spZ = S - 6;
     const blueSpawns = [
       { x: 0, z: -spZ }, { x: -12, z: -spZ + 1 }, { x: 12, z: -spZ + 1 }, { x: -24, z: -spZ + 4 }, { x: 24, z: -spZ + 4 }
@@ -221,12 +270,12 @@ window.AceStrikeWorld3D = (function () {
     ];
     const waypoints = [
       { x: 0, z: -26 }, { x: -18, z: -20 }, { x: 18, z: -20 },
-      { x: -32, z: 0 }, { x: -9, z: -9 }, { x: 9, z: 9 }, { x: 32, z: 0 },
+      { x: sites.A.x, z: sites.A.z }, { x: -9, z: -9 }, { x: 9, z: 9 }, { x: sites.B.x, z: sites.B.z },
       { x: -18, z: 20 }, { x: 18, z: 20 }, { x: 0, z: 26 },
       { x: -22, z: -8 }, { x: 22, z: 8 }, { x: 0, z: -14 }, { x: 0, z: 14 }
     ];
 
-    return { mesh: mb.build(renderer), colliders, size: S, blueSpawns, redSpawns, waypoints, map };
+    return { mesh: mb.build(renderer), colliders, size: S, blueSpawns, redSpawns, waypoints, sites, map };
   }
 
   /* ==================== 3D LOBBY STAGE ==================== */
@@ -308,8 +357,8 @@ window.AceStrikeWorld3D = (function () {
     bodyMb.addCapsule(0.28, 1.26, 0.32, 0.16, 1.30, 0.50, 0.09, 0.08, 7, armor);
 
     const wDef = Data.getWeaponById(weaponId || 'm4a1');
-    const sk = Data.getSkinById(weaponSkinId || wDef.defaultSkin);
-    const wEm = sk.neon ? 0.95 : 0.12;
+    const sk = Data.getResolvedWeaponPalette(wDef.id, weaponSkinId || wDef.defaultSkin);
+    const wEm = sk.neon ? 0.95 : (sk.isClassic ? 0.06 : 0.14);
     const wNeonFlag = sk.rainbow ? 1 : 0;
     const isSniper = wDef.type === 'sniper';
     const isPistol = wDef.type === 'pistol';
@@ -760,7 +809,40 @@ window.AceStrikeWorld3D = (function () {
     return { mesh: mb.build(renderer), rainbow: !!(s.rainbow || glv.rainbow), accent: s.molFlame, grenadeType: 'molotov' };
   }
 
-  /* ==================== 3D FIRST-PERSON VIEWMODEL ROUTER (23 WEAPONS + 7 KNIVES + 4 GRENADES) ==================== */
+  /* ==================== 3D FIRST-PERSON C4 BOMB VIEWMODEL ==================== */
+  function buildC4Viewmodel(renderer, gloveId) {
+    const mb = new MeshBuilder();
+    const glv = Data.getGloveById(gloveId);
+    const glvEm = glv.neon ? 0.78 : 0.14;
+    const glvNe = glv.rainbow ? 1 : 0;
+
+    // Both extended gloved hands holding the tactical C4 brick squarely in frame
+    addExtendedRightArm(mb, glv, glvEm, glvNe, 0.16, -0.22, -0.49, 'he');
+    addExtendedLeftArm(mb, glv, glvEm, glvNe, -0.14, -0.22, -0.49, 'guard');
+
+    // Tan olive C4 explosive block + straps
+    mb.addBox(0.01, -0.17, -0.52, 0.22, 0.11, 0.14, '#78716C');
+    mb.addBox(0.01, -0.17, -0.52, 0.23, 0.025, 0.15, '#1E293B');
+    mb.addBox(-0.06, -0.17, -0.52, 0.024, 0.116, 0.15, '#1E293B');
+    mb.addBox(0.08, -0.17, -0.52, 0.024, 0.116, 0.15, '#1E293B');
+    // Digital LCD screen + red armed LED + keypad buttons
+    mb.addBox(0.01, -0.112, -0.51, 0.12, 0.014, 0.052, '#0F172A');
+    mb.addBox(0.01, -0.104, -0.525, 0.086, 0.008, 0.024, '#22C55E', 0.95);
+    mb.addSphere(0.072, -0.104, -0.535, 0.012, 0.012, 0.012, 6, 6, '#EF4444', 1.0);
+    // Keypad 3x3
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        mb.addBox(-0.028 + c * 0.024, -0.105, -0.485 + r * 0.016, 0.016, 0.008, 0.011, '#CBD5E1', 0.25);
+      }
+    }
+    // Red & yellow detonator wires
+    mb.addCapsule(-0.06, -0.11, -0.54, 0.06, -0.105, -0.56, 0.006, 0.006, 6, '#EF4444', 0.55);
+    mb.addCapsule(-0.04, -0.11, -0.55, 0.05, -0.11, -0.51, 0.005, 0.005, 6, '#FACC15', 0.55);
+
+    return { mesh: mb.build(renderer), rainbow: !!glv.rainbow, accent: '#EF4444', isBomb: true };
+  }
+
+  /* ==================== 3D FIRST-PERSON VIEWMODEL ROUTER (23 WEAPONS + 7 KNIVES + 4 GRENADES + C4) ==================== */
   function buildFirstPersonViewmodel(renderer, slotKind, weaponId, skinId, gloveId, knifeId, knifeFinishId, grenadeId, grenadeSkinId) {
     if (slotKind === 'knife') {
       return buildKnifeViewmodel(renderer, knifeId, knifeFinishId, gloveId);
@@ -768,14 +850,17 @@ window.AceStrikeWorld3D = (function () {
     if (slotKind === 'grenade') {
       return buildGrenadeViewmodel(renderer, grenadeId, grenadeSkinId, gloveId);
     }
+    if (slotKind === 'bomb') {
+      return buildC4Viewmodel(renderer, gloveId);
+    }
 
     const mb = new MeshBuilder();
     const glv = Data.getGloveById(gloveId);
     const glvEm = glv.neon ? 0.78 : 0.14;
     const glvNe = glv.rainbow ? 1 : 0;
     const w = Data.getWeaponById(weaponId);
-    const sk = Data.getSkinById(skinId || w.defaultSkin);
-    const em = sk.neon ? 0.95 : 0.14;
+    const sk = Data.getResolvedWeaponPalette(w.id, skinId || w.defaultSkin);
+    const em = sk.neon ? 0.95 : (sk.isClassic ? 0.07 : 0.18);
     const ne = sk.rainbow ? 1 : 0;
 
     // Extended right gloved arm clearly visible gripping the weapon!
@@ -956,6 +1041,22 @@ window.AceStrikeWorld3D = (function () {
     const ringMb = new MeshBuilder();
     ringMb.addCylinder(0, 0.04, 0, 0.55, 0.55, 0.05, 14, '#0F172A');
 
+    // Dropped C4 (Golden pickup halo) & Planted C4 (Armed red blinking beacon)
+    const c4DropMb = new MeshBuilder();
+    c4DropMb.addBox(0, 0.14, 0, 0.56, 0.24, 0.36, '#78716C');
+    c4DropMb.addBox(0, 0.15, 0, 0.58, 0.07, 0.38, '#1E293B');
+    c4DropMb.addBox(0, 0.27, 0, 0.28, 0.04, 0.14, '#0F172A');
+    c4DropMb.addSphere(0.14, 0.29, -0.05, 0.05, 0.05, 0.05, 6, 6, '#FACC15', 1.0);
+    c4DropMb.addTorus(0, 0.08, 0, 0.72, 0.06, 16, 6, '#FACC15', 1.0);
+
+    const c4PlantMb = new MeshBuilder();
+    c4PlantMb.addBox(0, 0.14, 0, 0.56, 0.24, 0.36, '#57534E');
+    c4PlantMb.addBox(0, 0.15, 0, 0.58, 0.07, 0.38, '#0F172A');
+    c4PlantMb.addBox(0, 0.27, 0, 0.28, 0.04, 0.14, '#0F172A');
+    c4PlantMb.addBox(0, 0.30, 0, 0.18, 0.02, 0.08, '#EF4444', 1.0);
+    c4PlantMb.addSphere(0, 0.42, 0, 0.11, 0.11, 0.11, 8, 8, '#EF4444', 1.0);
+    c4PlantMb.addTorus(0, 0.09, 0, 0.85, 0.07, 18, 6, '#EF4444', 1.0);
+
     return {
       muzzleFlash: flashMb.build(renderer),
       tracer: tracerMb.build(renderer),
@@ -967,7 +1068,9 @@ window.AceStrikeWorld3D = (function () {
       glShell: glMb.build(renderer),
       smokeCloud: smokeCloudMb.build(renderer),
       firePool: firePoolMb.build(renderer),
-      shadow: ringMb.build(renderer)
+      shadow: ringMb.build(renderer),
+      c4Dropped: c4DropMb.build(renderer),
+      c4Planted: c4PlantMb.build(renderer)
     };
   }
 

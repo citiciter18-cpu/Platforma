@@ -5584,5 +5584,549 @@ html, body, #app {
   .as-case-card-art { width: 64px; height: 54px; }
 }
 
+/* ==================== ACESTRIKE v33: DEFUSE, ARMS RACE, BUY MENU & STANDOFF 2 MARKET ==================== */
+.as-menu-market {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.28), rgba(6, 95, 70, 0.45));
+  border-color: rgba(52, 211, 153, 0.55) !important;
+}
+.as-menu-market:hover {
+  border-color: #34D399 !important;
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.35);
+}
+.as-cfg-team.is-t {
+  border-color: rgba(249, 115, 22, 0.65);
+  background: rgba(124, 45, 18, 0.45);
+}
+.as-cfg-team.is-ct {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(12, 74, 110, 0.45);
+}
+.as-round-banner {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(9, 14, 30, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  color: #F8FAFC;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.45px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+.as-round-banner.is-bomb {
+  border-color: #EF4444;
+  background: rgba(127, 29, 29, 0.9);
+  color: #FEF2F2;
+  animation: asPulseRed 0.9s infinite;
+}
+.as-round-banner.is-buy {
+  border-color: #FACC15;
+  background: rgba(113, 63, 18, 0.9);
+  color: #FEF9C3;
+}
+.as-round-banner.is-race {
+  border-color: #A855F7;
+  background: rgba(59, 7, 100, 0.9);
+  color: #F3E8FF;
+}
+@keyframes asPulseRed {
+  0%, 100% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.45); }
+  50% { box-shadow: 0 0 22px rgba(239, 68, 68, 0.9); }
+}
+
+.as-buy-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.95), rgba(146, 64, 14, 0.95));
+  border: 1.5px solid #FDE047;
+  color: #FFFBEB;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  min-height: 36px;
+}
+.as-buy-hud-btn:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+  pointer-events: none;
+}
+
+.as-bomb-action-wrap {
+  position: absolute;
+  bottom: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.as-bomb-action-btn {
+  padding: 10px 20px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #EF4444, #B91C1C);
+  border: 2px solid #FCA5A5;
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(239, 68, 68, 0.55);
+  min-height: 44px;
+}
+.as-bomb-action-btn.is-defuse {
+  background: linear-gradient(180deg, #0EA5E9, #0369A1);
+  border-color: #7DD3FC;
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.55);
+}
+.as-bomb-progress-wrap {
+  width: 220px;
+  background: rgba(9, 14, 30, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  padding: 6px 10px;
+  text-align: center;
+}
+.as-bomb-progress-label {
+  font-family: 'Russo One', sans-serif;
+  font-size: 10.5px;
+  color: #FEF08A;
+  margin-bottom: 4px;
+}
+.as-bomb-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.as-bomb-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #F59E0B, #EF4444);
+  transition: width 0.06s linear;
+}
+.as-slot-bomb {
+  border-color: rgba(239, 68, 68, 0.85) !important;
+  background: rgba(127, 29, 29, 0.72) !important;
+}
+.as-skip-round-btn {
+  margin-top: 8px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #0EA5E9, #0369A1);
+  border: 1.5px solid #7DD3FC;
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11.5px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* In-Match Weapon Buy Menu */
+.as-buy-money-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 83, 45, 0.88);
+  border: 1px solid #4ADE80;
+  color: #86EFAC;
+  font-family: 'Russo One', sans-serif;
+  font-size: 12.5px;
+}
+.as-buy-timer-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(113, 63, 18, 0.88);
+  border: 1px solid #FACC15;
+  color: #FEF08A;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11.5px;
+}
+.as-buy-layout {
+  display: grid;
+  grid-template-columns: 146px 1fr;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+.as-buy-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+.as-buy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  align-content: start;
+  padding-right: 3px;
+}
+.as-buy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(13, 21, 44, 0.92);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  color: #F8FAFC;
+  text-align: left;
+  cursor: pointer;
+}
+.as-buy-card:hover:not(:disabled) {
+  border-color: #38BDF8;
+  transform: translateY(-1px);
+}
+.as-buy-card.is-equipped {
+  border-color: #4ADE80;
+  background: rgba(20, 83, 45, 0.35);
+}
+.as-buy-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.as-buy-art {
+  width: 100%;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.as-buy-art svg {
+  max-width: 100%;
+  max-height: 44px;
+}
+.as-buy-name {
+  font-family: 'Russo One', sans-serif;
+  font-size: 12px;
+  color: #FFFFFF;
+}
+.as-buy-meta {
+  font-size: 10px;
+  color: #94A3B8;
+}
+.as-buy-price {
+  margin-top: auto;
+  padding-top: 3px;
+  font-family: 'Russo One', sans-serif;
+  font-size: 12px;
+  color: #4ADE80;
+}
+.as-buy-price.is-too-exp { color: #F87171; }
+
+/* Standoff 2 Style Player-to-Player Market */
+.as-market-layout {
+  display: grid;
+  grid-template-columns: 158px 1fr;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+.as-market-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+.as-mkt-bal-box {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.72), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.as-mkt-bal-box small { font-size: 9.5px; color: #A7F3D0; letter-spacing: 0.5px; font-weight: 800; }
+.as-mkt-bal-box strong { font-family: 'Russo One', sans-serif; font-size: 17px; color: #34D399; }
+.as-market-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+.as-market-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.as-market-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.as-mkt-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #CBD5E1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.as-mkt-pill.active {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: #34D399;
+  color: #ECFDF5;
+}
+.as-market-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.as-mkt-search, .as-mkt-select, .as-mkt-price-input {
+  background: rgba(10, 17, 36, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 9px;
+  color: #F8FAFC;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.as-mkt-search { flex: 1; min-width: 140px; }
+.as-mkt-refresh {
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgba(14, 165, 233, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #E0F2FE;
+  font-weight: 700;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.as-market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  align-content: start;
+  padding-right: 3px;
+  flex: 1;
+}
+.as-mkt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(11, 18, 38, 0.94);
+  border: 1.5px solid color-mix(in srgb, var(--rar-col, #38BDF8) 55%, transparent);
+}
+.as-mkt-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.as-mkt-kind { color: #94A3B8; text-transform: uppercase; }
+.as-mkt-art {
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.as-mkt-art.is-sm { height: 42px; }
+.as-mkt-art svg { max-width: 100%; max-height: 100%; }
+.as-mkt-title {
+  font-family: 'Russo One', sans-serif;
+  font-size: 11.5px;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.as-mkt-seller { font-size: 10px; color: #94A3B8; }
+.as-mkt-seller b { color: #E2E8F0; }
+.as-mkt-buy-btn, .as-mkt-cancel-btn {
+  margin-top: auto;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1.5px solid #34D399;
+  background: linear-gradient(180deg, #10B981, #047857);
+  color: #FFFFFF;
+  font-family: 'Russo One', sans-serif;
+  font-size: 11px;
+  cursor: pointer;
+}
+.as-mkt-buy-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.as-mkt-buy-btn.is-mine {
+  background: rgba(51, 65, 85, 0.7);
+  border-color: #64748B;
+}
+.as-mkt-cancel-btn {
+  background: linear-gradient(180deg, #DC2626, #991B1B);
+  border-color: #FCA5A5;
+}
+.as-market-sell-layout {
+  display: grid;
+  grid-template-columns: 1fr 235px;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+.as-market-sell-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 7px;
+  overflow-y: auto;
+  align-content: start;
+}
+.as-mkt-sell-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 11px;
+  background: rgba(11, 18, 38, 0.92);
+  border: 1.5px solid color-mix(in srgb, var(--rar-col, #38BDF8) 45%, transparent);
+  color: #F8FAFC;
+  text-align: center;
+  cursor: pointer;
+}
+.as-mkt-sell-card.active {
+  border-color: #34D399;
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.35);
+}
+.as-market-sell-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 13px;
+  background: rgba(10, 17, 36, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  overflow-y: auto;
+}
+.as-mkt-preview-art {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.as-mkt-preview-art svg { max-width: 100%; max-height: 74px; }
+.as-market-sell-panel h3 {
+  margin: 0;
+  font-family: 'Russo One', sans-serif;
+  font-size: 14px;
+  color: #FFFFFF;
+  text-align: center;
+}
+.as-mkt-preview-sub { font-size: 10.5px; color: #94A3B8; text-align: center; }
+.as-mkt-price-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #CBD5E1;
+}
+.as-mkt-fee-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  font-size: 11px;
+  color: #D1FAE5;
+}
+.as-mkt-escrow-note { font-size: 10px; color: #94A3B8; line-height: 1.3; text-align: center; }
+.as-market-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  flex: 1;
+}
+.as-mkt-hist-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: rgba(11, 18, 38, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.as-mkt-hist-art { width: 52px; height: 34px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.as-mkt-hist-art svg { max-width: 100%; max-height: 32px; }
+.as-mkt-hist-info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.as-mkt-hist-info strong { font-size: 12px; color: #FFFFFF; }
+.as-mkt-hist-info small { font-size: 10.5px; color: #94A3B8; }
+.as-mkt-hist-amt { font-family: 'Russo One', sans-serif; font-size: 12px; white-space: nowrap; }
+.as-mkt-hist-amt.is-plus { color: #4ADE80; }
+.as-mkt-hist-amt.is-minus { color: #F87171; }
+.as-mkt-hist-amt.is-neutral { color: #94A3B8; }
+.as-market-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 14px;
+  text-align: center;
+  color: #94A3B8;
+  font-size: 12px;
+}
+.as-market-empty strong { color: #FFFFFF; font-family: 'Russo One', sans-serif; font-size: 14px; }
+.as-market-error {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(127, 29, 29, 0.6);
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  color: #FEE2E2;
+  font-size: 11.5px;
+}
+.as-market-offline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 20px;
+  height: 100%;
+}
+.as-market-offline-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid #34D399;
+  color: #6EE7B7;
+  font-family: 'Russo One', sans-serif;
+  font-size: 10.5px;
+}
+.as-market-offline h3 { margin: 0; font-family: 'Russo One', sans-serif; font-size: 17px; color: #FFFFFF; }
+.as-market-offline p { max-width: 440px; margin: 0; font-size: 12.5px; color: #CBD5E1; line-height: 1.45; }
+.as-market-offline-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+@media (max-height: 480px) {
+  .as-round-banner { top: 46px; font-size: 10px; padding: 3px 10px; }
+  .as-bomb-action-wrap { bottom: 82px; }
+  .as-market-layout, .as-buy-layout { grid-template-columns: 126px 1fr; gap: 7px; }
+  .as-market-sell-layout { grid-template-columns: 1fr 196px; gap: 7px; }
+}
+
 
 

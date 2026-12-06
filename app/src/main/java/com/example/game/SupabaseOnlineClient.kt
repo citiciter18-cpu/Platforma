@@ -25,7 +25,9 @@ class SupabaseOnlineClient {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val playerIdRegex = Regex("^[a-zA-Z0-9_-]{6,48}$")
     private val hexColorRegex = Regex("^#[0-9A-Fa-f]{6}$")
-    private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive", "mmorpg")
+    private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive", "mmorpg", "acestrike")
+    private val allowedMarketKinds = setOf("weaponSkin", "knife", "knifeFinish", "glove", "grenadeSkin", "char")
+    private val itemIdRegex = Regex("^[a-zA-Z0-9_-]{1,48}$")
 
     private fun stripQuotesAndSpaces(raw: String): String {
         return raw.trim().trim('"', '\'', ' ').trim()
@@ -811,6 +813,274 @@ class SupabaseOnlineClient {
                     .put("configured", true)
                     .put("ok", true)
                     .put("friendId", receiverId)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Fetches active AceStrike player market listings + player's own active/sold/bought history.
+     */
+    fun fetchMarketListings(playerIdRaw: String): String {
+        if (!isConfigured()) {
+            return JSONObject()
+                .put("configured", false)
+                .put("ok", false)
+                .put("listings", JSONArray())
+                .put("myListings", JSONArray())
+                .put("history", JSONArray())
+                .toString()
+        }
+        val playerId = sanitizePlayerId(playerIdRaw)
+        val base = normalizedBaseUrl()
+        val cols = "id,seller_id,seller_nick,item_kind,item_id,extra_id,price_aisiki,status,buyer_id,buyer_nick,seller_claimed,created_at,sold_at"
+        return try {
+            val activeUrl = "$base/rest/v1/acestrike_market".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("select", cols)
+                ?.addQueryParameter("status", "eq.active")
+                ?.addQueryParameter("order", "created_at.desc")
+                ?.addQueryParameter("limit", "120")
+                ?.build() ?: return errorResult("bad_url")
+
+            val activeArr = client.newCall(buildBaseRequest(activeUrl).get().build()).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult(classifyHttpError(resp.code, bodyStr))
+                runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+            }
+
+            val myListings = JSONArray()
+            val history = JSONArray()
+            if (playerId.isNotEmpty()) {
+                val myUrl = "$base/rest/v1/acestrike_market".toHttpUrlOrNull()
+                    ?.newBuilder()
+                    ?.addQueryParameter("select", cols)
+                    ?.addQueryParameter("or", "(seller_id.eq.$playerId,buyer_id.eq.$playerId)")
+                    ?.addQueryParameter("order", "created_at.desc")
+                    ?.addQueryParameter("limit", "80")
+                    ?.build()
+                if (myUrl != null) {
+                    runCatching {
+                        client.newCall(buildBaseRequest(myUrl).get().build()).execute().use { r ->
+                            if (r.isSuccessful) {
+                                val arr = JSONArray(r.body?.string().orEmpty())
+                                for (i in 0 until arr.length()) {
+                                    val row = arr.optJSONObject(i) ?: continue
+                                    val st = row.optString("status", "")
+                                    if (row.optString("seller_id", "") == playerId && st == "active") {
+                                        myListings.put(row)
+                                    } else if (st == "sold" || st == "cancelled") {
+                                        history.put(row)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            JSONObject()
+                .put("configured", true)
+                .put("ok", true)
+                .put("listings", activeArr)
+                .put("myListings", myListings)
+                .put("history", history)
+                .toString()
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Lists an owned AceStrike cosmetic on the player-to-player market for Aisiki.
+     */
+    fun createMarketListing(
+        sellerIdRaw: String,
+        sellerNickRaw: String,
+        itemKindRaw: String,
+        itemIdRaw: String,
+        extraIdRaw: String,
+        priceAisiki: Int
+    ): String {
+        if (!isConfigured()) return errorResult("not_configured")
+        val sellerId = sanitizePlayerId(sellerIdRaw)
+        if (sellerId.isEmpty()) return errorResult("invalid_player_id")
+        val sellerNick = sanitizeText(sellerNickRaw, 20, "Игрок")
+        val kind = itemKindRaw.trim()
+        if (kind !in allowedMarketKinds) return errorResult("invalid_item_kind")
+        val itemId = itemIdRaw.trim()
+        if (!itemIdRegex.matches(itemId)) return errorResult("invalid_item_id")
+        val extraId = extraIdRaw.trim().let { if (it.isEmpty()) "" else if (itemIdRegex.matches(it)) it else "" }
+        val price = priceAisiki.coerceIn(1, 1_000_000)
+
+        val base = normalizedBaseUrl()
+        val body = JSONObject()
+            .put("seller_id", sellerId)
+            .put("seller_nick", sellerNick)
+            .put("item_kind", kind)
+            .put("item_id", itemId)
+            .put("extra_id", extraId)
+            .put("price_aisiki", price)
+            .put("status", "active")
+            .put("seller_claimed", false)
+
+        return try {
+            val url = "$base/rest/v1/acestrike_market".toHttpUrlOrNull() ?: return errorResult("bad_url")
+            val req = buildBaseRequest(url)
+                .header("Prefer", "return=representation")
+                .post(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult(classifyHttpError(resp.code, bodyStr))
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                val row = if (arr.length() > 0) arr.optJSONObject(0) else body
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("action", "listed")
+                    .put("listing", row)
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Atomically buys an active player market listing (only succeeds if status is still 'active' and seller != buyer).
+     */
+    fun buyMarketListing(listingId: Long, buyerIdRaw: String, buyerNickRaw: String): String {
+        if (!isConfigured() || listingId <= 0L) return errorResult("invalid_listing")
+        val buyerId = sanitizePlayerId(buyerIdRaw)
+        if (buyerId.isEmpty()) return errorResult("invalid_player_id")
+        val buyerNick = sanitizeText(buyerNickRaw, 20, "Игрок")
+        val base = normalizedBaseUrl()
+
+        val body = JSONObject()
+            .put("status", "sold")
+            .put("buyer_id", buyerId)
+            .put("buyer_nick", buyerNick)
+            .put("sold_at", isoNow())
+
+        return try {
+            val url = "$base/rest/v1/acestrike_market".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("id", "eq.$listingId")
+                ?.addQueryParameter("status", "eq.active")
+                ?.addQueryParameter("seller_id", "neq.$buyerId")
+                ?.build() ?: return errorResult("bad_url")
+
+            val req = buildBaseRequest(url)
+                .header("Prefer", "return=representation")
+                .patch(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult(classifyHttpError(resp.code, bodyStr))
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                if (arr.length() == 0) {
+                    return JSONObject()
+                        .put("configured", true)
+                        .put("ok", false)
+                        .put("action", "buy")
+                        .put("listingId", listingId)
+                        .put("error", "already_sold")
+                        .toString()
+                }
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("action", "bought")
+                    .put("listing", arr.optJSONObject(0))
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Cancels seller's own active listing atomically so they can reclaim their item back into inventory.
+     */
+    fun cancelMarketListing(listingId: Long, sellerIdRaw: String): String {
+        if (!isConfigured() || listingId <= 0L) return errorResult("invalid_listing")
+        val sellerId = sanitizePlayerId(sellerIdRaw)
+        if (sellerId.isEmpty()) return errorResult("invalid_player_id")
+        val base = normalizedBaseUrl()
+
+        val body = JSONObject().put("status", "cancelled")
+        return try {
+            val url = "$base/rest/v1/acestrike_market".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("id", "eq.$listingId")
+                ?.addQueryParameter("seller_id", "eq.$sellerId")
+                ?.addQueryParameter("status", "eq.active")
+                ?.build() ?: return errorResult("bad_url")
+
+            val req = buildBaseRequest(url)
+                .header("Prefer", "return=representation")
+                .patch(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult(classifyHttpError(resp.code, bodyStr))
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                if (arr.length() == 0) {
+                    return JSONObject()
+                        .put("configured", true)
+                        .put("ok", false)
+                        .put("action", "cancel")
+                        .put("listingId", listingId)
+                        .put("error", "not_active")
+                        .toString()
+                }
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("action", "cancelled")
+                    .put("listing", arr.optJSONObject(0))
+                    .toString()
+            }
+        } catch (_: Exception) {
+            errorResult("network_error")
+        }
+    }
+
+    /**
+     * Atomically claims all sold, unclaimed market listings for the seller so Aisiki payouts are never double-credited.
+     */
+    fun claimMarketPayouts(sellerIdRaw: String): String {
+        if (!isConfigured()) {
+            return JSONObject().put("configured", false).put("ok", false).put("payouts", JSONArray()).toString()
+        }
+        val sellerId = sanitizePlayerId(sellerIdRaw)
+        if (sellerId.isEmpty()) return errorResult("invalid_player_id")
+        val base = normalizedBaseUrl()
+
+        val body = JSONObject().put("seller_claimed", true)
+        return try {
+            val url = "$base/rest/v1/acestrike_market".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("seller_id", "eq.$sellerId")
+                ?.addQueryParameter("status", "eq.sold")
+                ?.addQueryParameter("seller_claimed", "eq.false")
+                ?.build() ?: return errorResult("bad_url")
+
+            val req = buildBaseRequest(url)
+                .header("Prefer", "return=representation")
+                .patch(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) return errorResult(classifyHttpError(resp.code, bodyStr))
+                val arr = runCatching { JSONArray(bodyStr) }.getOrDefault(JSONArray())
+                JSONObject()
+                    .put("configured", true)
+                    .put("ok", true)
+                    .put("payouts", arr)
                     .toString()
             }
         } catch (_: Exception) {

@@ -2440,7 +2440,8 @@
           saveNow,
           refreshAll: UI.refreshAll,
           showToast: UI.showToast,
-          returnToHub: gameApi.returnToHub
+          returnToHub: gameApi.returnToHub,
+          openOnlineModal: gameApi.openOnlineModal
         });
       }
       if (window.HudEditor) {
