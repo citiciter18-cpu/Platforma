@@ -32,7 +32,7 @@ class GameWebViewBridge(
 
     @JavascriptInterface
     fun saveState(json: String) {
-        if (json.length <= 200_000) {
+        if (json.length <= 512_000) {
             storageRepository.saveGameState(json)
         }
     }
@@ -73,6 +73,21 @@ class GameWebViewBridge(
     @JavascriptInterface
     fun getSupabaseDiagnostic(): String {
         return supabaseClient.getDiagnosticJson()
+    }
+
+    @JavascriptInterface
+    fun setSupabaseConfig(url: String, key: String): String {
+        return supabaseClient.setRuntimeConfig(url, key)
+    }
+
+    @JavascriptInterface
+    fun clearSupabaseConfig() {
+        supabaseClient.clearRuntimeConfig()
+    }
+
+    @JavascriptInterface
+    fun getSavedSupabaseUrl(): String {
+        return supabaseClient.getSavedRuntimeUrl()
     }
 
     @JavascriptInterface

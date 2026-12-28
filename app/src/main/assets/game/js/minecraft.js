@@ -14,6 +14,7 @@ window.MinecraftGame = (function () {
   let invSubTab = 'bag';  // 'bag' | 'craft' | 'smelt' | 'creative' | 'armor'
   let creativeCat = 'all';
   let craftCat = 'all';
+  let searchQuery = '';
 
   // Player 3D state
   const pl = {
@@ -32,8 +33,19 @@ window.MinecraftGame = (function () {
     useCd: 0,
     speedBuff: 0,
     strengthBuff: 0,
-    regenBuff: 0
+    regenBuff: 0,
+    jumpBuff: 0,
+    fireResBuff: 0
   };
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   // Block mining state
   let targetHit = null; // { x, y, z, nx, ny, nz, blockId, dist }
@@ -74,9 +86,18 @@ window.MinecraftGame = (function () {
       st.minecraft = Data.createDefaultState();
     }
     const mc = st.minecraft;
+    // Migrate untouched old saves that previously spawned with starter items -> strictly empty start!
+    if ((mc.starterVersion || 0) < 2) {
+      const untouched = (mc.blocksBroken || 0) === 0 && (mc.blocksPlaced || 0) === 0 && (mc.mobsDefeated || 0) === 0;
+      if (untouched) {
+        mc.hotbar = [null, null, null, null, null, null, null, null, null];
+        mc.bag = [];
+        mc.armor = { helmet: null, chestplate: null, leggings: null, boots: null };
+      }
+      mc.starterVersion = 2;
+    }
     if (!Array.isArray(mc.hotbar) || mc.hotbar.length !== 9) {
-      const def = Data.createDefaultState();
-      mc.hotbar = def.hotbar;
+      mc.hotbar = [null, null, null, null, null, null, null, null, null];
     }
     if (!Array.isArray(mc.bag)) mc.bag = [];
     if (!mc.armor || typeof mc.armor !== 'object') mc.armor = { helmet: null, chestplate: null, leggings: null, boots: null };
@@ -105,7 +126,16 @@ window.MinecraftGame = (function () {
       const def = id ? Data.getItemById(id) : null;
       if (def && def.defense) total += def.defense;
     });
-    return Math.min(20, total);
+    return Math.min(30, total);
+  }
+
+  function hasArmorPerk(perk) {
+    const mc = getMcState();
+    return ['helmet', 'chestplate', 'leggings', 'boots'].some(slot => {
+      const id = mc.armor[slot];
+      const def = id ? Data.getItemById(id) : null;
+      return !!(def && def.perk === perk);
+    });
   }
 
   /* ==================== INVENTORY HELPERS ==================== */
@@ -289,11 +319,14 @@ window.MinecraftGame = (function () {
     const feetBlk = voxelWorld.getBlock(pl.x, pl.y + 0.3, pl.z);
     pl.inWater = feetBlk === Data.BLOCK_ID_BY_KEY.water;
     const inLava = feetBlk === Data.BLOCK_ID_BY_KEY.lava;
-    if (inLava && mc.gameMode !== 'creative' && pl.hurtFlash <= 0) {
+    if (inLava && mc.gameMode !== 'creative' && pl.hurtFlash <= 0 && pl.fireResBuff <= 0) {
       damagePlayer(3, 'Лава');
     }
 
-    const speedMul = (pl.speedBuff > 0 ? 1.45 : 1.0) * (pl.flying ? 1.85 : pl.crouch ? 0.55 : pl.inWater ? 0.65 : 1.0);
+    const hasGlide = hasArmorPerk('glide');
+    const hasJumpBoost = hasArmorPerk('jump') || pl.jumpBuff > 0;
+    const isGliding = !pl.flying && !pl.onGround && !pl.inWater && hasGlide && (jumpHold || keys['Space']) && pl.vy < -0.5;
+    const speedMul = (pl.speedBuff > 0 ? 1.45 : 1.0) * (pl.flying ? 1.85 : isGliding ? 1.65 : pl.crouch ? 0.55 : pl.inWater ? 0.65 : 1.0);
     const baseSpeed = 5.4 * speedMul;
     const fwdX = -Math.sin(pl.yaw), fwdZ = -Math.cos(pl.yaw);
     const rgtX = Math.cos(pl.yaw), rgtZ = -Math.sin(pl.yaw);
@@ -325,7 +358,7 @@ window.MinecraftGame = (function () {
       pl.bobCycle += dt * (pl.flying ? 5.5 : pl.crouch ? 5.2 : 9.4) * mag;
     }
 
-    // Vertical physics (Gravity / Swimming / Creative Flight)
+    // Vertical physics (Gravity / Swimming / Elytra Glide / Creative Flight)
     const wantUp = jumpHold || keys['Space'];
     const wantDown = downHold || keys['ShiftLeft'] || keys['KeyC'];
 
@@ -345,10 +378,14 @@ window.MinecraftGame = (function () {
         pl.vy = wantUp ? 4.4 : Math.max(-2.8, pl.vy - 9.0 * dt);
       } else {
         if (wantUp && pl.onGround) {
-          pl.vy = 8.4;
+          pl.vy = hasJumpBoost ? 11.2 : 8.4;
           pl.onGround = false;
         }
-        pl.vy = Math.max(-28, pl.vy - 23.0 * dt);
+        if (hasGlide && wantUp && !pl.onGround && pl.vy < -1.8) {
+          pl.vy = Math.max(-2.2, pl.vy - 4.5 * dt);
+        } else {
+          pl.vy = Math.max(-28, pl.vy - 23.0 * dt);
+        }
       }
 
       const ny = pl.y + pl.vy * dt;
@@ -356,8 +393,9 @@ window.MinecraftGame = (function () {
         pl.y = ny;
         pl.onGround = false;
       } else {
-        if (pl.vy < -14 && !pl.inWater && mc.gameMode !== 'creative') {
-          const fallDmg = Math.floor((-pl.vy - 13) * 0.7);
+        if (pl.vy < -14 && !pl.inWater && !hasGlide && mc.gameMode !== 'creative') {
+          const fallScale = hasJumpBoost ? 0.35 : 0.7;
+          const fallDmg = Math.floor((-pl.vy - 13) * fallScale);
           if (fallDmg > 0) damagePlayer(fallDmg, 'Падение');
         }
         if (pl.vy < 0) {
@@ -477,12 +515,14 @@ window.MinecraftGame = (function () {
     pl.swingAnim = pl.swingDur;
     // 1. Check mob hit first!
     if (pl.attackCd <= 0) {
-      const mob = findTargetedMob(4.2);
+      const held = getHeldItemDef();
+      const reach = 4.2 + ((held && held.reachBonus) || 0);
+      const mob = findTargetedMob(reach);
       if (mob) {
-        const held = getHeldItemDef();
         const baseDmg = (held && held.damage) ? held.damage : 2.5;
-        const dmg = baseDmg * (pl.strengthBuff > 0 ? 1.55 : 1.0);
-        pl.attackCd = 0.34;
+        const mightMul = hasArmorPerk('might') ? 1.18 : 1.0;
+        const dmg = baseDmg * (pl.strengthBuff > 0 ? 1.55 : 1.0) * mightMul;
+        pl.attackCd = (held && held.fastAttack) ? 0.19 : 0.34;
         const fwd = getForwardVec(pl.yaw, 0);
         damageMob(mob, dmg, fwd[0], fwd[2]);
         if (window.GameAudio) window.GameAudio.playHitmarker(dmg >= 10);
@@ -520,13 +560,32 @@ window.MinecraftGame = (function () {
 
     if (!held) return;
 
-    // 2. Eat Food / Drink Potion
-    if (held.kind === 'food' || held.kind === 'potion') {
+    // 2. Eat Food / Drink Potion / Chorus Fruit
+    if (held.kind === 'food' || held.kind === 'potion' || held.kind === 'chorus') {
       if (held.heal) mc.hp = Math.min(20, mc.hp + held.heal);
       if (held.hunger) mc.hunger = Math.min(20, mc.hunger + held.hunger);
       if (held.buff === 'speed') pl.speedBuff = 25;
       if (held.buff === 'strength') pl.strengthBuff = 25;
       if (held.buff === 'regen') pl.regenBuff = 15;
+      if (held.buff === 'jump') pl.jumpBuff = 30;
+      if (held.buff === 'fire_res') pl.fireResBuff = 40;
+      if (held.buff === 'elixir') {
+        mc.hp = 20;
+        pl.regenBuff = 25;
+        pl.strengthBuff = 35;
+        pl.speedBuff = 35;
+        pl.jumpBuff = 25;
+        pl.fireResBuff = 35;
+      }
+      if (held.kind === 'chorus') {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 6 + Math.random() * 8;
+        pl.x = Math.max(-World.WORLD_HALF + 8, Math.min(World.WORLD_HALF - 8, pl.x + Math.cos(ang) * dist));
+        pl.z = Math.max(-World.WORLD_HALF + 8, Math.min(World.WORLD_HALF - 8, pl.z + Math.sin(ang) * dist));
+        pl.y = voxelWorld.getHighestSolidY(pl.x, pl.z) + 1.2;
+        pl.vy = 0;
+        spawnBlockParticles(pl.x, pl.y + 0.8, pl.z, '#C084FC', 20);
+      }
       consumeHeldOne();
       pl.swingAnim = pl.swingDur;
       if (window.GameAudio) window.GameAudio.playPotion();
@@ -535,8 +594,8 @@ window.MinecraftGame = (function () {
       return;
     }
 
-    // 3. Hoe -> Till Grass/Dirt into Farmland!
-    if (held.kind === 'hoe' && targetHit) {
+    // 3. Hoe / Scythe -> Till Grass/Dirt into Farmland!
+    if ((held.kind === 'hoe' || held.kind === 'scythe') && targetHit) {
       const k = Data.getBlockById(targetHit.blockId).key;
       if (k === 'grass' || k === 'dirt') {
         voxelWorld.setBlock(targetHit.x, targetHit.y, targetHit.z, Data.BLOCK_ID_BY_KEY.farmland);
@@ -546,23 +605,76 @@ window.MinecraftGame = (function () {
       }
     }
 
-    // 4. Bow / Crossbow / Trident / Ender Pearl!
+    // 4. Bow / Crossbow / Trident / Magic Staves / Throwables / Ender Pearl!
     if (held.kind === 'bow' || held.kind === 'crossbow') {
-      if (mc.gameMode !== 'creative' && !consumeItem('arrow', 1)) {
-        if (hostApi) hostApi.showToast('Нужны стрелы!', 'violet');
-        return;
+      let bonusDmg = 0;
+      let projKind = 'arrow';
+      if (mc.gameMode !== 'creative') {
+        if (consumeItem('fire_arrow', 1)) { bonusDmg = 5; projKind = 'fireball'; }
+        else if (consumeItem('spectral_arrow', 1)) { bonusDmg = 4; }
+        else if (!consumeItem('arrow', 1)) {
+          if (hostApi) hostApi.showToast('Нужны стрелы!', 'violet');
+          return;
+        }
       }
       const eye = getEyePos();
       const fwd = getForwardVec(pl.yaw, pl.pitch);
       const spd = held.kind === 'crossbow' ? 30 : 24;
       projectiles.push({
-        kind: 'arrow', dmg: held.damage || 10,
+        kind: projKind, dmg: (held.damage || 10) + bonusDmg,
         x: eye[0] + fwd[0] * 0.7, y: eye[1] + fwd[1] * 0.7, z: eye[2] + fwd[2] * 0.7,
         vx: fwd[0] * spd, vy: fwd[1] * spd + 1.5, vz: fwd[2] * spd,
         life: 3.5
       });
       pl.swingAnim = pl.swingDur;
       if (window.GameAudio) window.GameAudio.playGunshot('knife');
+      return;
+    }
+
+    if (held.kind === 'staff_fire' || held.kind === 'fire_charge') {
+      if (held.kind === 'fire_charge' && !consumeHeldOne()) return;
+      if (held.kind === 'staff_fire') pl.useCd = 0.45;
+      const eye = getEyePos();
+      const fwd = getForwardVec(pl.yaw, pl.pitch);
+      projectiles.push({
+        kind: 'fireball', dmg: held.damage || 15, explodeRadius: 2,
+        x: eye[0] + fwd[0] * 0.8, y: eye[1] + fwd[1] * 0.8, z: eye[2] + fwd[2] * 0.8,
+        vx: fwd[0] * 24, vy: fwd[1] * 24 + 0.6, vz: fwd[2] * 24,
+        life: 3.2
+      });
+      pl.swingAnim = pl.swingDur;
+      if (window.GameAudio) window.GameAudio.playBoost();
+      return;
+    }
+
+    if (held.kind === 'staff_ice' || held.kind === 'snowball') {
+      if (held.kind === 'snowball' && !consumeHeldOne()) return;
+      if (held.kind === 'staff_ice') pl.useCd = 0.35;
+      const eye = getEyePos();
+      const fwd = getForwardVec(pl.yaw, pl.pitch);
+      projectiles.push({
+        kind: 'iceball', dmg: held.damage || 6,
+        x: eye[0] + fwd[0] * 0.8, y: eye[1] + fwd[1] * 0.8, z: eye[2] + fwd[2] * 0.8,
+        vx: fwd[0] * 27, vy: fwd[1] * 27 + 1.2, vz: fwd[2] * 27,
+        life: 3.0
+      });
+      pl.swingAnim = pl.swingDur;
+      if (window.GameAudio) window.GameAudio.playGunshot('knife');
+      return;
+    }
+
+    if (held.kind === 'staff_bolt') {
+      pl.useCd = 0.5;
+      const eye = getEyePos();
+      const fwd = getForwardVec(pl.yaw, pl.pitch);
+      projectiles.push({
+        kind: 'bolt', dmg: held.damage || 20,
+        x: eye[0] + fwd[0] * 0.9, y: eye[1] + fwd[1] * 0.9, z: eye[2] + fwd[2] * 0.9,
+        vx: fwd[0] * 38, vy: fwd[1] * 38, vz: fwd[2] * 38,
+        life: 2.2
+      });
+      pl.swingAnim = pl.swingDur;
+      if (window.GameAudio) window.GameAudio.playBoost();
       return;
     }
 
@@ -595,7 +707,7 @@ window.MinecraftGame = (function () {
       return;
     }
 
-    // 5. Compass -> Teleport to Starter Village (0, 0)
+    // 5. Utility items: Compass, Clock, World Map, Wind Charge/Firework, XP Bottle, Enchanted Book!
     if (held.kind === 'compass') {
       pl.x = 4.5; pl.z = 4.5;
       pl.y = voxelWorld.getHighestSolidY(pl.x, pl.z) + 1.2;
@@ -605,12 +717,61 @@ window.MinecraftGame = (function () {
       return;
     }
 
-    // 6. Water / Lava Buckets
-    if ((held.kind === 'bucket_water' || held.kind === 'bucket_lava') && targetHit) {
+    if (held.kind === 'clock') {
+      const isNight = mc.timeOfDay > 0.56 || mc.timeOfDay < 0.08;
+      mc.timeOfDay = isNight ? 0.22 : 0.72;
+      if (window.GameAudio) window.GameAudio.playClick();
+      if (hostApi) hostApi.showToast(isNight ? 'Часы: наступил День!' : 'Часы: наступила Ночь!', 'gold');
+      return;
+    }
+
+    if (held.kind === 'world_map') {
+      openModal('world');
+      return;
+    }
+
+    if (held.kind === 'wind_charge') {
+      if (!consumeHeldOne()) return;
+      pl.vy = 13.8;
+      pl.onGround = false;
+      spawnBlockParticles(pl.x, pl.y + 0.3, pl.z, '#BAE6FD', 20);
+      if (window.GameAudio) window.GameAudio.playBoost();
+      return;
+    }
+
+    if (held.kind === 'xp_bottle') {
+      if (!consumeHeldOne()) return;
+      mc.xp = (mc.xp || 0) + 25;
+      while (mc.xp >= mc.level * 20) {
+        mc.xp -= mc.level * 20;
+        mc.level += 1;
+      }
+      spawnBlockParticles(pl.x, pl.y + 1.1, pl.z, '#A3E635', 16);
+      if (window.GameAudio) window.GameAudio.playCoin();
+      if (hostApi) hostApi.showToast(`+25 опыта! Уровень ${mc.level}`, 'gold');
+      return;
+    }
+
+    if (held.kind === 'enchant_book') {
+      if (!consumeHeldOne()) return;
+      pl.strengthBuff = 40;
+      pl.speedBuff = 40;
+      spawnBlockParticles(pl.x, pl.y + 1.0, pl.z, '#C084FC', 22);
+      if (window.GameAudio) window.GameAudio.playHatch(true);
+      if (hostApi) hostApi.showToast('Зачарование активировано: Сила + Скорость!', 'gold');
+      return;
+    }
+
+    // 6. Water / Lava / Snow Buckets
+    if ((held.kind === 'bucket_water' || held.kind === 'bucket_lava' || held.kind === 'bucket_snow') && targetHit) {
       const px = targetHit.x + targetHit.nx;
       const py = targetHit.y + targetHit.ny;
       const pz = targetHit.z + targetHit.nz;
-      const liqId = held.kind === 'bucket_water' ? Data.BLOCK_ID_BY_KEY.water : Data.BLOCK_ID_BY_KEY.lava;
+      const liqId = held.kind === 'bucket_water'
+        ? Data.BLOCK_ID_BY_KEY.water
+        : held.kind === 'bucket_lava'
+          ? Data.BLOCK_ID_BY_KEY.lava
+          : Data.BLOCK_ID_BY_KEY.snow;
       voxelWorld.setBlock(px, py, pz, liqId);
       pl.swingAnim = pl.swingDur;
       if (window.GameAudio) window.GameAudio.playClick();
@@ -629,7 +790,19 @@ window.MinecraftGame = (function () {
       return;
     }
 
-    // 8. Place Block!
+    // 8. Equip armor directly if holding an armor piece
+    if (held.kind === 'armor' && held.armorSlot) {
+      const prev = mc.armor[held.armorSlot];
+      mc.armor[held.armorSlot] = held.id;
+      consumeHeldOne();
+      if (prev && mc.gameMode !== 'creative') addItem(prev, 1);
+      if (window.GameAudio) window.GameAudio.playMount();
+      if (hostApi) hostApi.showToast(`Надето: ${held.name}`, 'gold');
+      updateHud();
+      return;
+    }
+
+    // 9. Place Block!
     if (held.kind === 'block' && targetHit) {
       const px = targetHit.x + targetHit.nx;
       const py = targetHit.y + targetHit.ny;
@@ -660,7 +833,8 @@ window.MinecraftGame = (function () {
     if (mc.gameMode === 'creative') return;
     const def = getArmorDefense();
     const shieldBonus = (getHeldItemDef() && getHeldItemDef().kind === 'shield') ? 0.55 : 1.0;
-    const reduced = Math.max(1, Math.round(amount * (1 - def * 0.032) * shieldBonus));
+    const reduction = Math.min(0.82, def * 0.027);
+    const reduced = Math.max(1, Math.round(amount * (1 - reduction) * shieldBonus));
     mc.hp = Math.max(0, mc.hp - reduced);
     pl.hurtFlash = 0.42;
     if (window.GameAudio) window.GameAudio.playHitmarker(false);
@@ -847,6 +1021,13 @@ window.MinecraftGame = (function () {
           pl.vy = 0;
           spawnBlockParticles(pl.x, pl.y + 0.8, pl.z, '#14B8A6', 18);
           if (window.GameAudio) window.GameAudio.playRing();
+        } else if (p.kind === 'fireball' && hit) {
+          triggerExplosion(p.x, p.y, p.z, p.explodeRadius || 2);
+        } else if (p.kind === 'iceball' && hit) {
+          spawnBlockParticles(p.x, p.y, p.z, '#38BDF8', 14);
+        } else if (p.kind === 'bolt' && hit) {
+          spawnBlockParticles(p.x, p.y, p.z, '#FACC15', 18);
+          spawnBlockParticles(p.x, p.y, p.z, '#C084FC', 12);
         } else if (hit) {
           spawnBlockParticles(p.x, p.y, p.z, '#FEF08A', 6);
         }
@@ -918,9 +1099,13 @@ window.MinecraftGame = (function () {
       if (pl.useCd > 0) pl.useCd = Math.max(0, pl.useCd - dt);
       if (pl.speedBuff > 0) pl.speedBuff = Math.max(0, pl.speedBuff - dt);
       if (pl.strengthBuff > 0) pl.strengthBuff = Math.max(0, pl.strengthBuff - dt);
+      if (pl.jumpBuff > 0) pl.jumpBuff = Math.max(0, pl.jumpBuff - dt);
+      if (pl.fireResBuff > 0) pl.fireResBuff = Math.max(0, pl.fireResBuff - dt);
       if (pl.regenBuff > 0) {
         pl.regenBuff = Math.max(0, pl.regenBuff - dt);
         mc.hp = Math.min(20, mc.hp + dt * 1.4);
+      } else if (hasArmorPerk('regen') && mc.hp < 20) {
+        mc.hp = Math.min(20, mc.hp + dt * 0.35);
       }
 
       movePlayerPhysics(dt);
@@ -1031,10 +1216,20 @@ window.MinecraftGame = (function () {
       renderer.drawMesh(rig.legR, matLeg, flashMode, flashCol);
     }
 
-    // 5. Flying Projectiles (Arrows, Tridents, Ender Pearls)
+    // 5. Flying Projectiles (Arrows, Tridents, Ender Pearls, Magic Orbs)
     for (let i = 0; i < projectiles.length; i++) {
       const p = projectiles[i];
-      const mesh = p.kind === 'pearl' ? commonProps.pearl : p.kind === 'trident' ? commonProps.trident : commonProps.arrow;
+      const mesh = p.kind === 'pearl'
+        ? commonProps.pearl
+        : p.kind === 'trident'
+          ? commonProps.trident
+          : p.kind === 'fireball'
+            ? commonProps.fireball
+            : p.kind === 'iceball'
+              ? commonProps.iceball
+              : p.kind === 'bolt'
+                ? commonProps.bolt
+                : commonProps.arrow;
       const pyaw = Math.atan2(p.vx, p.vz);
       const spd = Math.max(0.1, Math.hypot(p.vx, p.vy, p.vz));
       const ppitch = -Math.asin(Math.max(-1, Math.min(1, p.vy / spd)));
@@ -1120,8 +1315,8 @@ window.MinecraftGame = (function () {
     const isCreative = mc.gameMode === 'creative';
     if ($('mcHpVal')) $('mcHpVal').textContent = isCreative ? '∞' : `${Math.ceil(mc.hp)}/20`;
     if ($('mcHpFill')) $('mcHpFill').style.width = (isCreative ? 100 : (mc.hp / 20) * 100) + '%';
-    if ($('mcArmorVal')) $('mcArmorVal').textContent = `${getArmorDefense()}/20`;
-    if ($('mcArmorFill')) $('mcArmorFill').style.width = (getArmorDefense() / 20) * 100 + '%';
+    if ($('mcArmorVal')) $('mcArmorVal').textContent = `${getArmorDefense()}/30`;
+    if ($('mcArmorFill')) $('mcArmorFill').style.width = (getArmorDefense() / 30) * 100 + '%';
     if ($('mcModeBtn')) $('mcModeBtn').textContent = isCreative ? 'Креатив' : 'Выживание';
     if ($('mcFlyBtn')) {
       $('mcFlyBtn').classList.toggle('hidden', !isCreative);
@@ -1237,11 +1432,22 @@ window.MinecraftGame = (function () {
       $('btnMcNewSeed').addEventListener('click', () => {
         mc.seed = Math.floor(100000 + Math.random() * 899999);
         mc.edits = {};
+        mc.hotbar = [null, null, null, null, null, null, null, null, null];
+        mc.bag = [];
+        mc.armor = { helmet: null, chestplate: null, leggings: null, boots: null };
+        mc.hp = 20;
+        mc.hunger = 20;
+        mc.xp = 0;
+        mc.level = 1;
+        mc.blocksBroken = 0;
+        mc.blocksPlaced = 0;
+        mc.mobsDefeated = 0;
+        mc.starterVersion = 2;
         if (voxelWorld && hostApi.getRenderer()) voxelWorld.disposeAll(hostApi.getRenderer());
         voxelWorld = null;
         pl.x = 4.5; pl.z = 4.5; pl.y = 22;
         mobs.length = 0;
-        if (hostApi) { hostApi.saveNow(); hostApi.showToast('Сгенерирован новый огромный мир!', 'gold'); }
+        if (hostApi) { hostApi.saveNow(); hostApi.showToast('Создан новый чистый мир (инвентарь пуст)!', 'gold'); }
         closeModal();
       });
       body.querySelectorAll('[data-mc-tp]').forEach(btn => {
@@ -1269,17 +1475,18 @@ window.MinecraftGame = (function () {
     </div>`;
 
     let innerHtml = '';
+    const qNorm = searchQuery.trim().toLowerCase();
 
     if (invSubTab === 'bag') {
       innerHtml = `<div class="mc-section-lbl">Нажми на предмет в рюкзаке, чтобы поместить в активный слот #${mc.selectedSlot + 1} (или надеть броню):</div>
         <div class="mc-bag-grid">${mc.bag.length === 0
-          ? '<div class="mc-empty">Рюкзак пуст — добывай блоки или открой вкладку «Все вещи»!</div>'
+          ? '<div class="mc-empty">Рюкзак пуст — добывай дерево, камень и руды в мире, чтобы скрафтить снаряжение!</div>'
           : mc.bag.map((entry, idx) => {
             const def = Data.getItemById(entry.id);
             if (!def) return '';
             return `<button class="mc-item-card" data-mc-bag="${idx}">
               <div class="mc-item-art">${Data.getItemSvg(entry.id)}</div>
-              <div class="mc-item-name">${def.name}</div>
+              <div class="mc-item-name">${escapeHtml(def.name)}</div>
               <span class="mc-item-cnt">${entry.count}</span>
             </button>`;
           }).join('')}
@@ -1291,25 +1498,34 @@ window.MinecraftGame = (function () {
         { k: 'leggings', lbl: 'Поножи' },
         { k: 'boots', lbl: 'Ботинки' }
       ];
+      const perks = [];
+      if (hasArmorPerk('glide')) perks.push('Элитры: полёт/планирование (удерживай Прыжок)');
+      if (hasArmorPerk('jump')) perks.push('Слизневые ботинки: супер-прыжок');
+      if (hasArmorPerk('regen')) perks.push('Корона: регенерация HP');
+      if (hasArmorPerk('might')) perks.push('Боевой бонус: +18% урона');
       const armorItems = Data.ITEM_ORDER.map(id => Data.getItemById(id)).filter(it => it && it.kind === 'armor');
       innerHtml = `<div class="mc-armor-equipped">
         ${slots.map(s => {
           const eqId = mc.armor[s.k];
           const eqDef = eqId ? Data.getItemById(eqId) : null;
-          return `<div class="mc-armor-slot">
+          return `<div class="mc-armor-slot ${eqId ? 'clickable' : ''}" data-mc-unequip="${s.k}" title="${eqId ? 'Нажми, чтобы снять' : ''}">
             <small>${s.lbl}</small>
             <div class="mc-item-art">${eqId ? Data.getItemSvg(eqId) : ''}</div>
-            <strong>${eqDef ? eqDef.name : 'Пусто'}</strong>
+            <strong>${eqDef ? escapeHtml(eqDef.name) : 'Пусто'}</strong>
           </div>`;
         }).join('')}
       </div>
-      <div class="mc-section-lbl">Нажми на броню (из инвентаря или в Креативе), чтобы надеть:</div>
+      <div class="mc-perk-row">
+        <span class="mc-perk-pill">Защита: ${getArmorDefense()}/30</span>
+        ${perks.map(p => `<span class="mc-perk-pill">${escapeHtml(p)}</span>`).join('')}
+      </div>
+      <div class="mc-section-lbl">Нажми на броню (из инвентаря или в Креативе), чтобы надеть • Нажми на слот сверху, чтобы снять:</div>
       <div class="mc-bag-grid">${armorItems.map(it => {
         const has = mc.gameMode === 'creative' || countItem(it.id) > 0 || mc.armor[it.armorSlot] === it.id;
         const isEq = mc.armor[it.armorSlot] === it.id;
         return `<button class="mc-item-card ${isEq ? 'is-equipped' : !has ? 'is-dim' : ''}" data-mc-equip-armor="${it.id}">
           <div class="mc-item-art">${Data.getItemSvg(it.id)}</div>
-          <div class="mc-item-name">${it.name}</div>
+          <div class="mc-item-name">${escapeHtml(it.name)}</div>
           <span class="mc-item-cnt">+${it.defense}</span>
         </button>`;
       }).join('')}</div>`;
@@ -1321,15 +1537,27 @@ window.MinecraftGame = (function () {
         { id: 'tools', lbl: 'Инструменты' },
         { id: 'armor', lbl: 'Броня' },
         { id: 'basics', lbl: 'Базовые' },
+        { id: 'food', lbl: 'Еда и зелья' },
         { id: 'blocks', lbl: 'Блоки' }
       ];
       const list = Data.RECIPES.filter(r => {
-        if (isSmelt) return !!r.furnace || r.cat === 'smelt';
-        if (r.furnace) return false;
-        return craftCat === 'all' || r.cat === craftCat;
+        if (isSmelt) {
+          if (!r.furnace && r.cat !== 'smelt') return false;
+        } else {
+          if (r.furnace) return false;
+          if (craftCat !== 'all' && r.cat !== craftCat) return false;
+        }
+        if (qNorm) {
+          const outDef = Data.getItemById(r.out);
+          if (!outDef || !outDef.name.toLowerCase().includes(qNorm)) return false;
+        }
+        return true;
       });
       innerHtml = `${!isSmelt ? `<div class="mc-cat-row">${cats.map(c => `<button class="mc-cat-pill ${craftCat === c.id ? 'active' : ''}" data-mc-ccat="${c.id}">${c.lbl}</button>`).join('')}</div>` : ''}
-      <div class="mc-recipe-list">${list.map(r => {
+      <div class="mc-search-row">
+        <input id="mcItemSearch" class="mc-search-input" type="search" placeholder="Поиск рецепта (${list.length})..." value="${escapeHtml(searchQuery)}" />
+      </div>
+      <div class="mc-recipe-list">${list.length === 0 ? '<div class="mc-empty">Рецепты не найдены</div>' : list.map(r => {
         const outDef = Data.getItemById(r.out);
         if (!outDef) return '';
         let canCraft = true;
@@ -1337,19 +1565,19 @@ window.MinecraftGame = (function () {
           const have = countItem(k);
           if (have < req && mc.gameMode !== 'creative') canCraft = false;
           const idf = Data.getItemById(k);
-          return `<span class="mc-ing ${have >= req || mc.gameMode === 'creative' ? 'ok' : 'no'}">${idf ? idf.name : k} ${have}/${req}</span>`;
+          return `<span class="mc-ing ${have >= req || mc.gameMode === 'creative' ? 'ok' : 'no'}">${escapeHtml(idf ? idf.name : k)} ${have}/${req}</span>`;
         }).join('');
         return `<div class="mc-recipe-row">
           <div class="mc-item-art">${Data.getItemSvg(r.out)}</div>
           <div class="mc-recipe-info">
-            <strong>${outDef.name} ${r.qty > 1 ? '×' + r.qty : ''}</strong>
+            <strong>${escapeHtml(outDef.name)} ${r.qty > 1 ? '×' + r.qty : ''}</strong>
             <div class="mc-ing-list">${ings}</div>
           </div>
           <button class="mc-craft-btn ${canCraft ? '' : 'disabled'}" data-mc-craft="${r.id}">${isSmelt ? 'Переплавить' : 'Скрафтить'}</button>
         </div>`;
       }).join('')}</div>`;
     } else {
-      // ALL ITEMS CATALOG (All 6 tiers of Swords, Tools, Weapons, Armor, Food, Potions, Ores & 50+ Blocks!)
+      // ALL ITEMS CATALOG (380+ Items: 12 Tiers of Tools/Weapons, 15 Armor Sets + Special Gear, Magic Staves, Food, Potions, 98 Blocks!)
       const cats = [
         { id: 'all', lbl: 'Все' },
         { id: 'weapons', lbl: 'Мечи и оружие' },
@@ -1359,21 +1587,55 @@ window.MinecraftGame = (function () {
         { id: 'food', lbl: 'Еда и зелья' },
         { id: 'materials', lbl: 'Ресурсы' }
       ];
-      const items = Data.ITEM_ORDER.map(id => Data.getItemById(id)).filter(it => it && (creativeCat === 'all' || it.cat === creativeCat));
+      const items = Data.ITEM_ORDER.map(id => Data.getItemById(id)).filter(it => {
+        if (!it) return false;
+        if (creativeCat !== 'all' && it.cat !== creativeCat) return false;
+        if (qNorm && !it.name.toLowerCase().includes(qNorm)) return false;
+        return true;
+      });
+      const isCreative = mc.gameMode === 'creative';
       innerHtml = `<div class="mc-cat-row">${cats.map(c => `<button class="mc-cat-pill ${creativeCat === c.id ? 'active' : ''}" data-mc-kcat="${c.id}">${c.lbl}</button>`).join('')}</div>
-      <div class="mc-section-lbl">Нажми на любой предмет, чтобы взять его в активный слот #${mc.selectedSlot + 1} (работает сразу!):</div>
-      <div class="mc-bag-grid">${items.map(it => `
-        <button class="mc-item-card" data-mc-give="${it.id}">
+      <div class="mc-search-row">
+        <input id="mcItemSearch" class="mc-search-input" type="search" placeholder="Поиск по ${Data.ITEM_ORDER.length} предметам..." value="${escapeHtml(searchQuery)}" />
+      </div>
+      ${!isCreative ? `<div class="mc-creative-gate">
+        <span>Сейчас Выживание — крафти вещи в Верстаке или включи Креатив, чтобы брать любые вещи сразу:</span>
+        <button id="btnMcEnableCreative" class="mc-btn mc-btn-gold">Включить Креатив</button>
+      </div>` : `<div class="mc-section-lbl">Креатив: нажми на любой предмет (${items.length}), чтобы взять в слот #${mc.selectedSlot + 1} (или надеть броню):</div>`}
+      <div class="mc-bag-grid">${items.length === 0 ? '<div class="mc-empty">Ничего не найдено</div>' : items.map(it => `
+        <button class="mc-item-card ${!isCreative ? 'is-dim' : ''}" data-mc-give="${it.id}">
           <div class="mc-item-art">${Data.getItemSvg(it.id)}</div>
-          <div class="mc-item-name">${it.name}</div>
+          <div class="mc-item-name">${escapeHtml(it.name)}</div>
+          ${it.defense ? `<span class="mc-item-cnt">+${it.defense}</span>` : it.damage ? `<span class="mc-item-cnt">${it.damage}⚔</span>` : ''}
         </button>`).join('')}
       </div>`;
     }
 
     body.innerHTML = tabsHtml + innerHtml;
 
+    const searchInp = $('mcItemSearch');
+    if (searchInp) {
+      searchInp.addEventListener('input', e => {
+        const pos = e.target.selectionStart || e.target.value.length;
+        searchQuery = e.target.value;
+        renderModal();
+        const nextInp = $('mcItemSearch');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(pos, pos); } catch (_) {}
+        }
+      });
+    }
+    const btnEnCre = $('btnMcEnableCreative');
+    if (btnEnCre) {
+      btnEnCre.addEventListener('click', () => {
+        toggleGameMode();
+        renderModal();
+      });
+    }
     body.querySelectorAll('[data-mc-tab]').forEach(b => b.addEventListener('click', () => {
       invSubTab = b.dataset.mcTab;
+      searchQuery = '';
       if (window.GameAudio) window.GameAudio.playClick();
       renderModal();
     }));
@@ -1406,12 +1668,23 @@ window.MinecraftGame = (function () {
       renderHotbar();
       renderModal();
     }));
+    body.querySelectorAll('[data-mc-unequip]').forEach(el => el.addEventListener('click', () => {
+      const slot = el.dataset.mcUnequip;
+      const eqId = mc.armor[slot];
+      if (!eqId) return;
+      mc.armor[slot] = null;
+      if (mc.gameMode !== 'creative') addItem(eqId, 1);
+      if (window.GameAudio) window.GameAudio.playClick();
+      if (hostApi) hostApi.scheduleSave();
+      updateHud();
+      renderModal();
+    }));
     body.querySelectorAll('[data-mc-equip-armor]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.mcEquipArmor;
       const def = Data.getItemById(id);
       if (!def) return;
       if (mc.gameMode !== 'creative' && countItem(id) <= 0 && mc.armor[def.armorSlot] !== id) {
-        if (hostApi) hostApi.showToast('Скрафти эту броню в Верстаке или возьми во вкладке «Все вещи»!', 'violet');
+        if (hostApi) hostApi.showToast('Скрафти эту броню в Верстаке или включи Креатив!', 'violet');
         return;
       }
       if (mc.armor[def.armorSlot] !== id) {
@@ -1443,6 +1716,10 @@ window.MinecraftGame = (function () {
       renderModal();
     }));
     body.querySelectorAll('[data-mc-give]').forEach(b => b.addEventListener('click', () => {
+      if (mc.gameMode !== 'creative') {
+        if (hostApi) hostApi.showToast('В Выживании вещи нужно добывать и крафтить! Нажми «Включить Креатив» сверху.', 'violet');
+        return;
+      }
       const id = b.dataset.mcGive;
       const def = Data.getItemById(id);
       if (!def) return;

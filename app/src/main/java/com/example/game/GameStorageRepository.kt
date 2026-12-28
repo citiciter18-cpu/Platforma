@@ -49,10 +49,34 @@ class GameStorageRepository(context: Context) {
         prefs.edit().remove(KEY_SAVE_DATA).apply()
     }
 
+    fun saveSupabaseConfig(url: String, anonKey: String) {
+        prefs.edit()
+            .putString(KEY_SUPABASE_URL, url)
+            .putString(KEY_SUPABASE_ANON_KEY, anonKey)
+            .apply()
+    }
+
+    fun loadSupabaseUrl(): String {
+        return prefs.getString(KEY_SUPABASE_URL, "")?.trim().orEmpty()
+    }
+
+    fun loadSupabaseAnonKey(): String {
+        return prefs.getString(KEY_SUPABASE_ANON_KEY, "")?.trim().orEmpty()
+    }
+
+    fun clearSupabaseConfig() {
+        prefs.edit()
+            .remove(KEY_SUPABASE_URL)
+            .remove(KEY_SUPABASE_ANON_KEY)
+            .apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "dragon_realm_3d_prefs"
         private const val KEY_SAVE_DATA = "save_state_json_v1"
         private const val KEY_PERMANENT_PLAYER_ID = "permanent_player_id_v1"
+        private const val KEY_SUPABASE_URL = "supabase_url_override_v1"
+        private const val KEY_SUPABASE_ANON_KEY = "supabase_anon_key_override_v1"
     }
 }
 

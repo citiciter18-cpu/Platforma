@@ -14,18 +14,20 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
-class SupabaseOnlineClient {
+class SupabaseOnlineClient(
+    private val storageRepository: GameStorageRepository? = null
+) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .writeTimeout(6, TimeUnit.SECONDS)
+        .connectTimeout(7, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .writeTimeout(7, TimeUnit.SECONDS)
         .build()
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val playerIdRegex = Regex("^[a-zA-Z0-9_-]{6,48}$")
     private val hexColorRegex = Regex("^#[0-9A-Fa-f]{6}$")
-    private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive", "mmorpg", "acestrike")
+    private val allowedModes = setOf("hub", "adopt", "ps99", "gorilla", "drive", "mmorpg", "acestrike", "minecraft")
     private val allowedMarketKinds = setOf("weaponSkin", "knife", "knifeFinish", "glove", "grenadeSkin", "char")
     private val itemIdRegex = Regex("^[a-zA-Z0-9_-]{1,48}$")
 
@@ -33,18 +35,97 @@ class SupabaseOnlineClient {
         return raw.trim().trim('"', '\'', ' ').trim()
     }
 
-    private fun normalizedBaseUrl(): String {
-        val raw = stripQuotesAndSpaces(BuildConfig.SUPABASE_URL).trimEnd('/')
+    private fun isBlockedHost(hostRaw: String): Boolean {
+        val host = hostRaw.lowercase(Locale.ROOT).trim().trim('[', ']')
+        if (host.isEmpty()) return true
+        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true
+        if (host == "::1" || host == "0.0.0.0") return true
+        val ipv4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$").matchEntire(host)
+        if (ipv4 != null) {
+            val a = ipv4.groupValues[1].toIntOrNull() ?: return true
+            val b = ipv4.groupValues[2].toIntOrNull() ?: return true
+            if (a == 127 || a == 10 || a == 0) return true
+            if (a == 169 && b == 254) return true
+            if (a == 192 && b == 168) return true
+            if (a == 172 && b in 16..31) return true
+            if (a == 100 && b in 64..127) return true
+        }
+        return !host.contains('.')
+    }
+
+    private fun normalizeUrlCandidate(rawInput: String): String {
+        var raw = stripQuotesAndSpaces(rawInput).trimEnd('/')
         if (raw.isEmpty() || raw.contains("YOUR_SUPABASE_URL")) return ""
+        if (!raw.startsWith("https://", ignoreCase = true) && !raw.startsWith("http://", ignoreCase = true)) {
+            raw = "https://$raw"
+        }
         val parsed = raw.toHttpUrlOrNull() ?: return ""
         if (parsed.scheme != "https") return ""
+        if (isBlockedHost(parsed.host)) return ""
         return "https://${parsed.host}" + if (parsed.port != 443) ":${parsed.port}" else ""
     }
 
-    private fun normalizedAnonKey(): String {
-        val key = stripQuotesAndSpaces(BuildConfig.SUPABASE_ANON_KEY)
-        if (key.isEmpty() || key.contains("YOUR_SUPABASE_ANON_KEY")) return ""
+    private fun normalizeKeyCandidate(rawInput: String): String {
+        val key = stripQuotesAndSpaces(rawInput)
+        if (key.isEmpty() || key.contains("YOUR_SUPABASE_ANON_KEY") || key.length < 16) return ""
         return key
+    }
+
+    private fun hasBuildConfigCredentials(): Boolean {
+        val u = normalizeUrlCandidate(BuildConfig.SUPABASE_URL)
+        val k = normalizeKeyCandidate(BuildConfig.SUPABASE_ANON_KEY)
+        return u.isNotEmpty() && k.isNotEmpty() && !k.startsWith("sb_secret_")
+    }
+
+    private fun hasRuntimeOverride(): Boolean {
+        val repo = storageRepository ?: return false
+        val u = normalizeUrlCandidate(repo.loadSupabaseUrl())
+        val k = normalizeKeyCandidate(repo.loadSupabaseAnonKey())
+        return u.isNotEmpty() && k.isNotEmpty() && !k.startsWith("sb_secret_")
+    }
+
+    private fun normalizedBaseUrl(): String {
+        if (hasBuildConfigCredentials()) {
+            return normalizeUrlCandidate(BuildConfig.SUPABASE_URL)
+        }
+        if (hasRuntimeOverride()) {
+            return normalizeUrlCandidate(storageRepository?.loadSupabaseUrl().orEmpty())
+        }
+        return normalizeUrlCandidate(BuildConfig.SUPABASE_URL)
+    }
+
+    private fun normalizedAnonKey(): String {
+        if (hasBuildConfigCredentials()) {
+            return normalizeKeyCandidate(BuildConfig.SUPABASE_ANON_KEY)
+        }
+        if (hasRuntimeOverride()) {
+            return normalizeKeyCandidate(storageRepository?.loadSupabaseAnonKey().orEmpty())
+        }
+        return normalizeKeyCandidate(BuildConfig.SUPABASE_ANON_KEY)
+    }
+
+    fun setRuntimeConfig(rawUrl: String, rawKey: String): String {
+        val url = normalizeUrlCandidate(rawUrl)
+        val key = normalizeKeyCandidate(rawKey)
+        if (url.isEmpty()) {
+            return JSONObject().put("ok", false).put("msg", "Укажите корректный https://...supabase.co URL").toString()
+        }
+        if (key.isEmpty()) {
+            return JSONObject().put("ok", false).put("msg", "Укажите корректный Publishable / Anon ключ Supabase").toString()
+        }
+        if (key.startsWith("sb_secret_")) {
+            return JSONObject().put("ok", false).put("msg", "Нужен Publishable (sb_publishable_...) или anon ключ, а не sb_secret_!").toString()
+        }
+        storageRepository?.saveSupabaseConfig(url, key)
+        return JSONObject().put("ok", true).put("msg", "Подключаемся к Supabase...").toString()
+    }
+
+    fun clearRuntimeConfig() {
+        storageRepository?.clearSupabaseConfig()
+    }
+
+    fun getSavedRuntimeUrl(): String {
+        return normalizeUrlCandidate(storageRepository?.loadSupabaseUrl().orEmpty())
     }
 
     fun isConfigured(): Boolean {
@@ -54,6 +135,11 @@ class SupabaseOnlineClient {
     fun getDiagnosticJson(): String {
         val url = normalizedBaseUrl()
         val key = normalizedAnonKey()
+        val source = when {
+            hasBuildConfigCredentials() -> "build_config"
+            hasRuntimeOverride() -> "runtime"
+            else -> "empty"
+        }
         val keyKind = when {
             key.isEmpty() -> "empty"
             key.startsWith("sb_secret_") -> "secret"
@@ -65,6 +151,7 @@ class SupabaseOnlineClient {
             .put("configured", url.isNotEmpty() && key.isNotEmpty())
             .put("hasUrl", url.isNotEmpty())
             .put("keyKind", keyKind)
+            .put("source", source)
             .toString()
     }
 
@@ -159,10 +246,28 @@ class SupabaseOnlineClient {
                 .post(upsertBody.toString().toRequestBody(jsonMediaType))
                 .build()
 
+            var needFallbackHub = false
             client.newCall(upsertReq).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     val errBody = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
-                    return errorResult(classifyHttpError(resp.code, errBody))
+                    if (resp.code == 400 && gameMode != "hub") {
+                        needFallbackHub = true
+                    } else {
+                        return errorResult(classifyHttpError(resp.code, errBody))
+                    }
+                }
+            }
+            if (needFallbackHub) {
+                upsertBody.put("game_mode", "hub")
+                val retryReq = buildBaseRequest(upsertUrl)
+                    .header("Prefer", "resolution=merge-duplicates,return=minimal")
+                    .post(upsertBody.toString().toRequestBody(jsonMediaType))
+                    .build()
+                client.newCall(retryReq).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        val errBody = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
+                        return errorResult(classifyHttpError(resp.code, errBody))
+                    }
                 }
             }
 
@@ -281,10 +386,31 @@ class SupabaseOnlineClient {
                 .header("Prefer", "return=minimal")
                 .post(body.toString().toRequestBody(jsonMediaType))
                 .build()
+            var needHubRetry = false
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return errorResult("http_${resp.code}")
-                JSONObject().put("configured", true).put("ok", true).toString()
+                if (!resp.isSuccessful) {
+                    if (resp.code == 400 && gameMode != "hub") {
+                        needHubRetry = true
+                    } else {
+                        val errBody = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
+                        return errorResult(classifyHttpError(resp.code, errBody))
+                    }
+                }
             }
+            if (needHubRetry) {
+                body.put("game_mode", "hub")
+                val retryReq = buildBaseRequest(url)
+                    .header("Prefer", "return=minimal")
+                    .post(body.toString().toRequestBody(jsonMediaType))
+                    .build()
+                client.newCall(retryReq).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        val errBody = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
+                        return errorResult(classifyHttpError(resp.code, errBody))
+                    }
+                }
+            }
+            JSONObject().put("configured", true).put("ok", true).toString()
         } catch (_: Exception) {
             errorResult("network_error")
         }
@@ -296,7 +422,7 @@ class SupabaseOnlineClient {
     fun pushCloudSave(playerIdRaw: String, saveJson: String): String {
         if (!isConfigured()) return errorResult("not_configured")
         val playerId = sanitizePlayerId(playerIdRaw)
-        if (playerId.isEmpty() || saveJson.length > 180_000) return errorResult("invalid_save")
+        if (playerId.isEmpty() || saveJson.length > 512_000) return errorResult("invalid_save")
         val parsedSave = runCatching { JSONObject(saveJson) }.getOrNull() ?: return errorResult("invalid_json")
 
         val base = normalizedBaseUrl()

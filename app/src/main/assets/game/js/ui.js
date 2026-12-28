@@ -142,12 +142,14 @@ window.GameUI = (function () {
   function formatModeLabel(gameMode, petId) {
     if (petId && String(petId).startsWith('gorilla_tag:')) return 'Горилла 3D';
     if (petId && String(petId).startsWith('drive_car:')) return 'Мега Драйв 3D';
+    if (petId && String(petId).startsWith('minecraft:')) return 'Майнкрафт 3D';
     if (gameMode === 'adopt') return 'Драконий Край 3D';
     if (gameMode === 'ps99') return 'Pet Simulator 99';
     if (gameMode === 'gorilla') return 'Горилла 3D';
     if (gameMode === 'drive') return 'Мега Драйв 3D';
     if (gameMode === 'mmorpg') return 'MMORPG 3D';
     if (gameMode === 'acestrike') return 'AceStrike 3D';
+    if (gameMode === 'minecraft') return 'Майнкрафт 3D';
     return 'Игровой Портал';
   }
 
@@ -192,9 +194,13 @@ window.GameUI = (function () {
       if (status.error === 'http_403_secret_key' || status.error === 'http_401_secret_key' || (status.usingBridge && status.keyKind === 'secret')) {
         banner.textContent = 'Используется sb_secret_ ключ! Замени его на Publishable (sb_publishable_...) или выполни обновлённый supabase_schema.sql.';
       } else if (status.error === 'http_401' || status.error === 'http_403') {
-        banner.textContent = 'Supabase подключён, но нет прав доступа (401/403) — выполни обновлённый supabase_schema.sql в SQL Editor.';
+        banner.textContent = 'Supabase подключён, но нет прав доступа (401/403) — проверь Publishable Key и выполни supabase_schema.sql в SQL Editor.';
       } else if (status.error === 'http_404') {
         banner.textContent = 'Таблицы Supabase ещё не созданы (404) — выполни supabase_schema.sql в Supabase SQL Editor.';
+      } else if (status.error === 'http_400') {
+        banner.textContent = 'Несовпадение схемы Supabase (400) — выполни обновлённый supabase_schema.sql в SQL Editor.';
+      } else if (status.error === 'network_error') {
+        banner.textContent = 'Нет соединения с Supabase — проверь интернет, URL проекта или что проект Supabase не на паузе.';
       } else if (status.error && status.error !== 'offline') {
         banner.textContent = `Ошибка подключения (${status.error}) — проверь URL/Publishable ключ или интернет.`;
       } else {
@@ -202,10 +208,10 @@ window.GameUI = (function () {
       }
     } else if (!status.nativeBridge) {
       banner.classList.add('is-offline');
-      banner.textContent = 'В браузере / Telegram Mini App ключи не найдены — вставь Supabase URL и Publishable Key ниже или добавь ?sb_url=...&sb_key=... в ссылку.';
+      banner.textContent = 'В браузере ключи не найдены — вставь Supabase URL и Publishable Key ниже или добавь ?sb_url=...&sb_key=... в ссылку.';
     } else {
       banner.classList.add('is-offline');
-      banner.textContent = 'Офлайн режим — добавь SUPABASE_URL и SUPABASE_ANON_KEY (Publishable Key) в Secrets.';
+      banner.textContent = 'Офлайн режим — вставь Supabase URL и Publishable Key ниже (или добавь SUPABASE_URL и SUPABASE_ANON_KEY в Secrets).';
     }
 
     const setupBox = $('onlineBrowserSetup');

@@ -6643,6 +6643,63 @@ html, body, #app {
 .mc-tp-card strong { font-size: 12.5px; color: #BBF7D0; }
 .mc-tp-card small { font-size: 11px; color: #CBD5E1; }
 
+.mc-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mc-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.88);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  outline: none;
+}
+.mc-search-input:focus {
+  border-color: #4ADE80;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.25);
+}
+.mc-creative-gate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: rgba(234, 179, 8, 0.16);
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  color: #FEF08A;
+  font-size: 12px;
+  font-weight: 800;
+}
+.mc-perk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mc-perk-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(125, 211, 252, 0.5);
+  color: #BAE6FD;
+}
+.mc-armor-slot.clickable {
+  cursor: pointer;
+}
+.mc-armor-slot.clickable:hover {
+  border-color: #FACC15;
+}
+
 @media (max-height: 480px) {
   .mc-joy-zone { width: 92px; height: 92px; }
   .mc-hotbar { grid-template-columns: repeat(9, minmax(30px, 38px)); padding: 3px; gap: 3px; }

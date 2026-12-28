@@ -16,7 +16,7 @@ data class GameUiState(
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     val storageRepository = GameStorageRepository(application)
-    val supabaseClient = SupabaseOnlineClient()
+    val supabaseClient = SupabaseOnlineClient(storageRepository)
 
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()

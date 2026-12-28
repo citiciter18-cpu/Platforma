@@ -196,16 +196,17 @@ window.AceStrikeMarket = (function () {
     });
 
     window.SupabaseOnline.on('marketPayouts', data => {
-      if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) return;
+      const list = data && (Array.isArray(data.payouts) ? data.payouts : Array.isArray(data.items) ? data.items : null);
+      if (!data || !data.ok || !list || !list.length) return;
       const host = cfg && cfg.getHostApi ? cfg.getHostApi() : null;
       let totalNet = 0;
-      data.items.forEach(row => {
+      list.forEach(row => {
         totalNet += getSellerPayout(row.price_aisiki);
       });
       if (totalNet > 0 && host && host.addAisiki) {
         host.addAisiki(totalNet);
         if (host.showToast) {
-          host.showToast(`Рынок: продано лотов (${data.items.length})! +${fmtNum(totalNet)} Айсиков`);
+          host.showToast(`Рынок: продано лотов (${list.length})! +${fmtNum(totalNet)} Айсиков`);
         }
         if (cfg && cfg.onInventoryChanged) cfg.onInventoryChanged();
         if (cfg && cfg.rerenderModal) cfg.rerenderModal();
@@ -232,11 +233,11 @@ window.AceStrikeMarket = (function () {
       }
 
       const row = data.listing || {};
-      if (data.action === 'create') {
+      if (data.action === 'listed' || data.action === 'create') {
         if (host && host.showToast) host.showToast('Лот выставлен на Рынок за Айсики!');
         marketTab = 'mine';
         refresh();
-      } else if (data.action === 'buy') {
+      } else if (data.action === 'bought' || data.action === 'buy') {
         const k = row.item_kind || (act && act.kind);
         const id = row.item_id || (act && act.itemId);
         const ex = row.extra_id || (act && act.extraId) || '';
@@ -244,7 +245,7 @@ window.AceStrikeMarket = (function () {
         const meta = Data.getMarketItemMeta(k, id, ex);
         if (host && host.showToast) host.showToast(`Куплено на Рынке: ${meta.title}!`);
         refresh();
-      } else if (data.action === 'cancel') {
+      } else if (data.action === 'cancelled' || data.action === 'cancel') {
         const k = row.item_kind || (act && act.kind);
         const id = row.item_id || (act && act.itemId);
         const ex = row.extra_id || (act && act.extraId) || '';

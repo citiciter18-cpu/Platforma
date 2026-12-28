@@ -156,17 +156,22 @@ window.MinecraftWorld3D = (function () {
                 else if (biome === 'mesa') blk = B.terracotta;
                 else blk = B.dirt;
               } else {
-                // Stone & Deepslate with rich ores!
+                // Stone & Deepslate with rich ores (including Copper, Amethyst, Ruby, Titanium & Enderite!)
                 const r = hash3(wx, y, wz, seed + 777);
-                if (y <= 5 && r < 0.012) blk = B.ancient_debris;
-                else if (y <= 5 && r < 0.024) blk = B.obsidian;
-                else if (y <= 9 && r < 0.044) blk = B.diamond_ore;
-                else if (y <= 11 && r < 0.056) blk = B.emerald_ore;
-                else if (y <= 12 && r < 0.082) blk = B.redstone_ore;
-                else if (y <= 14 && r < 0.105) blk = B.gold_ore;
-                else if (y <= 16 && r < 0.125) blk = B.lapis_ore;
-                else if (y <= 24 && r < 0.165) blk = B.iron_ore;
-                else if (y <= 30 && r < 0.215) blk = B.coal_ore;
+                if (y <= 4 && r < 0.008) blk = B.enderite_ore;
+                else if (y <= 5 && r < 0.017) blk = B.ancient_debris;
+                else if (y <= 6 && r < 0.028) blk = B.obsidian;
+                else if (y <= 8 && r < 0.040) blk = B.titanium_ore;
+                else if (y <= 9 && r < 0.056) blk = B.diamond_ore;
+                else if (y <= 10 && r < 0.068) blk = B.ruby_ore;
+                else if (y <= 11 && r < 0.080) blk = B.emerald_ore;
+                else if (y <= 13 && r < 0.102) blk = B.redstone_ore;
+                else if (y <= 14 && r < 0.120) blk = B.amethyst_ore;
+                else if (y <= 15 && r < 0.142) blk = B.gold_ore;
+                else if (y <= 17 && r < 0.160) blk = B.lapis_ore;
+                else if (y <= 24 && r < 0.200) blk = B.iron_ore;
+                else if (y <= 28 && r < 0.238) blk = B.copper_ore;
+                else if (y <= 32 && r < 0.280) blk = B.coal_ore;
                 else blk = y <= 6 ? B.deepslate : B.stone;
               }
             } else if (y <= SEA_LEVEL) {
@@ -424,8 +429,29 @@ window.MinecraftWorld3D = (function () {
             const wz = wz0 + lz;
             const em = def.emissive || 0;
 
-            // Special 3D Torch geometry!
+            // Special 3D Torch & Lantern geometry!
             if (def.isTorch) {
+              if (def.key === 'lantern') {
+                const ironC = hexToRgb('#334155');
+                const coreC = hexToRgb('#FDE047');
+                const lx0 = wx + 0.30, lx1 = wx + 0.70, lz0 = wz + 0.30, lz1 = wz + 0.70;
+                // Iron base & top cap
+                pushQuad(lx0, y, lz1, lx1, y, lz1, lx1, y + 0.12, lz1, lx0, y + 0.12, lz1, 0, 0, 1, ironC, 0);
+                pushQuad(lx1, y, lz0, lx0, y, lz0, lx0, y + 0.12, lz0, lx1, y + 0.12, lz0, 0, 0, -1, ironC, 0);
+                pushQuad(lx1, y, lz1, lx1, y, lz0, lx1, y + 0.12, lz0, lx1, y + 0.12, lz1, 1, 0, 0, ironC, 0);
+                pushQuad(lx0, y, lz0, lx0, y, lz1, lx0, y + 0.12, lz1, lx0, y + 0.12, lz0, -1, 0, 0, ironC, 0);
+                // Glowing golden glass core
+                const gx0 = wx + 0.33, gx1 = wx + 0.67, gz0 = wz + 0.33, gz1 = wz + 0.67;
+                pushQuad(gx0, y + 0.12, gz1, gx1, y + 0.12, gz1, gx1, y + 0.56, gz1, gx0, y + 0.56, gz1, 0, 0, 1, coreC, 0.96);
+                pushQuad(gx1, y + 0.12, gz0, gx0, y + 0.12, gz0, gx0, y + 0.56, gz0, gx1, y + 0.56, gz0, 0, 0, -1, coreC, 0.96);
+                pushQuad(gx1, y + 0.12, gz1, gx1, y + 0.12, gz0, gx1, y + 0.56, gz0, gx1, y + 0.56, gz1, 1, 0, 0, coreC, 0.96);
+                pushQuad(gx0, y + 0.12, gz0, gx0, y + 0.12, gz1, gx0, y + 0.56, gz1, gx0, y + 0.56, gz0, -1, 0, 0, coreC, 0.96);
+                // Top lid
+                pushQuad(lx0, y + 0.56, lz1, lx1, y + 0.56, lz1, lx1, y + 0.68, lz1, lx0, y + 0.68, lz1, 0, 0, 1, ironC, 0);
+                pushQuad(lx1, y + 0.56, lz0, lx0, y + 0.56, lz0, lx0, y + 0.68, lz0, lx1, y + 0.68, lz0, 0, 0, -1, ironC, 0);
+                pushQuad(lx0, y + 0.68, lz1, lx1, y + 0.68, lz1, lx1, y + 0.68, lz0, lx0, y + 0.68, lz0, 0, 1, 0, ironC, 0);
+                continue;
+              }
               const woodC = hexToRgb('#8A5A2F');
               const flameC = hexToRgb('#FEF08A');
               const emberC = hexToRgb('#F97316');
@@ -603,7 +629,11 @@ window.MinecraftWorld3D = (function () {
 
     if (it.kind === 'block') {
       const blk = Data.getBlockById(it.blockId);
-      if (blk.isTorch) {
+      if (blk.key === 'lantern') {
+        mb.addBox(0.26, -0.24, -0.62, 0.16, 0.05, 0.16, '#334155');
+        mb.addBox(0.26, -0.10, -0.62, 0.13, 0.22, 0.13, '#FDE047', 0.95);
+        mb.addBox(0.26, 0.03, -0.62, 0.16, 0.05, 0.16, '#334155');
+      } else if (blk.isTorch) {
         mb.addBox(0.26, -0.14, -0.62, 0.07, 0.38, 0.07, '#8A5A2F');
         mb.addBox(0.26, 0.08, -0.62, 0.09, 0.11, 0.09, '#F97316', 0.95);
         mb.addBox(0.26, 0.14, -0.62, 0.06, 0.06, 0.06, '#FEF08A', 1.0);
@@ -622,6 +652,33 @@ window.MinecraftWorld3D = (function () {
       mb.addBox(0.28, -0.16, -0.58, 0.06, 0.05, 0.24, e);           // crossguard
       mb.addBox(0.28, 0.10, -0.64, 0.04, 0.52, 0.10, c, em);        // main blade
       mb.addBox(0.28, 0.38, -0.66, 0.036, 0.10, 0.06, c, em);       // blade tip
+    } else if (it.kind === 'dagger') {
+      mb.addBox(0.28, -0.24, -0.54, 0.048, 0.14, 0.048, '#7C4D25');
+      mb.addBox(0.28, -0.15, -0.56, 0.055, 0.04, 0.18, e);
+      mb.addBox(0.28, -0.01, -0.60, 0.032, 0.28, 0.075, c, em);
+      mb.addBox(0.28, 0.15, -0.61, 0.028, 0.07, 0.042, c, em);
+    } else if (it.kind === 'battleaxe') {
+      mb.addBox(0.28, -0.12, -0.58, 0.052, 0.58, 0.052, '#6B4423');
+      mb.addBox(0.28, 0.14, -0.60, 0.05, 0.26, 0.34, c, em);
+      mb.addBox(0.28, 0.14, -0.77, 0.035, 0.30, 0.06, e, em);
+      mb.addBox(0.28, 0.14, -0.43, 0.035, 0.30, 0.06, e, em);
+    } else if (it.kind === 'warhammer') {
+      mb.addBox(0.28, -0.12, -0.58, 0.054, 0.56, 0.054, '#6B4423');
+      mb.addBox(0.28, 0.18, -0.60, 0.14, 0.18, 0.32, c, em);
+      mb.addBox(0.28, 0.18, -0.77, 0.15, 0.20, 0.04, e, em);
+      mb.addBox(0.28, 0.18, -0.43, 0.15, 0.20, 0.04, e, em);
+    } else if (it.kind === 'spear') {
+      mb.addBox(0.28, -0.06, -0.60, 0.042, 0.72, 0.042, '#8A5A2F');
+      mb.addBox(0.28, 0.32, -0.61, 0.055, 0.18, 0.09, c, em);
+      mb.addBox(0.28, 0.44, -0.62, 0.04, 0.10, 0.05, e, em);
+    } else if (it.kind === 'scythe') {
+      mb.addBox(0.28, -0.10, -0.58, 0.046, 0.64, 0.046, '#6B4423');
+      mb.addBox(0.28, 0.22, -0.72, 0.04, 0.11, 0.34, c, em);
+      mb.addBox(0.28, 0.14, -0.88, 0.035, 0.16, 0.08, e, em);
+    } else if (it.kind === 'staff_fire' || it.kind === 'staff_ice' || it.kind === 'staff_bolt') {
+      mb.addBox(0.28, -0.10, -0.60, 0.048, 0.66, 0.048, '#5C3A21');
+      mb.addBox(0.28, 0.22, -0.60, 0.12, 0.06, 0.12, e, 0.45);
+      mb.addSphere(0.28, 0.32, -0.60, 0.095, 0.095, 0.095, 6, 8, c, 0.95);
     } else if (it.kind === 'pickaxe') {
       mb.addBox(0.28, -0.14, -0.58, 0.05, 0.48, 0.05, '#8A5A2F');   // handle
       mb.addBox(0.28, 0.12, -0.62, 0.055, 0.09, 0.34, c, em);       // main pick head
@@ -656,11 +713,16 @@ window.MinecraftWorld3D = (function () {
       mb.addBox(0.15, -0.18, -0.58, 0.07, 0.44, 0.04, '#CBD5E1');
       mb.addBox(0.15, -0.18, -0.44, 0.07, 0.44, 0.04, '#CBD5E1');
       mb.addBox(0.15, -0.18, -0.72, 0.07, 0.44, 0.04, '#CBD5E1');
-    } else if (it.kind === 'food' || it.kind === 'potion') {
+    } else if (it.kind === 'spyglass') {
+      mb.addBox(0.26, -0.18, -0.62, 0.08, 0.08, 0.36, c);
+      mb.addBox(0.26, -0.18, -0.80, 0.10, 0.10, 0.06, e, 0.35);
+    } else if (it.kind === 'fire_charge' || it.kind === 'snowball' || it.kind === 'wind_charge' || it.kind === 'pearl') {
+      mb.addSphere(0.26, -0.16, -0.60, 0.11, 0.11, 0.11, 6, 8, c, it.kind === 'snowball' ? 0.15 : 0.85);
+    } else if (it.kind === 'food' || it.kind === 'potion' || it.kind === 'chorus' || it.kind === 'xp_bottle') {
       mb.addSphere(0.26, -0.18, -0.60, 0.10, 0.11, 0.10, 6, 8, c, em);
       mb.addBox(0.26, -0.06, -0.60, 0.03, 0.06, 0.03, e, em);
     } else {
-      // Generic 3D item (ender pearl, bucket, flint, compass, totem, gem)
+      // Generic 3D item (bucket, flint, compass, clock, totem, gem, armor)
       mb.addBox(0.26, -0.18, -0.60, 0.14, 0.16, 0.10, c, em);
       mb.addBox(0.26, -0.18, -0.62, 0.08, 0.08, 0.12, e, em);
     }
@@ -785,11 +847,24 @@ window.MinecraftWorld3D = (function () {
     const shMb = new MeshBuilder();
     shMb.addCylinder(0, 0, 0, 0.55, 0.55, 0.03, 10, '#0F172A');
 
+    // 7. Elemental magic projectiles (Fireball, Iceball, Lightning Bolt)
+    const fireMb = new MeshBuilder();
+    fireMb.addSphere(0, 0, 0, 0.24, 0.24, 0.24, 6, 8, '#F97316', 0.96);
+    fireMb.addSphere(0, 0, 0, 0.14, 0.14, 0.14, 5, 6, '#FEF08A', 1.0);
+    const iceMb = new MeshBuilder();
+    iceMb.addSphere(0, 0, 0, 0.18, 0.18, 0.18, 6, 8, '#38BDF8', 0.90);
+    const boltMb = new MeshBuilder();
+    boltMb.addBox(0, 0, 0, 0.09, 0.09, 0.92, '#FACC15', 1.0);
+    boltMb.addBox(0, 0, 0, 0.14, 0.14, 0.42, '#C084FC', 0.90);
+
     return {
       selectionBox: selMb.build(renderer),
       arrow: arrMb.build(renderer),
       pearl: pearlMb.build(renderer),
       trident: triMb.build(renderer),
+      fireball: fireMb.build(renderer),
+      iceball: iceMb.build(renderer),
+      bolt: boltMb.build(renderer),
       sun: sunMb.build(renderer),
       moon: moonMb.build(renderer),
       shadow: shMb.build(renderer)

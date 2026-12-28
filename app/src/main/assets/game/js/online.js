@@ -86,6 +86,21 @@ window.SupabaseOnline = (function () {
     return String(raw || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
   }
 
+  function isBlockedHost(hostRaw) {
+    const h = String(hostRaw || '').toLowerCase().trim().replace(/^\[|\]$/g, '');
+    if (!h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === '::1' || h === '0.0.0.0') return true;
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+    if (m) {
+      const a = Number(m[1]), b = Number(m[2]);
+      if (a === 127 || a === 10 || a === 0) return true;
+      if (a === 169 && b === 254) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 172 && b >= 16 && b <= 31) return true;
+      if (a === 100 && b >= 64 && b <= 127) return true;
+    }
+    return !h.includes('.');
+  }
+
   function normalizeUrl(raw) {
     let clean = stripQuotesAndSpaces(raw).replace(/\/+$/, '');
     if (!clean || clean.includes('YOUR_SUPABASE_URL')) return '';
@@ -95,6 +110,7 @@ window.SupabaseOnline = (function () {
     try {
       const u = new URL(clean);
       if (u.protocol !== 'https:') return '';
+      if (isBlockedHost(u.hostname)) return '';
       return u.origin;
     } catch (e) {
       return '';
@@ -162,7 +178,14 @@ window.SupabaseOnline = (function () {
   }
 
   function getBrowserConfig() {
-    return readBrowserConfig();
+    const cfg = readBrowserConfig();
+    if (!cfg.url && hasBridge() && typeof window.AndroidBridge.getSavedSupabaseUrl === 'function') {
+      try {
+        const nativeUrl = normalizeUrl(window.AndroidBridge.getSavedSupabaseUrl());
+        if (nativeUrl) return { url: nativeUrl, key: '' };
+      } catch (e) {}
+    }
+    return cfg;
   }
 
   function setBrowserConfig(rawUrl, rawKey) {
@@ -173,13 +196,38 @@ window.SupabaseOnline = (function () {
     if (key.startsWith('sb_secret_')) {
       return { ok: false, msg: 'Нужен Publishable (sb_publishable_...) или anon ключ, а не sb_secret_!' };
     }
+    if (hasBridge() && typeof window.AndroidBridge.setSupabaseConfig === 'function') {
+      try {
+        const rawRes = window.AndroidBridge.setSupabaseConfig(url, key);
+        const parsed = JSON.parse(rawRes || '{}');
+        if (!parsed.ok) {
+          return { ok: false, msg: parsed.msg || 'Некорректные данные Supabase' };
+        }
+        memBrowserConfig = { url, key };
+        lastConfigSource = 'bridge';
+        preferBrowserOverride = false;
+        try {
+          localStorage.setItem(LS_URL, url);
+          localStorage.setItem(LS_KEY, key);
+        } catch (e2) {}
+        lastError = null;
+        lastConnected = false;
+        if (payloadProvider) {
+          startLoop(payloadProvider);
+        } else {
+          fetchLeaderboard();
+          fetchChat();
+        }
+        return { ok: true, msg: parsed.msg || 'Подключаемся к Supabase...' };
+      } catch (e) {}
+    }
     memBrowserConfig = { url, key };
     lastConfigSource = 'manual';
     try {
       localStorage.setItem(LS_URL, url);
       localStorage.setItem(LS_KEY, key);
     } catch (e) {}
-    preferBrowserOverride = true;
+    preferBrowserOverride = !hasBridge();
     lastError = null;
     if (payloadProvider) {
       startLoop(payloadProvider);
@@ -193,6 +241,9 @@ window.SupabaseOnline = (function () {
   function clearBrowserConfig() {
     memBrowserConfig = { url: '', key: '' };
     lastConfigSource = 'none';
+    if (hasBridge() && typeof window.AndroidBridge.clearSupabaseConfig === 'function') {
+      try { window.AndroidBridge.clearSupabaseConfig(); } catch (e) {}
+    }
     try {
       localStorage.removeItem(LS_URL);
       localStorage.removeItem(LS_KEY);
@@ -201,12 +252,26 @@ window.SupabaseOnline = (function () {
     lastConnected = false;
     lastError = null;
     remotePlayers = [];
-    if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
     if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
+    if (leaderboardTimer) { clearInterval(leaderboardTimer); leaderboardTimer = null; }
     emit('presence', { ok: false, configured: false, players: [], error: null });
   }
 
+  function syncStoredConfigToBridgeIfNeeded() {
+    if (!hasBridge() || typeof window.AndroidBridge.setSupabaseConfig !== 'function') return;
+    try {
+      if (window.AndroidBridge.isSupabaseConfigured()) return;
+      const cfg = readBrowserConfig();
+      if (cfg.url && cfg.key && !cfg.key.startsWith('sb_secret_')) {
+        window.AndroidBridge.setSupabaseConfig(cfg.url, cfg.key);
+        preferBrowserOverride = false;
+      }
+    } catch (e) {}
+  }
+
   function isConfigured() {
+    syncStoredConfigToBridgeIfNeeded();
     if (useBridge()) return true;
     const cfg = readBrowserConfig();
     return !!(cfg.url && cfg.key);
@@ -364,7 +429,7 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('presence', { configured: false, ok: false, players: [] });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1, acestrike: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1, acestrike: 1, minecraft: 1 };
     const hexRe = /^#[0-9A-Fa-f]{6}$/;
     const round2 = v => Math.round(v * 100) / 100;
     const body = {
@@ -389,21 +454,29 @@ window.SupabaseOnline = (function () {
     const cutoff = new Date(Date.now() - 20000).toISOString();
     const selectUrl = cfg.url + '/rest/v1/online_players?select=player_id,nickname,game_mode,x,y,z,yaw,pet_id,pet_neon,hero_outfit,hero_hat,coins,ps99_power,ps99_zone,updated_at&updated_at=gte.' + encodeURIComponent(cutoff) + '&order=updated_at.desc&limit=30';
 
-    const postPromise = fetchWithTimeout(upsertUrl, {
+    const sendUpsert = payloadBody => fetchWithTimeout(upsertUrl, {
       method: 'POST',
       headers: buildBrowserHeaders(cfg.key, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal'
       }),
-      body: JSON.stringify(body)
-    }, 4500).then(resp => {
+      body: JSON.stringify(payloadBody)
+    }, 5000);
+
+    const postPromise = sendUpsert(body).then(resp => {
+      if (resp.status === 400 && body.game_mode !== 'hub') {
+        return sendUpsert(Object.assign({}, body, { game_mode: 'hub' })).then(r2 => {
+          if (!r2.ok) throw new Error('http_' + r2.status);
+          return true;
+        });
+      }
       if (!resp.ok) throw new Error('http_' + resp.status);
       return true;
     });
 
     const getPromise = fetchWithTimeout(selectUrl, {
       headers: buildBrowserHeaders(cfg.key)
-    }, 4500).then(resp => {
+    }, 5000).then(resp => {
       if (!resp.ok) throw new Error('http_' + resp.status);
       return resp.json();
     });
@@ -464,23 +537,31 @@ window.SupabaseOnline = (function () {
       _onNativeEvent('chatSent', { configured: false, ok: false, error: 'not_configured' });
       return;
     }
-    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1, acestrike: 1 };
+    const allowedModes = { hub: 1, adopt: 1, ps99: 1, gorilla: 1, drive: 1, mmorpg: 1, acestrike: 1, minecraft: 1 };
     const body = {
       player_id: String(playerId || '').trim().slice(0, 48),
       nickname: sanitizeText(nickname, 20, 'Игрок'),
       game_mode: allowedModes[gameMode] ? gameMode : 'hub',
       message: sanitizeText(message, 120, '')
     };
-    fetch(cfg.url + '/rest/v1/online_chat', {
+    const postChat = b => fetch(cfg.url + '/rest/v1/online_chat', {
       method: 'POST',
       headers: buildBrowserHeaders(cfg.key, {
         'Content-Type': 'application/json',
         Prefer: 'return=minimal'
       }),
-      body: JSON.stringify(body)
-    })
+      body: JSON.stringify(b)
+    });
+    postChat(body)
       .then(resp => {
+        if (resp.status === 400 && body.game_mode !== 'hub') {
+          return postChat(Object.assign({}, body, { game_mode: 'hub' })).then(r2 => {
+            if (!r2.ok) throw new Error('http_' + r2.status);
+          });
+        }
         if (!resp.ok) throw new Error('http_' + resp.status);
+      })
+      .then(() => {
         _onNativeEvent('chatSent', { configured: true, ok: true });
         browserFetchChat();
       })
