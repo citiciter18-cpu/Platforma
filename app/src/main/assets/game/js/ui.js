@@ -444,6 +444,14 @@ window.GameUI = (function () {
         gameApi.enterAceStrike();
       });
     }
+    const btnLaunchMinecraft = $('btnLaunchMinecraft');
+    if (btnLaunchMinecraft) {
+      btnLaunchMinecraft.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        gameApi.enterMinecraft();
+      });
+    }
     const btnHubGift = $('btnHubGift');
     if (btnHubGift) {
       btnHubGift.addEventListener('click', () => {
@@ -1001,7 +1009,7 @@ window.GameUI = (function () {
       vig.classList.remove('hidden-fade');
       hud.classList.add('hidden');
       $('petOverheadTag').classList.add('hidden');
-    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike') {
+    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') {
       hub.classList.add('hidden');
       menu.classList.add('hidden');
       vig.classList.add('hidden-fade');

@@ -564,6 +564,19 @@ window.GameIcons = (function () {
     armorVest: `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M12 2.5L20 6v6c0 5-3.4 8.2-8 9.6-4.6-1.4-8-4.6-8-9.6V6l8-3.5z" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.6"/>
       <path d="M12 6v11" stroke="#0284C7" stroke-width="2"/>
+    </svg>`,
+
+    minecraftCube: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="16,3 29,10 16,17 3,10" fill="#55B53B" stroke="#0F172A" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="3,10 16,17 16,29 3,22" fill="#8A5A36" stroke="#0F172A" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="29,10 16,17 16,29 29,22" fill="#6F4629" stroke="#0F172A" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="3,10 16,17 16,20.5 3,13.5" fill="#469A30"/>
+      <polygon points="29,10 16,17 16,20.5 29,13.5" fill="#398226"/>
+    </svg>`,
+
+    pickaxe: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <line x1="6" y1="26" x2="21" y2="11" stroke="#A1622C" stroke-width="3.6" stroke-linecap="square"/>
+      <path d="M9 6 C16 4, 24 8, 26 23 L22 22 C21 12, 16 9, 8 10 Z" fill="#22E6F2" stroke="#0891B2" stroke-width="1.5" stroke-linejoin="round"/>
     </svg>`
   };
 

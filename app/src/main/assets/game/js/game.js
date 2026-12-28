@@ -12,13 +12,14 @@
   const MMORPG = window.MmorpgGame;
   const MMORPGData = window.MMORPGData;
   const AceStrike = window.AceStrikeGame;
+  const Minecraft = window.MinecraftGame;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const LS_PERM_ID = 'dr_permanent_player_id_v1';
   const SHOWCASE_IDS = ['starter_cat', 'starter_dog', 'moss_spirit', 'jelly_wisp', 'moss_stag', 'cosmic_dragon', 'astral_crown_dragon'];
 
   let state = Data.createDefaultState();
-  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'drive' | 'mmorpg' | 'acestrike' | 'menu' | 'play'
+  let mode = 'hub'; // 'hub' | 'ps99' | 'gorilla' | 'drive' | 'mmorpg' | 'acestrike' | 'minecraft' | 'menu' | 'play'
   let showcaseIndex = 0;
 
   let renderer = null;
@@ -177,6 +178,14 @@
         state.acestrike = Object.assign({}, defAs, state.acestrike);
       }
     }
+    const defMc = Minecraft ? Minecraft.createDefaultState() : null;
+    if (defMc) {
+      if (!state.minecraft || typeof state.minecraft !== 'object') {
+        state.minecraft = defMc;
+      } else {
+        state.minecraft = Object.assign({}, defMc, state.minecraft);
+      }
+    }
     if (!state.hudLayouts || typeof state.hudLayouts !== 'object') {
       state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {}, acestrike: {} };
     } else {
@@ -260,6 +269,7 @@
     if (Drive && Drive.updateHud) Drive.updateHud();
     if (MMORPG && MMORPG.updateHud) MMORPG.updateHud();
     if (AceStrike && AceStrike.updateHud) AceStrike.updateHud();
+    if (Minecraft && Minecraft.updateHud) Minecraft.updateHud();
   }
 
   function ensureMmorpgBagSynced() {
@@ -479,6 +489,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
+      if (Minecraft) Minecraft.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -496,6 +507,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
+      if (Minecraft) Minecraft.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
       if (Online) Online.syncNow();
@@ -514,6 +526,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
+      if (Minecraft) Minecraft.stop();
       UI.setMode('gorilla');
       Gorilla.start();
       if (Online) Online.syncNow();
@@ -532,6 +545,7 @@
       if (Gorilla) Gorilla.stop();
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
+      if (Minecraft) Minecraft.stop();
       UI.setMode('drive');
       Drive.start();
       if (Online) Online.syncNow();
@@ -550,6 +564,7 @@
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
       if (AceStrike) AceStrike.stop();
+      if (Minecraft) Minecraft.stop();
       UI.setMode('mmorpg');
       MMORPG.start();
       if (Online) Online.syncNow();
@@ -568,8 +583,28 @@
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
+      if (Minecraft) Minecraft.stop();
       UI.setMode('acestrike');
       AceStrike.start();
+      if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    enterMinecraft() {
+      if (!Minecraft) {
+        UI.showToast('Модуль Майнкрафт 3D не загрузился — обнови страницу!', 'violet');
+        return;
+      }
+      mode = 'minecraft';
+      if (PS99) PS99.stop();
+      if (Gorilla) Gorilla.stop();
+      if (Drive) Drive.stop();
+      if (MMORPG) MMORPG.stop();
+      if (AceStrike) AceStrike.stop();
+      UI.setMode('minecraft');
+      Minecraft.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -1786,7 +1821,7 @@
     joyZone.addEventListener('pointercancel', endJoy);
 
     canvas.addEventListener('pointerdown', e => {
-      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg') return;
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
       Audio.unlock();
       camDrag.active = true;
       camDrag.id = e.pointerId;
@@ -1833,7 +1868,7 @@
 
   /* ==================== SIMULATION UPDATE ==================== */
   function updateSimulation(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
     if (mode === 'hub' || mode === 'menu') {
       if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
       if (mode === 'menu' && Math.random() < dt * 10) {
@@ -2093,7 +2128,7 @@
   }
 
   function renderScene(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
       const pivot = [0, 3.4, 15];
@@ -2299,6 +2334,8 @@
       MMORPG.updateAndRender(dt, timeSec);
     } else if (mode === 'acestrike' && AceStrike) {
       AceStrike.updateAndRender(dt, timeSec);
+    } else if (mode === 'minecraft' && Minecraft) {
+      Minecraft.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(dt, timeSec);
@@ -2342,6 +2379,10 @@
       } else if (mode === 'acestrike') {
         if (AceStrike && AceStrike.handleBack()) return;
         if (AceStrike) AceStrike.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'minecraft') {
+        if (Minecraft && Minecraft.handleBack()) return;
+        if (Minecraft) Minecraft.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -2442,6 +2483,17 @@
           showToast: UI.showToast,
           returnToHub: gameApi.returnToHub,
           openOnlineModal: gameApi.openOnlineModal
+        });
+      }
+      if (Minecraft) {
+        Minecraft.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          scheduleSave,
+          saveNow,
+          refreshAll: UI.refreshAll,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub
         });
       }
       if (window.HudEditor) {

@@ -583,6 +583,16 @@ window.Engine3D = (function () {
       return { tris };
     }
 
+    deleteMesh(mesh) {
+      if (!mesh) return;
+      if (this.useWebGL && this.gl && mesh.buf) {
+        try { this.gl.deleteBuffer(mesh.buf); } catch (e) {}
+        mesh.buf = null;
+      }
+      mesh.count = 0;
+      mesh.tris = null;
+    }
+
     _useMainProg() {
       if (this.activeProgName === 'main') return;
       const gl = this.gl;

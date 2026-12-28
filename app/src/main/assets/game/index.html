@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Игровой Портал — AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=33" />
+  <title>Игровой Портал — Майнкрафт 3D, AceStrike 3D, Драконий Край 3D и другие</title>
+  <link rel="stylesheet" href="css/style.css?v=34" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -59,7 +59,7 @@
           <div class="hub-brand-txt">
             <div class="hub-brand-row">
               <strong>ИГРОВОЙ ПОРТАЛ</strong>
-              <span class="hub-ver-pill">6 ИГР 3D</span>
+              <span class="hub-ver-pill">7 ИГР 3D</span>
             </div>
             <small id="hubNickLabel">Игрок</small>
           </div>
@@ -95,10 +95,32 @@
             <span>ЖИВЫЕ 3D МИРЫ • ОБЛАЧНОЕ СОХРАНЕНИЕ • ОНЛАЙН</span>
           </div>
           <h1 class="hub-title">ВЫБЕРИ СВОЮ АРЕНУ</h1>
-          <p class="hub-subtitle">Единый профиль, общие Айсики, друзья и 6 полноценных 3D-игр в одном приложении</p>
+          <p class="hub-subtitle">Единый профиль, общие Айсики, друзья и 7 полноценных 3D-игр в одном приложении</p>
         </div>
 
         <div class="hub-grid hub-grid-six">
+          <button id="btnLaunchMinecraft" class="hub-card hub-card-minecraft">
+            <span class="btn-shine"></span>
+            <div class="hub-card-glow" aria-hidden="true"></div>
+            <div class="hub-card-top">
+              <div class="hub-card-badge hub-badge-mc">НОВИНКА • VOXEL 3D</div>
+              <div class="hub-card-icon-wrap hub-ic-minecraft">
+                <span class="svg-ic ic-lg" data-icon="minecraftCube"></span>
+              </div>
+            </div>
+            <div class="hub-card-info">
+              <h2>Майнкрафт 3D</h2>
+              <p>Большой 3D мир (6 биомов, пещеры, руды), все мечи, кирки, топоры, броня, крафт, лук, TNT и мобы!</p>
+              <div class="hub-tags">
+                <span>1024×1024</span><span>Все инструменты</span><span>Крафт 3D</span>
+              </div>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>Играть 3D</span>
+            </div>
+          </button>
+
           <button id="btnLaunchAceStrike" class="hub-card hub-card-acestrike">
             <span class="btn-shine"></span>
             <div class="hub-card-glow" aria-hidden="true"></div>
@@ -235,6 +257,115 @@
 
       <div class="hub-footer">
         <span>Supabase Онлайн • Живые игроки • Общий чат • Друзья • Подарки • Единые Айсики</span>
+      </div>
+    </section>
+
+    <!-- ==================== MINECRAFT 3D VOXEL SANDBOX SCREEN ==================== -->
+    <section id="minecraftScreen" class="minecraft-screen hidden" aria-label="Майнкрафт 3D">
+      <div id="mcTouchLayer" class="mc-touch-layer" aria-label="Обзор камеры Майнкрафт 3D"></div>
+      <div id="mcHurtOverlay" class="mc-hurt-overlay" aria-hidden="true"></div>
+
+      <!-- Center Classic Voxel Crosshair + Target Block Tooltip + Mining Progress -->
+      <div class="mc-crosshair" aria-hidden="true"><span></span><span></span></div>
+      <div id="mcTargetLabel" class="mc-target-label hidden">Блок травы</div>
+      <div id="mcMineProgWrap" class="mc-mine-prog-wrap hidden">
+        <div id="mcMineProgFill" class="mc-mine-prog-fill" style="width:0%"></div>
+      </div>
+
+      <!-- Top Bar -->
+      <div class="mc-top-bar">
+        <div class="mc-top-left">
+          <button id="btnMcBack" class="hud-rect-btn" aria-label="Назад в портал">
+            <span class="svg-ic ic-sm" data-icon="back"></span>
+          </button>
+          <div class="mc-coords-pill">
+            <strong>МАЙНКРАФТ 3D</strong>
+            <small id="mcCoordsLine">X:4 Y:20 Z:4 • Равнины • День</small>
+          </div>
+        </div>
+        <div class="mc-top-right">
+          <button id="mcFlyBtn" class="mc-top-btn hidden">Полёт: ВЫКЛ</button>
+          <button id="mcModeBtn" class="mc-top-btn mc-mode-btn">Выживание</button>
+          <button id="btnMcWorldMap" class="mc-top-btn">
+            <span class="svg-ic ic-xs" data-icon="map"></span>
+            <span>Мир</span>
+          </button>
+          <button id="btnMcAllItems" class="mc-top-btn mc-all-btn">
+            <span class="svg-ic ic-xs" data-icon="chest"></span>
+            <span>Все вещи</span>
+          </button>
+          <button id="btnMcInv" class="mc-top-btn mc-inv-btn">
+            <span class="svg-ic ic-xs" data-icon="pickaxe"></span>
+            <span>Крафт</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Controls + 9-Slot Voxel Hotbar -->
+      <div class="mc-bottom-dock">
+        <div class="mc-bottom-left">
+          <div id="mcJoystickZone" class="joystick-zone mc-joy-zone" aria-label="Движение">
+            <div class="joystick-base mc-joy-base">
+              <div id="mcJoystickKnob" class="joystick-knob mc-joy-knob"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mc-hotbar-wrap">
+          <div class="mc-vitals-strip">
+            <div class="mc-vital-chip mc-hp-chip">
+              <span>HP</span>
+              <div class="mc-vbar"><div id="mcHpFill" style="width:100%"></div></div>
+              <b id="mcHpVal">20/20</b>
+            </div>
+            <div id="mcHeldName" class="mc-held-name">Алмазный меч</div>
+            <div class="mc-vital-chip mc-ar-chip">
+              <span>БРОНЯ</span>
+              <div class="mc-vbar"><div id="mcArmorFill" style="width:75%"></div></div>
+              <b id="mcArmorVal">15/20</b>
+            </div>
+          </div>
+          <div id="mcHotbar" class="mc-hotbar" role="toolbar" aria-label="Слоты быстрого доступа"></div>
+        </div>
+
+        <div class="mc-action-pad">
+          <div class="mc-action-top">
+            <button id="btnMcDown" class="mc-act-btn mc-btn-sec" aria-label="Присесть или вниз">
+              <span class="svg-ic ic-xs" data-icon="crouch"></span>
+              <span>Вниз</span>
+            </button>
+            <button id="btnMcJump" class="mc-act-btn mc-btn-jump" aria-label="Прыжок или вверх">
+              <span class="svg-ic ic-sm" data-icon="chevronUp"></span>
+              <span>Прыжок</span>
+            </button>
+          </div>
+          <div class="mc-action-main">
+            <button id="btnMcMine" class="mc-act-btn mc-btn-mine" aria-label="Ломать блок или бить">
+              <span class="svg-ic ic-sm" data-icon="pickaxe"></span>
+              <span>Ломать</span>
+            </button>
+            <button id="btnMcPlace" class="mc-act-btn mc-btn-place" aria-label="Поставить блок или использовать">
+              <span class="svg-ic ic-sm" data-icon="minecraftCube"></span>
+              <span>Ставить</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minecraft Inventory / Crafting / Smelting / Creative All-Items / World Map Modal -->
+      <div id="mcSubBackdrop" class="modal-backdrop hidden">
+        <div class="fantasy-modal mc-modal">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="svg-ic ic-md" data-icon="minecraftCube"></span>
+              <h2 id="mcModalTitle">Майнкрафт 3D • Инвентарь и Верстак</h2>
+            </div>
+            <button id="btnMcSubClose" class="modal-close" aria-label="Закрыть">
+              <span class="svg-ic ic-sm" data-icon="close"></span>
+            </button>
+          </div>
+          <div id="mcModalBody" class="mc-modal-body"></div>
+        </div>
       </div>
     </section>
 
@@ -1899,10 +2030,10 @@
     </div>
   </div>
 
-  <script src="js/icons.js?v=27"></script>
+  <script src="js/icons.js?v=34"></script>
   <script src="js/data.js?v=27"></script>
   <script src="js/audio.js?v=28"></script>
-  <script src="js/engine3d.js?v=29"></script>
+  <script src="js/engine3d.js?v=34"></script>
   <script src="js/world3d.js?v=28"></script>
   <script src="js/online.js?v=33"></script>
   <script src="js/ps99_data.js?v=28"></script>
@@ -1919,8 +2050,11 @@
   <script src="js/acestrike_world3d.js?v=33"></script>
   <script src="js/acestrike_market.js?v=33"></script>
   <script src="js/acestrike.js?v=33"></script>
+  <script src="js/minecraft_data.js?v=34"></script>
+  <script src="js/minecraft_world3d.js?v=34"></script>
+  <script src="js/minecraft.js?v=34"></script>
   <script src="js/hud_editor.js?v=28"></script>
-  <script src="js/ui.js?v=28"></script>
-  <script src="js/game.js?v=33"></script>
+  <script src="js/ui.js?v=34"></script>
+  <script src="js/game.js?v=34"></script>
 </body>
 </html>
