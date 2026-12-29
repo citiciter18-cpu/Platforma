@@ -5,6 +5,12 @@ window.AceStrikeWorld3D = (function () {
 
   /* ==================== 7 DISTINCT 3D TACTICAL MAPS ==================== */
   function buildMap(renderer, mapId) {
+    if (renderer && renderer.setAtmosphere) renderer.setAtmosphere({
+      skyTop: '#4A7FB5', skyMid: '#9DB8C4', skyBot: '#F2C894', fogColor: '#EBCB9E',
+      sunDir: [0.75, 0.5, 0.25], sunColor: '#FFD9A0', sunI: 1.25,
+      fogNear: 60, fogFar: 300, fogMax: 0.66, cloudColor: '#FBEED3', cloudAmt: 0.16,
+      stars: 0.0, exposure: 1.02, saturation: 1.06, detail: 0.6
+    });
     const map = Data.getMapById(mapId);
     const mb = new MeshBuilder();
     const colliders = [];
@@ -280,6 +286,12 @@ window.AceStrikeWorld3D = (function () {
 
   /* ==================== 3D LOBBY STAGE ==================== */
   function buildLobbyStage(renderer) {
+    if (renderer && renderer.setAtmosphere) renderer.setAtmosphere({
+      skyTop: '#4A7FB5', skyMid: '#9DB8C4', skyBot: '#F2C894', fogColor: '#EBCB9E',
+      sunDir: [0.75, 0.5, 0.25], sunColor: '#FFD9A0', sunI: 1.25,
+      fogNear: 70, fogFar: 320, fogMax: 0.6, cloudColor: '#FBEED3', cloudAmt: 0.16,
+      stars: 0.0, exposure: 1.02, saturation: 1.06, detail: 0.6
+    });
     const mb = new MeshBuilder();
     for (let ix = -4; ix <= 4; ix++) {
       for (let iz = -5; iz <= 3; iz++) {

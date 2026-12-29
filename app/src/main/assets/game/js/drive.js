@@ -392,6 +392,15 @@ window.DriveGame = (function () {
         <path d="M62 19 L96 19 L110 27 L54 27 Z" fill="#0B132B" stroke="#BAE6FD" stroke-width="1"/>
         <rect x="30" y="23" width="10" height="5" rx="1.5" fill="#FEF08A"/>
         <path d="M124 24 L142 18 L140 26 L122 28 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>`;
+    } else if (shape === 'astra') {
+      bodySvg = `
+        <path d="M10 39 L20 30 Q52 21 78 19 L104 23 Q130 29 144 35 L142 42 L12 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
+        <path d="M50 23 Q68 13 92 19 L106 27 L46 28 Z" fill="#091124" stroke="${acc}" stroke-width="1.2"/>
+        <path d="M58 21 Q72 15 90 20 L84 26 L56 26 Z" fill="${acc}" opacity="0.85"/>
+        <path d="M12 33 L26 34 L24 37 L11 37 Z" fill="#9BEAFF"/>
+        <path d="M118 24 L144 19 L145 26 L122 29 Z" fill="#0F172A" stroke="${acc}" stroke-width="1"/>
+        <path d="M130 33 L143 35 L142 38 L129 37 Z" fill="#FF2A55"/>
+        <circle cx="20" cy="35" r="1.8" fill="#FFF6D8"/>`;
     } else if (shape === 'hyper' || shape === 'super') {
       bodySvg = `
         <path d="M14 40 L26 31 L56 20 L92 19 L126 27 L142 35 L140 42 L14 42 Z" fill="${col}" stroke="#0F172A" stroke-width="1.5"/>
@@ -419,9 +428,10 @@ window.DriveGame = (function () {
     const rWheel = isOffroad ? 11.8 : 10.5;
     const wheelSvg = cx => `
       <circle cx="${cx}" cy="42" r="${rWheel}" fill="#090D16" stroke="#334155" stroke-width="1.5"/>
-      <circle cx="${cx}" cy="42" r="${rWheel * 0.62}" fill="#CBD5E1"/>
-      <circle cx="${cx}" cy="42" r="${rWheel * 0.34}" fill="#0F172A"/>
-      <circle cx="${cx}" cy="42" r="2.2" fill="${col}"/>`;
+      <circle cx="${cx}" cy="42" r="${rWheel * 0.66}" fill="#1E293B" stroke="#CBD5E1" stroke-width="1.6"/>
+      <path d="M${cx - rWheel * 0.52} 42 L${cx + rWheel * 0.52} 42 M${cx - rWheel * 0.26} ${42 - rWheel * 0.45} L${cx + rWheel * 0.26} ${42 + rWheel * 0.45} M${cx - rWheel * 0.26} ${42 + rWheel * 0.45} L${cx + rWheel * 0.26} ${42 - rWheel * 0.45}" stroke="#E2E8F0" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="42" r="${rWheel * 0.30}" fill="#0F172A" stroke="#94A3B8" stroke-width="1"/>
+      <circle cx="${cx}" cy="42" r="2.4" fill="${col}"/>`;
 
     return `
       <svg viewBox="0 0 156 58" aria-hidden="true">
@@ -483,7 +493,7 @@ window.DriveGame = (function () {
           </div>
         </div>`;
 
-      const classes = ['ALL', 'D', 'C', 'B', 'A', 'S', 'S+'];
+      const classes = ['ALL', 'D', 'C', 'B', 'A', 'S', 'S+', 'S++'];
       const filterBar = `
         <div class="drive-class-filters">
           ${classes.map(cl => `

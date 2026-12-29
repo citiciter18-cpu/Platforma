@@ -113,6 +113,12 @@ window.MMORPGWorld3D = (function () {
 
   /* ==================== OVERWORLD BUILDER (CITIES + PVE + PVP + DUNGEON PORTALS) ==================== */
   function buildLargeMap(renderer) {
+    if (renderer && renderer.setAtmosphere) renderer.setAtmosphere({
+      skyTop: '#1E4FA3', skyMid: '#4E8FE0', skyBot: '#FFE3B3', fogColor: '#F3D9B0',
+      sunDir: [0.65, 0.55, 0.3], sunColor: '#FFE9BC', sunI: 1.15,
+      fogNear: 120, fogFar: 430, fogMax: 0.7, cloudColor: '#FFF4E0', cloudAmt: 0.5,
+      stars: 0.12, exposure: 1.0, saturation: 1.1, detail: 0.5
+    });
     const mb = new MeshBuilder();
     const dungeonPortals = [];
 
@@ -244,6 +250,12 @@ window.MMORPGWorld3D = (function () {
 
   /* ==================== 3D DUNGEON ARENA BUILDER ==================== */
   function buildDungeonArena(renderer, dungeonDef) {
+    if (renderer && renderer.setAtmosphere) renderer.setAtmosphere({
+      skyTop: '#241254', skyMid: '#4C2A85', skyBot: '#8B5CF6', fogColor: '#3B2A63',
+      sunDir: [0.3, 0.7, 0.4], sunColor: '#C4B5FD', sunI: 0.65,
+      fogNear: 42, fogFar: 220, fogMax: 0.8, cloudColor: '#7C6BB0', cloudAmt: 0.15,
+      stars: 0.5, exposure: 0.95, saturation: 1.08, detail: 0.55
+    });
     const col = (dungeonDef && dungeonDef.color) || '#4ADE80';
     const mb = new MeshBuilder();
 

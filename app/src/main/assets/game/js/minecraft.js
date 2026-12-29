@@ -1167,10 +1167,38 @@ window.MinecraftGame = (function () {
     const eye = getEyePos();
     const fwd = getForwardVec(pl.yaw, pl.pitch);
     const target = [eye[0] + fwd[0] * 10, eye[1] + fwd[1] * 10, eye[2] + fwd[2] * 10];
+    const sunAng = (mc.timeOfDay || 0.22) * Math.PI * 2;
+
+    /* Dynamic day/night atmosphere synced to the orbiting sun & moon meshes */
+    if (renderer.setAtmosphere) {
+      const sunEl = Math.sin(sunAng);
+      const dayF = Math.min(1, Math.max(0, (sunEl + 0.06) / 0.42));
+      const duskF = Math.min(1, Math.max(0, 1 - Math.abs(sunEl) * 3.2 - 0.12)) * (sunEl > -0.22 ? 1 : 0.3);
+      const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      let skyTop = lerp3([0.02, 0.04, 0.15], [0.16, 0.44, 0.92], dayF);
+      let skyMid = lerp3([0.06, 0.10, 0.27], [0.40, 0.71, 1.0], dayF);
+      let skyBot = lerp3([0.13, 0.18, 0.40], [0.85, 0.95, 1.0], dayF);
+      let fogC = lerp3([0.10, 0.15, 0.30], [0.69, 0.87, 0.97], dayF);
+      skyTop = lerp3(skyTop, [0.24, 0.16, 0.39], duskF * 0.72);
+      skyMid = lerp3(skyMid, [0.71, 0.29, 0.48], duskF * 0.72);
+      skyBot = lerp3(skyBot, [1.0, 0.70, 0.42], duskF * 0.8);
+      fogC = lerp3(fogC, [0.94, 0.64, 0.42], duskF * 0.7);
+      renderer.setAtmosphere({
+        skyTop, skyMid, skyBot, fogColor: fogC,
+        sunDir: [Math.cos(sunAng) * 0.72, Math.sin(sunAng), -0.3],
+        sunColor: duskF > 0.35 ? [1.0, 0.62, 0.32] : [1.0, 0.95, 0.77],
+        sunI: 0.22 + dayF * 0.95 + duskF * 0.25,
+        fogNear: 85, fogFar: 380, fogMax: 0.72,
+        cloudColor: lerp3([0.16, 0.20, 0.38], [1, 1, 1], dayF),
+        cloudAmt: 0.25 + dayF * 0.3,
+        stars: (1 - dayF) * (1 - duskF * 0.55),
+        exposure: 0.88 + dayF * 0.14,
+        saturation: 1.1, detail: 0.16
+      });
+    }
     renderer.beginFrame(eye, target, timeSec, 68, 0.1);
 
     // 1. Sun & Moon orbiting overhead
-    const sunAng = (mc.timeOfDay || 0.22) * Math.PI * 2;
     Mat4.fromTRS(matTemp, eye[0] + Math.cos(sunAng) * 180, eye[1] + Math.sin(sunAng) * 180, eye[2] - 40, 0, 0, 0, 1, 1, 1);
     renderer.drawMesh(commonProps.sun, matTemp);
     Mat4.fromTRS(matTemp, eye[0] - Math.cos(sunAng) * 180, eye[1] - Math.sin(sunAng) * 180, eye[2] - 40, 0, 0, 0, 1, 1, 1);
