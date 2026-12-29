@@ -131,7 +131,9 @@ window.AceStrikeGame = (function () {
     inspectTimer: 0,
     equipAnim: 0,
     grenadeThrowAnim: 0,
-    spawnProtect: 2.0
+    spawnProtect: 2.0,
+    lastYaw: 0, lastPitch: 0,
+    swayX: 0, swayY: 0, adsBlend: 0
   };
 
   // Controls
@@ -1597,6 +1599,18 @@ window.AceStrikeGame = (function () {
     if (pl.hitmarkerTimer > 0) pl.hitmarkerTimer = Math.max(0, pl.hitmarkerTimer - dt);
     if (pl.knifeSwing > 0) pl.knifeSwing = Math.max(0, pl.knifeSwing - dt);
     if (pl.inspectTimer > 0) pl.inspectTimer = Math.max(0, pl.inspectTimer - dt);
+    // Weapon sway lag from look velocity + smooth ADS blend
+    {
+      const dYaw = ((pl.yaw - pl.lastYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const dPitch = pl.pitch - pl.lastPitch;
+      const invDt = dt > 0 ? 1 / dt : 0;
+      const tSwX = Math.max(-0.055, Math.min(0.055, dYaw * invDt * 0.011));
+      const tSwY = Math.max(-0.045, Math.min(0.045, -dPitch * invDt * 0.011));
+      pl.swayX += (tSwX - pl.swayX) * Math.min(1, dt * 13);
+      pl.swayY += (tSwY - pl.swayY) * Math.min(1, dt * 13);
+      pl.lastYaw = pl.yaw; pl.lastPitch = pl.pitch;
+    }
+    pl.adsBlend = (pl.adsBlend || 0) + ((pl.ads ? 1 : 0) - (pl.adsBlend || 0)) * Math.min(1, dt * 11);
     if (pl.equipAnim > 0) pl.equipAnim = Math.max(0, pl.equipAnim - dt);
     if (pl.grenadeThrowAnim > 0) pl.grenadeThrowAnim = Math.max(0, pl.grenadeThrowAnim - dt);
     if (pl.recoilKick > 0) pl.recoilKick = Math.max(0, pl.recoilKick - dt * 0.55);
@@ -1909,9 +1923,10 @@ window.AceStrikeGame = (function () {
     if (pl.alive && !hideForSniperScope) {
       renderer.clearDepth();
       const fp = getFpViewmodel(renderer);
-      const bobX = Math.cos(pl.bobCycle) * 0.015 * (pl.ads ? 0.2 : 1);
-      const bobY = Math.abs(Math.sin(pl.bobCycle)) * 0.019 * (pl.ads ? 0.2 : 1);
-      const breathY = Math.sin(timeSec * 2.4) * 0.0055 * (pl.ads ? 0.2 : 1);
+      const bobAdsK = 1 - (pl.adsBlend || 0) * 0.8;
+      const bobX = Math.cos(pl.bobCycle) * 0.015 * bobAdsK;
+      const bobY = Math.abs(Math.sin(pl.bobCycle)) * 0.019 * bobAdsK;
+      const breathY = Math.sin(timeSec * 2.4) * 0.0055 * bobAdsK;
 
       Mat4.fromTRS(matFp, eye[0], eye[1], eye[2], 0, pl.yaw, 0, 1, 1, 1);
       Mat4.fromTRS(matFpRot, 0, 0, 0, effPitch, 0, 0, 1, 1, 1);
@@ -2071,17 +2086,28 @@ window.AceStrikeGame = (function () {
         }
       } else {
         // Weapons & 4 CS2 Grenades viewmodel
-        const adsShiftX = (pl.ads && pl.slot !== 'grenade') ? -0.18 : 0;
-        const adsShiftY = (pl.ads && pl.slot !== 'grenade') ? 0.055 : 0;
-        const reloadDip = pl.reloading ? Math.sin((pl.reloadTimer / Math.max(0.1, pl.reloadTotal)) * Math.PI) * -0.26 : 0;
-        const equipDip = pl.equipAnim > 0 ? -Math.sin((pl.equipAnim / 0.45) * Math.PI) * 0.14 : 0;
-
-        let offX = bobX + adsShiftX;
-        let offY = -bobY + breathY + adsShiftY + reloadDip + equipDip;
+        const adsB = (pl.adsBlend || 0) * (pl.slot !== 'grenade' ? 1 : 0);
+        const adsShiftX = -0.18 * adsB;
+        const adsShiftY = 0.055 * adsB;
+        const equipPhase = pl.equipAnim > 0 ? Math.sin((pl.equipAnim / 0.45) * Math.PI) : 0;
+        const equipDip = -equipPhase * 0.14;
+        // Phased reload animation: tilt down -> magazine swap -> charging rack snap
+        let reloadDip = 0, reloadRotX = 0, reloadRotZ = 0;
+        if (pl.reloading) {
+          const rp = Math.max(0, Math.min(1, 1 - pl.reloadTimer / Math.max(0.1, pl.reloadTotal)));
+          if (rp < 0.3) { const k = rp / 0.3; reloadDip = -0.13 * k; reloadRotX = -0.42 * k; reloadRotZ = 0.38 * k; }
+          else if (rp < 0.62) { const k = (rp - 0.3) / 0.32; const s = Math.sin(k * Math.PI); reloadDip = -0.13 - s * 0.11; reloadRotX = -0.42 + s * 0.22; reloadRotZ = 0.38 - 0.28 * k; }
+          else { const k = (rp - 0.62) / 0.38; const rack = Math.sin(Math.min(1, k * 1.7) * Math.PI); reloadDip = -0.13 * (1 - k); reloadRotX = -0.34 * (1 - k) - rack * 0.16; reloadRotZ = 0.10 * (1 - k); }
+        }
+        // Strafe lean into movement + look-velocity sway lag
+        const strafeIn = Math.max(-1, Math.min(1, (joy.active ? joy.dx : 0) + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)));
+        const leanZ = strafeIn * 0.045 * (1 - adsB * 0.6);
+        let offX = bobX + adsShiftX + (pl.swayX || 0) * (1 - adsB * 0.55);
+        let offY = -bobY + breathY + adsShiftY + reloadDip + equipDip + (pl.swayY || 0) * (1 - adsB * 0.55);
         let offZ = pl.recoilKick;
-        let rotX = pl.recoilKick * 1.4 - (pl.reloading ? 0.45 : 0);
-        let rotY = 0;
-        let rotZ = pl.reloading ? 0.35 : 0;
+        let rotX = pl.recoilKick * 1.4 + reloadRotX - equipPhase * 0.38;
+        let rotY = (pl.swayX || 0) * 2.4 * (1 - adsB * 0.5);
+        let rotZ = reloadRotZ - leanZ + (pl.swayY || 0) * 1.6;
 
         if (pl.slot === 'grenade') {
           offY += Math.sin(timeSec * 3.0) * 0.008;
@@ -2095,7 +2121,7 @@ window.AceStrikeGame = (function () {
           }
         } else if (pl.inspectTimer > 0) {
           const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
-          offX -= ip * 0.08; offY += ip * 0.04; rotY += ip * 0.68; rotZ -= ip * 0.22;
+          offX -= ip * 0.08; offY += ip * 0.04; rotY += ip * 0.68; rotZ -= ip * 0.22; rotX += ip * 0.20;
         }
 
         Mat4.fromTRS(matChild, offX, offY, offZ, rotX, rotY, rotZ, 1, 1, 1);
@@ -2976,11 +3002,12 @@ window.AceStrikeGame = (function () {
   /* 4. SHOP MODAL — CURRENCY, CASES & VIP ONLY (ALL SKINS UNBOXED FROM CASES!) */
   function renderShopModal(body) {
     const as = getAsState();
-    if (!['currency', 'cases', 'premium'].includes(shopTab)) shopTab = 'currency';
+    if (!['currency', 'cases', 'premium', 'market'].includes(shopTab)) shopTab = 'currency';
     const tabs = [
       { id: 'currency', label: 'Валюта', icon: 'coin' },
       { id: 'cases', label: 'Кейсы', icon: 'caseBox' },
-      { id: 'premium', label: 'Премиум', icon: 'crown' }
+      { id: 'premium', label: 'Премиум', icon: 'crown' },
+      { id: 'market', label: 'Рынок', icon: 'shop' }
     ];
 
     let contentHtml = '';
@@ -3022,6 +3049,8 @@ window.AceStrikeGame = (function () {
           <button class="as-shop-buy-btn" data-shop-open-case="${c.id}">К кейсу</button>
         </div>`).join('')}
       </div>`;
+    } else if (shopTab === 'market') {
+      contentHtml = '<div id="asMarketBody"></div>';
     } else {
       contentHtml = `<div class="as-vip-card">
         <div class="as-vip-ic">${window.GameIcons.get('crown')}</div>
@@ -3043,7 +3072,11 @@ window.AceStrikeGame = (function () {
       <div class="as-shop-main">${contentHtml}</div>
     </div>`;
 
-    body.querySelectorAll('[data-shop-tab]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); shopTab = btn.dataset.shopTab; renderSubModal(); }));
+    body.querySelectorAll('[data-shop-tab]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); shopTab = btn.dataset.shopTab; renderSubModal(); if (shopTab === 'market' && window.AceStrikeMarket) window.AceStrikeMarket.refresh(); }));
+    if (shopTab === 'market' && window.AceStrikeMarket) {
+      const mBody = $('asMarketBody');
+      if (mBody) window.AceStrikeMarket.render(mBody);
+    }
     const dailyBtn = $('btnAsClaimDaily');
     if (dailyBtn) {
       dailyBtn.addEventListener('click', () => {
@@ -3302,12 +3335,27 @@ window.AceStrikeGame = (function () {
   }
 
   /* ==================== PUBLIC MODULE API ==================== */
-  function init(api) { hostApi = api; bindInputs(); }
+  function init(api) {
+    hostApi = api; bindInputs();
+    if (window.AceStrikeMarket) {
+      window.AceStrikeMarket.init({
+        getAsState,
+        getHostApi: () => hostApi,
+        getPlayerId: () => { const st = hostApi && hostApi.getState ? hostApi.getState() : null; return st ? (st.playerId || '') : ''; },
+        getPlayerNick: () => getPlayerNick(),
+        fmt,
+        onInventoryChanged: () => { if (hostApi && hostApi.scheduleSave) hostApi.scheduleSave(); updateLobbyHud(); },
+        rerenderModal: () => { if (activeModal === 'shop' && shopTab === 'market') renderSubModal(); },
+        openCases: () => { shopTab = 'cases'; renderSubModal(); }
+      });
+    }
+  }
 
   function start() {
     active = true; subMode = 'lobby'; activeModal = null;
     syncScreenVisibility();
     updateLobbyHud();
+    try { if (window.AceStrikeMarket) window.AceStrikeMarket.checkPayouts(); } catch (e) {}
     try { ensureRendererAssets(); } catch (e) { console.error('AceStrike assets error:', e); }
   }
 
