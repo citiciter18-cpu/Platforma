@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Майнкрафт 3D, AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=35" />
+  <link rel="stylesheet" href="css/style.css?v=36" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -228,6 +228,28 @@
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
               <span>Сесть за руль</span>
+            </div>
+          </button>
+
+          <button id="btnLaunchVice6" class="hub-card hub-card-vice6">
+            <span class="btn-shine"></span>
+            <div class="hub-card-glow" aria-hidden="true"></div>
+            <div class="hub-card-top">
+              <div class="hub-card-badge">ОТКРЫТЫЙ МИР • GTA</div>
+              <div class="hub-card-icon-wrap hub-ic-vice6">
+                <span class="svg-ic ic-lg" data-icon="car"></span>
+              </div>
+            </div>
+            <div class="hub-card-info">
+              <h2>Вайс-Сити VI 3D</h2>
+              <p>Пешком и за рулём по неоновому городу! Угоняй машины, уходи от полиции, выполняй доставки и перекрашивайся в Pay'n'Spray.</p>
+              <div class="hub-tags">
+                <span>Открытый мир</span><span>Полиция</span><span>Задания</span>
+              </div>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>В город!</span>
             </div>
           </button>
 
@@ -1052,6 +1074,70 @@
           </div>
           <div id="driveSubBody" class="ps99-sub-body"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== ВАЙС-СИТИ VI (GTA STYLE) ==================== -->
+    <section id="vice6Screen" class="vice6-screen hidden" aria-label="Вайс-Сити VI">
+      <div id="vice6TouchLayer" class="ps99-touch-layer" aria-label="Камера Вайс-Сити"></div>
+
+      <div class="vice6-top-bar">
+        <div class="vice6-top-left">
+          <button id="btnVice6Back" class="hud-rect-btn" aria-label="Назад к играм">
+            <span class="svg-ic ic-sm" data-icon="back"></span>
+          </button>
+          <div class="vice6-title-badge">
+            <strong>ВАЙС-СИТИ VI</strong>
+            <small id="vice6Mission">Свободный город</small>
+          </div>
+          <div id="vice6Stars" class="vice6-stars" title="Уровень розыска">☆☆☆☆☆</div>
+        </div>
+        <div class="vice6-top-right">
+          <div class="vice6-clock" id="vice6Clock">18:24</div>
+          <div class="curr-pill curr-coin" title="Наличные">
+            <span class="svg-ic ic-sm" data-icon="coin"></span>
+            <span id="vice6Money">$ 250</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="vice6Banner" class="vice6-banner hidden">
+        <div id="vice6BannerTitle"></div>
+        <small id="vice6BannerSub"></small>
+      </div>
+      <div id="vice6CashPopup" class="vice6-cash-popup"></div>
+      <div id="vice6Prompt" class="vice6-prompt hidden"></div>
+
+      <div id="vice6BustedBar" class="vice6-busted hidden">
+        <span>ПОЛИЦИЯ РЯДОМ — УБЕГАЙ, ИЛИ ТЕБЯ АРЕСТУЮТ!</span>
+        <div class="vice6-busted-track"><div id="vice6BustedFill"></div></div>
+      </div>
+
+      <div class="vice6-radar-frame" aria-hidden="true">
+        <canvas id="vice6Radar" width="150" height="150"></canvas>
+      </div>
+
+      <div id="vice6JoyZone" class="vice6-joy-zone" aria-label="Виртуальный джойстик">
+        <div id="vice6JoyBase" class="vice6-joy-base"><div id="vice6JoyKnob" class="vice6-joy-knob"></div></div>
+      </div>
+
+      <div id="vice6SpeedWrap" class="vice6-speed hidden" aria-label="Спидометр">
+        <strong id="vice6SpeedVal">0</strong><small>КМ/Ч</small>
+        <div class="vice6-nitro-track"><div id="vice6NitroFill"></div></div>
+      </div>
+
+      <div class="vice6-buttons">
+        <button id="btnVice6Brake" class="vice6-btn vice6-btn-brake" aria-label="Тормоз"><span>ТОРМОЗ</span></button>
+        <button id="btnVice6Jump" class="vice6-btn vice6-btn-jump" aria-label="Прыжок и дрифт"><span>ПРЫЖОК</span></button>
+        <button id="btnVice6Gas" class="vice6-btn vice6-btn-gas" aria-label="Газ"><span>ГАЗ</span></button>
+        <button id="btnVice6Action" class="vice6-btn vice6-btn-action" aria-label="Сесть или выйти из машины"><span>F</span><small>МАШИНА</small></button>
+        <button id="btnVice6Run" class="vice6-btn vice6-btn-run" aria-label="Включить бег"><span>БЕГ</span></button>
+        <button id="btnVice6Cam" class="vice6-btn vice6-btn-cam" aria-label="Камера ближе или дальше"><span>КАМЕРА</span></button>
+      </div>
+
+      <div id="vice6EndOverlay" class="vice6-end hidden">
+        <div class="vice6-end-title" id="vice6EndTitle">АРЕСТОВАН</div>
+        <div class="vice6-end-sub" id="vice6EndSub"></div>
       </div>
     </section>
 
@@ -2033,28 +2119,30 @@
   <script src="js/icons.js?v=34"></script>
   <script src="js/data.js?v=27"></script>
   <script src="js/audio.js?v=28"></script>
-  <script src="js/engine3d.js?v=34"></script>
-  <script src="js/world3d.js?v=28"></script>
+  <script src="js/engine3d.js?v=35"></script>
+  <script src="js/world3d.js?v=29"></script>
   <script src="js/online.js?v=35"></script>
   <script src="js/ps99_data.js?v=28"></script>
-  <script src="js/ps99_world3d.js?v=28"></script>
+  <script src="js/ps99_world3d.js?v=29"></script>
   <script src="js/ps99.js?v=28"></script>
-  <script src="js/gorilla_world3d.js?v=28"></script>
+  <script src="js/gorilla_world3d.js?v=29"></script>
   <script src="js/gorilla.js?v=28"></script>
-  <script src="js/drive_world3d.js?v=28"></script>
-  <script src="js/drive.js?v=28"></script>
+  <script src="js/drive_world3d.js?v=31"></script>
+  <script src="js/drive.js?v=29"></script>
+  <script src="js/vice6_world3d.js?v=2"></script>
+  <script src="js/vice6.js?v=2"></script>
   <script src="js/mmorpg_data.js?v=28"></script>
-  <script src="js/mmorpg_world3d.js?v=28"></script>
+  <script src="js/mmorpg_world3d.js?v=29"></script>
   <script src="js/mmorpg.js?v=28"></script>
   <script src="js/acestrike_data.js?v=33"></script>
-  <script src="js/acestrike_world3d.js?v=33"></script>
+  <script src="js/acestrike_world3d.js?v=34"></script>
   <script src="js/acestrike_market.js?v=35"></script>
   <script src="js/acestrike.js?v=33"></script>
   <script src="js/minecraft_data.js?v=35"></script>
-  <script src="js/minecraft_world3d.js?v=35"></script>
-  <script src="js/minecraft.js?v=35"></script>
+  <script src="js/minecraft_world3d.js?v=36"></script>
+  <script src="js/minecraft.js?v=36"></script>
   <script src="js/hud_editor.js?v=28"></script>
-  <script src="js/ui.js?v=35"></script>
-  <script src="js/game.js?v=35"></script>
+  <script src="js/ui.js?v=36"></script>
+  <script src="js/game.js?v=36"></script>
 </body>
 </html>

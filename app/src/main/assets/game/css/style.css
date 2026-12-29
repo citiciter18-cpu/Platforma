@@ -6708,3 +6708,273 @@ html, body, #app {
   .mc-btn-mine, .mc-btn-place { width: 54px; height: 54px; font-size: 9.5px; }
   .mc-btn-sec, .mc-btn-jump { width: 50px; height: 40px; font-size: 9.5px; }
 }
+
+/* ==========================================================================
+   GRAPHICS UPGRADE v36 — cinematic vignette over the 3D canvas, glowing
+   titles, lifted cards and polished scrollbars (all games & portal hub)
+   ========================================================================== */
+
+/* Soft cinematic vignette + sky light wash above the WebGL canvas (below every HUD screen) */
+#app::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 244, 214, 0.05) 0%, rgba(255, 244, 214, 0.0) 22%),
+    radial-gradient(ellipse 90% 78% at 50% 42%, rgba(0, 0, 0, 0) 58%, rgba(8, 12, 38, 0.20) 100%);
+}
+
+/* Glowing hero titles */
+.hub-title {
+  text-shadow: 0 2px 0 rgba(30, 41, 82, 0.35), 0 0 26px rgba(96, 189, 255, 0.55), 0 10px 34px rgba(15, 23, 64, 0.45);
+}
+.game-logo {
+  filter: drop-shadow(0 4px 14px rgba(30, 64, 175, 0.45)) drop-shadow(0 0 22px rgba(147, 197, 253, 0.35));
+}
+
+/* Hub cards lift with a deepening neon shadow on hover/press (desktop & touch) */
+.hub-card {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+.hub-card:hover {
+  transform: translateY(-4px) scale(1.015);
+  filter: brightness(1.07);
+  box-shadow: 0 18px 44px rgba(2, 6, 28, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+}
+.hub-card:active { transform: translateY(-1px) scale(0.99); }
+
+/* Menu & modal buttons get a tactile press */
+.menu-btn, .btn-game, .starter-card, .egg-open-btn, .reveal-btn {
+  transition: transform 0.13s ease, box-shadow 0.13s ease, filter 0.13s ease;
+}
+.menu-btn:active, .btn-game:active, .starter-card:active, .egg-open-btn:active, .reveal-btn:active {
+  transform: scale(0.965);
+  filter: brightness(1.08);
+}
+
+/* Pet & egg art pops off the card with a soft shadow */
+.starter-art svg, .reveal-pet-art svg, .egg-svg-box svg, .ps99-hatch-egg-art svg {
+  filter: drop-shadow(0 8px 16px rgba(15, 23, 64, 0.35));
+}
+
+/* Slim gradient scrollbars everywhere */
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.25); border-radius: 99px; }
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #7DD3FC, #818CF8);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+* { scrollbar-width: thin; scrollbar-color: #818CF8 rgba(15, 23, 42, 0.25); }
+
+::selection { background: rgba(56, 189, 248, 0.45); color: #FFFFFF; }
+
+/* Clear focus ring for keyboard/switch navigation */
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid #7DD3FC;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35);
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-card, .menu-btn, .btn-game { transition: none; }
+  .hub-card:hover { transform: none; }
+}
+
+/* ===== VICE CITY VI (GTA-style): hub card + HUD ===== */
+.hub-card-vice6 {
+  background: linear-gradient(150deg, rgba(219, 39, 120, 0.92), rgba(46, 16, 80, 0.97));
+  border-color: #FF2BD6;
+  box-shadow: 0 14px 32px rgba(255, 43, 214, 0.30);
+}
+.hub-card-vice6 .hub-card-glow { background: #FF2BD6; }
+.hub-ic-vice6 { background: linear-gradient(135deg, #FF7E5F, #FF2BD6); }
+.hub-card-vice6 .hub-card-cta { background: linear-gradient(180deg, #FF2BD6, #7C3AED); color: #FFFFFF; }
+
+.vice6-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 10px) calc(var(--safe-bottom) + 10px) calc(var(--safe-left) + 10px);
+  background: transparent;
+  pointer-events: none;
+  overflow: hidden;
+}
+.vice6-screen .ps99-touch-layer { touch-action: none; }
+
+.vice6-top-bar {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vice6-top-left { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.vice6-top-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.vice6-title-badge {
+  display: flex; flex-direction: column; line-height: 1.15;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(76, 29, 149, 0.72));
+  border: 1px solid rgba(255, 43, 214, 0.55);
+  border-radius: 12px; padding: 6px 12px; color: #FFF;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.vice6-title-badge strong {
+  font-size: 15px; letter-spacing: 1.5px; font-weight: 900;
+  background: linear-gradient(90deg, #FF7E5F, #FF2BD6, #22D3EE);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.vice6-title-badge small { font-size: 11px; color: #FDE68A; font-weight: 700; }
+.vice6-stars {
+  font-size: 21px; letter-spacing: 2px; color: rgba(100, 116, 139, 0.75);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); padding-top: 2px;
+}
+.vice6-stars.on { color: #FACC15; text-shadow: 0 0 12px rgba(250, 204, 21, 0.85), 0 2px 6px rgba(0, 0, 0, 0.6); }
+.vice6-stars.hot { animation: vice6StarPulse 0.7s ease-in-out infinite alternate; }
+@keyframes vice6StarPulse { from { transform: scale(1); } to { transform: scale(1.14); } }
+.vice6-clock {
+  background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148, 197, 255, 0.5);
+  color: #BAE6FD; border-radius: 999px; padding: 6px 12px;
+  font-weight: 800; font-size: 14px; letter-spacing: 1px;
+}
+
+.vice6-banner {
+  position: absolute; left: 50%; top: 16%; transform: translateX(-50%) scale(0.9);
+  text-align: center; z-index: 9; opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none; max-width: 92vw;
+}
+.vice6-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.vice6-banner.hidden { display: none; }
+.vice6-banner #vice6BannerTitle {
+  font-size: clamp(26px, 6vw, 46px); font-weight: 900; letter-spacing: 2px; color: #FFF;
+  text-shadow: 0 0 22px rgba(255, 43, 214, 0.8), 0 4px 0 rgba(124, 58, 237, 0.55), 0 10px 28px rgba(0, 0, 0, 0.6);
+}
+.vice6-banner small { display: block; margin-top: 4px; font-size: clamp(12px, 2.6vw, 16px); font-weight: 700; color: #FDE68A; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+
+.vice6-cash-popup {
+  position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
+  font-size: clamp(20px, 5vw, 34px); font-weight: 900; color: #4ADE80;
+  text-shadow: 0 0 16px rgba(74, 222, 128, 0.7), 0 3px 8px rgba(0, 0, 0, 0.7);
+  opacity: 0; pointer-events: none; z-index: 9;
+}
+.vice6-cash-popup.show { animation: vice6CashPop 1.15s ease-out forwards; }
+@keyframes vice6CashPop {
+  0% { opacity: 0; transform: translate(-50%, 14px) scale(0.8); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.08); }
+  35% { transform: translate(-50%, -6px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -46px) scale(1); }
+}
+
+.vice6-prompt {
+  position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #FDE68A; font-weight: 800; font-size: 14px;
+  border-radius: 999px; padding: 8px 18px; z-index: 9; pointer-events: none;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+.vice6-busted {
+  position: absolute; left: 50%; top: 27%; transform: translateX(-50%);
+  text-align: center; z-index: 10; pointer-events: none;
+  background: rgba(69, 10, 10, 0.78); border: 1px solid rgba(248, 113, 113, 0.8);
+  border-radius: 14px; padding: 10px 18px; color: #FECACA; font-weight: 900; font-size: 14px; letter-spacing: 0.5px;
+}
+.vice6-busted-track { margin-top: 8px; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.vice6-busted-track > div { height: 100%; width: 0%; background: linear-gradient(90deg, #F87171, #EF4444); transition: width 0.12s linear; }
+
+.vice6-radar-frame {
+  position: absolute; left: calc(var(--safe-left) + 14px); bottom: calc(var(--safe-bottom) + 14px);
+  width: 150px; height: 150px; border-radius: 50%; z-index: 7; pointer-events: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(148, 197, 255, 0.35);
+  overflow: hidden; background: #0A1424;
+}
+.vice6-radar-frame canvas { display: block; width: 150px; height: 150px; }
+
+.vice6-joy-zone {
+  position: absolute; left: 0; bottom: 188px; width: 230px; height: 230px;
+  z-index: 8; pointer-events: auto; touch-action: none;
+}
+.vice6-joy-base {
+  position: fixed; width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%;
+  border: 2px solid rgba(186, 230, 253, 0.55); background: rgba(15, 23, 42, 0.38);
+  opacity: 0; transition: opacity 0.15s ease; pointer-events: none;
+}
+.vice6-joy-base.show { opacity: 1; }
+.vice6-joy-knob {
+  position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85), rgba(148, 197, 255, 0.55) 55%, rgba(30, 58, 138, 0.75));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.vice6-speed {
+  position: absolute; right: calc(var(--safe-right) + 22px); bottom: 292px; z-index: 8;
+  text-align: center; color: #FFF; pointer-events: none;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.75);
+}
+.vice6-speed strong { font-size: 46px; font-weight: 900; line-height: 1; }
+.vice6-speed small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #7DD3FC; }
+.vice6-nitro-track { margin: 7px auto 0; width: 104px; height: 7px; border-radius: 999px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(125, 211, 252, 0.5); overflow: hidden; }
+.vice6-nitro-track > div { height: 100%; width: 60%; background: linear-gradient(90deg, #0EA5E9, #22D3EE, #A5F3FC); transition: width 0.15s linear; }
+
+.vice6-buttons {
+  position: absolute; right: calc(var(--safe-right) + 14px); bottom: calc(var(--safe-bottom) + 16px);
+  z-index: 9; display: grid; grid-template-columns: 80px 80px; gap: 12px; pointer-events: auto;
+}
+.vice6-btn {
+  width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.45);
+  color: #FFF; font-weight: 900; font-size: 12px; letter-spacing: 0.5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.35);
+  transition: transform 0.08s ease, filter 0.08s ease;
+}
+.vice6-btn small { font-size: 8px; letter-spacing: 1px; opacity: 0.85; }
+.vice6-btn.pressed { transform: scale(0.9); filter: brightness(1.5); }
+.vice6-btn-gas { background: radial-gradient(circle at 35% 30%, #86EFAC, #16A34A 70%); }
+.vice6-btn-brake { background: radial-gradient(circle at 35% 30%, #FCA5A5, #DC2626 70%); }
+.vice6-btn-jump { background: radial-gradient(circle at 35% 30%, #93C5FD, #2563EB 70%); }
+.vice6-btn-action {
+  background: radial-gradient(circle at 35% 30%, #FDE68A, #F59E0B 55%, #D97706 85%);
+  border-color: #FDE68A; font-size: 20px;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.55), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.vice6-btn-run { background: radial-gradient(circle at 35% 30%, #FDE68A, #D97706 70%); }
+.vice6-btn-run.on { outline: 3px solid #FDE68A; filter: brightness(1.4); }
+.vice6-btn-cam { background: radial-gradient(circle at 35% 30%, #C4B5FD, #7C3AED 70%); }
+
+.vice6-end {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 40%, rgba(69, 10, 10, 0.55), rgba(2, 6, 23, 0.88) 75%);
+  opacity: 0; transition: opacity 0.35s ease; pointer-events: none;
+}
+.vice6-end.show { opacity: 1; }
+.vice6-end.hidden { display: none; }
+.vice6-end-title {
+  font-size: clamp(42px, 11vw, 92px); font-weight: 900; letter-spacing: 8px; color: #F8FAFC;
+  text-shadow: 0 0 34px rgba(239, 68, 68, 0.85), 0 6px 0 rgba(0, 0, 0, 0.6);
+}
+.vice6-end-sub { margin-top: 10px; font-size: clamp(14px, 3vw, 20px); font-weight: 700; color: #FCA5A5; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+
+@media (max-width: 640px) {
+  .vice6-radar-frame { width: 112px; height: 112px; }
+  .vice6-radar-frame canvas { width: 112px; height: 112px; }
+  .vice6-joy-zone { bottom: 140px; width: 200px; height: 200px; }
+  .vice6-buttons { grid-template-columns: 68px 68px; gap: 10px; }
+  .vice6-btn { width: 68px; height: 68px; font-size: 11px; }
+  .vice6-btn-action { font-size: 17px; }
+  .vice6-speed { bottom: 256px; }
+  .vice6-speed strong { font-size: 36px; }
+  .vice6-prompt { bottom: 108px; font-size: 12px; }
+  .vice6-title-badge strong { font-size: 13px; }
+  .vice6-stars { font-size: 17px; }
+}

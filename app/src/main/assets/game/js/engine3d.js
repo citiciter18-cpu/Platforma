@@ -360,6 +360,18 @@ window.Engine3D = (function () {
     uniform float uTime;
     uniform float uNeonMode;
     uniform vec3 uNeonColor;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform float uSunI;
+    uniform vec3 uSkyTop;
+    uniform vec3 uSkyGround;
+    uniform vec3 uFogColor;
+    uniform float uFogNear;
+    uniform float uFogFar;
+    uniform float uFogMax;
+    uniform float uExposure;
+    uniform float uSaturation;
+    uniform float uDetail;
 
     vec3 hsv2rgb(vec3 c) {
       vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
@@ -367,22 +379,63 @@ window.Engine3D = (function () {
       return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
     }
 
+    float hash13(vec3 p) {
+      p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.23));
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    float vnoise(vec3 p) {
+      vec3 i = floor(p);
+      vec3 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float n000 = hash13(i);
+      float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
+      float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
+      float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
+      float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
+      float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
+      float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
+      float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
+      return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+                 mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+    }
+
     void main() {
       vec3 n = normalize(vNorm);
-      vec3 sunDir = normalize(vec3(0.48, 0.82, 0.34));
+      vec3 sunDir = normalize(uSunDir);
       vec3 viewDir = normalize(uCamPos - vWorldPos);
-      float diff = max(dot(n, sunDir), 0.0);
+      float dist = length(uCamPos - vWorldPos);
+
+      /* Procedural surface detail: breaks up big flat-shaded faces (grass, roads,
+         snow, sand, walls) with organic variation — no textures needed. */
+      float detFade = clamp(1.0 - dist / 300.0, 0.0, 1.0);
+      float det = vnoise(vWorldPos * 1.15) * 0.62 + vnoise(vWorldPos * 4.7) * 0.38;
+      float patch = vnoise(vWorldPos * 0.045 + vec3(7.3));
+      vec3 baseCol = vColor * (1.0 + (det - 0.5) * 0.34 * uDetail * detFade + (patch - 0.5) * 0.13 * uDetail);
+
+      /* Hemisphere sky ambient (ground bounce -> sky zenith) */
       float hemi = n.y * 0.5 + 0.5;
-      vec3 skyTint = mix(vec3(0.40, 0.44, 0.64), vec3(0.95, 0.98, 1.0), hemi);
-      vec3 lit = vColor * (skyTint * 0.54 + vec3(1.04, 0.99, 0.90) * diff * 0.72);
+      vec3 ambient = mix(uSkyGround, uSkyTop, hemi) * 0.60;
+
+      /* Warm key sun with soft wrap diffuse so shadow sides stay readable */
+      float diff = clamp((dot(n, sunDir) + 0.32) / 1.32, 0.0, 1.0);
+      vec3 lit = baseCol * (ambient + uSunColor * diff * 0.74 * uSunI);
+
+      /* Blinn-Phong sun specular sheen: water, glass, metal, snow & sand glint */
+      vec3 hv = normalize(sunDir + viewDir);
+      float spec = pow(max(dot(n, hv), 0.0), 46.0);
+      lit += uSunColor * spec * 0.38 * uSunI * (1.0 - clamp(vEmissive, 0.0, 1.0)) * clamp(diff + 0.15, 0.0, 1.0);
+
+      /* Fresnel sky rim for sculpted, rounded silhouettes */
       float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-      lit += vec3(0.32, 0.56, 1.0) * rim * 0.24;
+      lit += mix(uSkyTop, vec3(1.0), 0.30) * rim * 0.20 * (0.55 + 0.45 * uSunI);
 
       float em = vEmissive;
-      vec3 emCol = vColor * (1.06 + 0.14 * sin(uTime * 3.0 + vWorldPos.y * 0.35));
+      vec3 emCol = vColor * (1.10 + 0.16 * sin(uTime * 3.0 + vWorldPos.y * 0.35));
 
       if (vNeon > 0.5 && uNeonMode > 0.5) {
-        float pulse = 0.96 + 0.24 * sin(uTime * 4.5 + vWorldPos.y * 0.8);
+        float pulse = 0.98 + 0.26 * sin(uTime * 4.5 + vWorldPos.y * 0.8);
         if (uNeonMode > 1.5) {
           float hue = fract(uTime * 0.36 + vWorldPos.y * 0.06 + vWorldPos.x * 0.02);
           vec3 rainbow = hsv2rgb(vec3(hue, 0.92, 1.0));
@@ -396,10 +449,16 @@ window.Engine3D = (function () {
         lit = mix(lit, emCol, clamp(em, 0.0, 1.0));
       }
 
-      float dist = length(uCamPos - vWorldPos);
-      float fog = clamp((dist - 155.0) / 290.0, 0.0, 0.68);
-      vec3 fogCol = vec3(0.62, 0.82, 1.0);
-      vec3 finalCol = mix(lit, fogCol, fog);
+      /* Atmospheric distance fog matched to the sky horizon color */
+      float fogT = clamp((dist - uFogNear) / max(uFogFar - uFogNear, 1.0), 0.0, 1.0);
+      float fog = fogT * fogT * (3.0 - 2.0 * fogT) * uFogMax;
+      vec3 finalCol = mix(lit, uFogColor, fog);
+
+      /* Gentle filmic grade: exposure + saturation boost + soft contrast S-curve */
+      finalCol *= uExposure;
+      float luma = dot(finalCol, vec3(0.299, 0.587, 0.114));
+      finalCol = mix(vec3(luma), finalCol, uSaturation);
+      finalCol = mix(finalCol, finalCol * finalCol * (3.0 - 2.0 * clamp(finalCol, 0.0, 1.0)), 0.16);
       gl_FragColor = vec4(finalCol, 1.0);
     }
   `;
@@ -417,19 +476,92 @@ window.Engine3D = (function () {
     precision mediump float;
     varying vec2 vUv;
     uniform float uTime;
+    uniform vec3 uSkyTop;
+    uniform vec3 uSkyMid;
+    uniform vec3 uSkyBot;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform float uSunI;
+    uniform vec3 uCloudColor;
+    uniform float uCloudAmt;
+    uniform float uStars;
+    uniform vec3 uCamRight;
+    uniform vec3 uCamUp;
+    uniform vec3 uCamFwd;
+    uniform float uTanFov;
+    uniform float uAspect;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float noise2(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i);
+      float b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0));
+      float d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 5; i++) {
+        v += a * noise2(p);
+        p = p * 2.03 + vec2(11.7, 7.9);
+        a *= 0.55;
+      }
+      return v;
+    }
+
+    float hash31(vec3 p) {
+      return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    }
+
     void main() {
-      vec3 topCol = vec3(0.16, 0.44, 0.94);
-      vec3 midCol = vec3(0.44, 0.75, 1.0);
-      vec3 botCol = vec3(0.84, 0.94, 1.0);
-      float t = smoothstep(0.0, 0.56, vUv.y);
-      float t2 = smoothstep(0.45, 1.0, vUv.y);
-      vec3 col = mix(botCol, midCol, t);
-      col = mix(col, topCol, t2);
-      vec2 sunUv = vec2(0.76, 0.78);
-      float d = distance(vUv, sunUv);
-      col += vec3(1.0, 0.95, 0.80) * smoothstep(0.28, 0.0, d) * 0.46;
-      float band = sin(vUv.x * 7.0 + uTime * 0.16) * cos(vUv.y * 5.0 - uTime * 0.09);
-      col += vec3(0.18, 0.06, 0.30) * max(0.0, band) * smoothstep(0.45, 0.98, vUv.y) * 0.18;
+      vec2 uv = vUv * 2.0 - 1.0;
+      vec3 dir = normalize(uCamFwd + (uCamRight * uv.x * uAspect + uCamUp * uv.y) * uTanFov);
+      vec3 sunDir = normalize(uSunDir);
+      float h = dir.y;
+
+      /* Three-stop atmosphere gradient by true view direction */
+      vec3 col = mix(uSkyBot, uSkyMid, smoothstep(-0.02, 0.30, h));
+      col = mix(col, uSkyTop, smoothstep(0.20, 0.78, h));
+      col = mix(col, uSkyBot * 0.94, 1.0 - smoothstep(-0.35, 0.0, h));
+
+      float sd = dot(dir, sunDir);
+      float glow = pow(max(sd, 0.0), 160.0) * 0.55 + pow(max(sd, 0.0), 7.0) * 0.16;
+      float disc = smoothstep(0.99935, 0.99965, sd);
+      col += uSunColor * (glow * uSunI + disc * 1.35 * uSunI);
+      /* Warm sunset band hugging the horizon around the sun azimuth */
+      col += uSunColor * pow(max(sd, 0.0), 3.0) * (1.0 - clamp(abs(h), 0.0, 1.0)) * 0.10 * uSunI;
+
+      /* Procedural drifting clouds projected on the sky dome plane */
+      float cloudFade = smoothstep(0.015, 0.24, h);
+      if (cloudFade > 0.001 && uCloudAmt > 0.001) {
+        vec2 cp = dir.xz / max(h + 0.18, 0.06);
+        cp = cp * 0.85 + vec2(uTime * 0.009, uTime * 0.0035);
+        float cl = fbm(cp);
+        float density = smoothstep(0.66 - uCloudAmt * 0.30, 0.82 - uCloudAmt * 0.30, cl);
+        vec3 cloudCol = uCloudColor * (0.80 + 0.30 * cl) + uSunColor * pow(max(sd, 0.0), 3.0) * 0.22 * uSunI;
+        col = mix(col, cloudCol, density * cloudFade * 0.92);
+      }
+
+      /* Twinkling stars for night / dusk atmospheres */
+      if (uStars > 0.001) {
+        vec3 cell = floor(dir * 230.0);
+        float sh = hash31(cell);
+        float star = smoothstep(0.9965, 1.0, sh);
+        float tw = 0.65 + 0.35 * sin(uTime * 2.2 + sh * 90.0);
+        float starVis = star * tw * uStars * smoothstep(0.08, 0.55, h) * (0.35 + 0.65 * uSunI);
+        col += vec3(0.9, 0.95, 1.0) * starVis * 0.8;
+      }
+
       gl_FragColor = vec4(col, 1.0);
     }
   `;
@@ -443,7 +575,7 @@ window.Engine3D = (function () {
     void main() {
       vColor = aColor;
       gl_Position = uVP * vec4(aPos, 1.0);
-      gl_PointSize = clamp(aSize / max(gl_Position.w, 1.0), 2.0, 32.0);
+      gl_PointSize = clamp(aSize / max(gl_Position.w, 1.0), 2.0, 56.0);
     }
   `;
 
@@ -452,10 +584,13 @@ window.Engine3D = (function () {
     varying vec3 vColor;
     void main() {
       vec2 c = gl_PointCoord - vec2(0.5);
-      float r = dot(c, c);
-      if (r > 0.25) discard;
-      float alpha = smoothstep(0.25, 0.02, r);
-      gl_FragColor = vec4(vColor * 1.28, alpha * 0.92);
+      float r2 = dot(c, c) * 4.0;
+      if (r2 > 1.0) discard;
+      float core = exp(-r2 * 3.5);
+      float halo = exp(-r2 * 1.2) * 0.55;
+      float alpha = clamp(core + halo, 0.0, 1.0);
+      vec3 col = vColor * (1.15 + core * 0.9);
+      gl_FragColor = vec4(col, alpha * 0.9);
     }
   `;
 
@@ -492,6 +627,18 @@ window.Engine3D = (function () {
       this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       this.time = 0;
       this.camPos = [0, 14, 30];
+      /* Atmosphere: sky gradient, sun, fog, clouds, stars & color grade (per-game presets via setAtmosphere) */
+      this.atmo = {
+        skyTop: hexToRgb('#2B6FE0'), skyMid: hexToRgb('#63B3FF'), skyBot: hexToRgb('#DFF6FF'),
+        fogColor: hexToRgb('#C4E6F8'), sunColor: hexToRgb('#FFF1C4'),
+        sunDir: [0.48, 0.82, 0.34], sunI: 1.12,
+        fogNear: 165, fogFar: 520, fogMax: 0.72,
+        cloudColor: hexToRgb('#FFFFFF'), cloudAmt: 0.55, stars: 0.04,
+        exposure: 1.0, saturation: 1.12, detail: 0.5
+      };
+      this.camRight = [1, 0, 0];
+      this.camUp = [0, 1, 0];
+      this.camFwd = [0, 0, -1];
       this.viewMatrix = Mat4.create();
       this.projMatrix = Mat4.create();
       this.vpMatrix = Mat4.create();
@@ -507,7 +654,7 @@ window.Engine3D = (function () {
 
     initContext() {
       try {
-        const opts = { antialias: true, alpha: false, depth: true, powerPreference: 'high-performance' };
+        const opts = { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' };
         const gl = this.canvas.getContext('webgl', opts) || this.canvas.getContext('experimental-webgl', opts);
         if (gl) {
           this.gl = gl;
@@ -527,11 +674,37 @@ window.Engine3D = (function () {
               uCamPos: gl.getUniformLocation(this.mainProg, 'uCamPos'),
               uTime: gl.getUniformLocation(this.mainProg, 'uTime'),
               uNeonMode: gl.getUniformLocation(this.mainProg, 'uNeonMode'),
-              uNeonColor: gl.getUniformLocation(this.mainProg, 'uNeonColor')
+              uNeonColor: gl.getUniformLocation(this.mainProg, 'uNeonColor'),
+              uSunDir: gl.getUniformLocation(this.mainProg, 'uSunDir'),
+              uSunColor: gl.getUniformLocation(this.mainProg, 'uSunColor'),
+              uSunI: gl.getUniformLocation(this.mainProg, 'uSunI'),
+              uSkyTop: gl.getUniformLocation(this.mainProg, 'uSkyTop'),
+              uSkyGround: gl.getUniformLocation(this.mainProg, 'uSkyGround'),
+              uFogColor: gl.getUniformLocation(this.mainProg, 'uFogColor'),
+              uFogNear: gl.getUniformLocation(this.mainProg, 'uFogNear'),
+              uFogFar: gl.getUniformLocation(this.mainProg, 'uFogFar'),
+              uFogMax: gl.getUniformLocation(this.mainProg, 'uFogMax'),
+              uExposure: gl.getUniformLocation(this.mainProg, 'uExposure'),
+              uSaturation: gl.getUniformLocation(this.mainProg, 'uSaturation'),
+              uDetail: gl.getUniformLocation(this.mainProg, 'uDetail')
             };
             this.skyLoc = {
               aPos: gl.getAttribLocation(this.skyProg, 'aPos'),
-              uTime: gl.getUniformLocation(this.skyProg, 'uTime')
+              uTime: gl.getUniformLocation(this.skyProg, 'uTime'),
+              uSkyTop: gl.getUniformLocation(this.skyProg, 'uSkyTop'),
+              uSkyMid: gl.getUniformLocation(this.skyProg, 'uSkyMid'),
+              uSkyBot: gl.getUniformLocation(this.skyProg, 'uSkyBot'),
+              uSunDir: gl.getUniformLocation(this.skyProg, 'uSunDir'),
+              uSunColor: gl.getUniformLocation(this.skyProg, 'uSunColor'),
+              uSunI: gl.getUniformLocation(this.skyProg, 'uSunI'),
+              uCloudColor: gl.getUniformLocation(this.skyProg, 'uCloudColor'),
+              uCloudAmt: gl.getUniformLocation(this.skyProg, 'uCloudAmt'),
+              uStars: gl.getUniformLocation(this.skyProg, 'uStars'),
+              uCamRight: gl.getUniformLocation(this.skyProg, 'uCamRight'),
+              uCamUp: gl.getUniformLocation(this.skyProg, 'uCamUp'),
+              uCamFwd: gl.getUniformLocation(this.skyProg, 'uCamFwd'),
+              uTanFov: gl.getUniformLocation(this.skyProg, 'uTanFov'),
+              uAspect: gl.getUniformLocation(this.skyProg, 'uAspect')
             };
             this.partLoc = {
               aPos: gl.getAttribLocation(this.partProg, 'aPos'),
@@ -560,8 +733,24 @@ window.Engine3D = (function () {
       this.resize();
     }
 
+    /* Per-game atmosphere preset. Colors accept '#RRGGBB' or [r,g,b] 0..1 arrays. */
+    setAtmosphere(patch) {
+      if (!patch || !this.atmo) return;
+      const A = this.atmo;
+      for (const k of ['skyTop', 'skyMid', 'skyBot', 'fogColor', 'sunColor', 'cloudColor']) {
+        if (patch[k] !== undefined) A[k] = hexToRgb(patch[k]);
+      }
+      if (patch.sunDir && patch.sunDir.length >= 3) {
+        const l = Math.hypot(patch.sunDir[0], patch.sunDir[1], patch.sunDir[2]) || 1;
+        A.sunDir = [patch.sunDir[0] / l, patch.sunDir[1] / l, patch.sunDir[2] / l];
+      }
+      for (const k of ['sunI', 'fogNear', 'fogFar', 'fogMax', 'cloudAmt', 'stars', 'exposure', 'saturation', 'detail']) {
+        if (typeof patch[k] === 'number' && isFinite(patch[k])) A[k] = patch[k];
+      }
+    }
+
     resize() {
-      const cap = this.highQuality ? 1.5 : 1.0;
+      const cap = this.highQuality ? 2.0 : 1.0;
       this.dpr = Math.min(window.devicePixelRatio || 1, cap);
       const w = Math.max(1, Math.floor(window.innerWidth * this.dpr));
       const h = Math.max(1, Math.floor(window.innerHeight * this.dpr));
@@ -610,10 +799,27 @@ window.Engine3D = (function () {
       this.time = timeSec;
       this.camPos = eye;
       const aspect = Math.max(0.5, this.canvas.width / Math.max(1, this.canvas.height));
-      Mat4.perspective(this.projMatrix, (fovDeg || 54) * Math.PI / 180, aspect, nearPlane || 0.5, 560);
+      const fovRad = (fovDeg || 54) * Math.PI / 180;
+      Mat4.perspective(this.projMatrix, fovRad, aspect, nearPlane || 0.5, 560);
       Mat4.lookAt(this.viewMatrix, eye, target, [0, 1, 0]);
       Mat4.multiply(this.vpMatrix, this.projMatrix, this.viewMatrix);
 
+      /* Camera basis for the directional sky dome (sun, clouds & stars move correctly with view) */
+      {
+        let fx = target[0] - eye[0], fy = target[1] - eye[1], fz = target[2] - eye[2];
+        const fl = Math.hypot(fx, fy, fz) || 1;
+        fx /= fl; fy /= fl; fz /= fl;
+        let rx = -fz, ry = 0, rz = fx;
+        let rl = Math.hypot(rx, rz);
+        if (rl < 1e-5) { rx = 1; ry = 0; rz = 0; rl = 1; }
+        rx /= rl; rz /= rl;
+        const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+        this.camFwd = [fx, fy, fz];
+        this.camRight = [rx, ry, rz];
+        this.camUp = [ux, uy, uz];
+      }
+
+      const A = this.atmo;
       if (this.useWebGL) {
         const gl = this.gl;
         gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -624,23 +830,52 @@ window.Engine3D = (function () {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.skyBuf);
         gl.enableVertexAttribArray(this.skyLoc.aPos);
         gl.vertexAttribPointer(this.skyLoc.aPos, 2, gl.FLOAT, false, 0, 0);
-        gl.uniform1f(this.skyLoc.uTime, timeSec);
+        const sl = this.skyLoc;
+        gl.uniform1f(sl.uTime, timeSec);
+        gl.uniform3fv(sl.uSkyTop, A.skyTop);
+        gl.uniform3fv(sl.uSkyMid, A.skyMid);
+        gl.uniform3fv(sl.uSkyBot, A.skyBot);
+        gl.uniform3fv(sl.uSunDir, A.sunDir);
+        gl.uniform3fv(sl.uSunColor, A.sunColor);
+        gl.uniform1f(sl.uSunI, A.sunI);
+        gl.uniform3fv(sl.uCloudColor, A.cloudColor);
+        gl.uniform1f(sl.uCloudAmt, A.cloudAmt);
+        gl.uniform1f(sl.uStars, A.stars);
+        gl.uniform3fv(sl.uCamRight, this.camRight);
+        gl.uniform3fv(sl.uCamUp, this.camUp);
+        gl.uniform3fv(sl.uCamFwd, this.camFwd);
+        gl.uniform1f(sl.uTanFov, Math.tan(fovRad * 0.5));
+        gl.uniform1f(sl.uAspect, aspect);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
         gl.enable(gl.DEPTH_TEST);
         this._useMainProg();
-        gl.uniformMatrix4fv(this.mainLoc.uVP, false, this.vpMatrix);
-        gl.uniform3fv(this.mainLoc.uCamPos, eye);
-        gl.uniform1f(this.mainLoc.uTime, timeSec);
-        gl.uniform1f(this.mainLoc.uNeonMode, 0);
-        gl.uniform3f(this.mainLoc.uNeonColor, 0.2, 0.9, 1.0);
+        const ml = this.mainLoc;
+        gl.uniformMatrix4fv(ml.uVP, false, this.vpMatrix);
+        gl.uniform3fv(ml.uCamPos, eye);
+        gl.uniform1f(ml.uTime, timeSec);
+        gl.uniform1f(ml.uNeonMode, 0);
+        gl.uniform3f(ml.uNeonColor, 0.2, 0.9, 1.0);
+        gl.uniform3fv(ml.uSunDir, A.sunDir);
+        gl.uniform3fv(ml.uSunColor, A.sunColor);
+        gl.uniform1f(ml.uSunI, A.sunI);
+        gl.uniform3fv(ml.uSkyTop, A.skyTop);
+        gl.uniform3fv(ml.uSkyGround, A.skyBot);
+        gl.uniform3fv(ml.uFogColor, A.fogColor);
+        gl.uniform1f(ml.uFogNear, A.fogNear);
+        gl.uniform1f(ml.uFogFar, A.fogFar);
+        gl.uniform1f(ml.uFogMax, A.fogMax);
+        gl.uniform1f(ml.uExposure, A.exposure);
+        gl.uniform1f(ml.uSaturation, A.saturation);
+        gl.uniform1f(ml.uDetail, A.detail);
       } else if (this.ctx2d) {
         const ctx = this.ctx2d;
         const w = this.canvas.width, h = this.canvas.height;
+        const css = (rgb) => `rgb(${Math.min(255, (rgb[0] * 255) | 0)},${Math.min(255, (rgb[1] * 255) | 0)},${Math.min(255, (rgb[2] * 255) | 0)})`;
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, '#2563EB');
-        g.addColorStop(0.55, '#6EC1FF');
-        g.addColorStop(1, '#DCEEFF');
+        g.addColorStop(0, css(A.skyTop));
+        g.addColorStop(0.55, css(A.skyMid));
+        g.addColorStop(1, css(A.skyBot));
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
         this.fallbackTris.length = 0;

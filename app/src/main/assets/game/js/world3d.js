@@ -125,6 +125,12 @@ window.World3D = (function () {
 
   /* Build the Huge Open World Static Mesh */
   function buildWorld(renderer) {
+    if (renderer && renderer.setAtmosphere) renderer.setAtmosphere({
+      skyTop: '#2B6FE0', skyMid: '#63B3FF', skyBot: '#DFF6FF', fogColor: '#C4E6F8',
+      sunDir: [0.48, 0.82, 0.34], sunColor: '#FFF1C4', sunI: 1.12,
+      fogNear: 165, fogFar: 520, fogMax: 0.72, cloudColor: '#FFFFFF', cloudAmt: 0.55,
+      stars: 0.04, exposure: 1.0, saturation: 1.12, detail: 0.5
+    });
     const mb = new MeshBuilder();
 
     // 1. Infinite shimmering tropical sea surrounding the island

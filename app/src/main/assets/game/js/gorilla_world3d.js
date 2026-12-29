@@ -453,6 +453,37 @@ window.GorillaWorld3D = (function () {
   }
 
   function buildWorld(renderer, mapId) {
+    if (renderer && renderer.setAtmosphere) {
+      if (mapId === 'mountains') {
+        renderer.setAtmosphere({
+          skyTop: '#2563EB', skyMid: '#7DD3FC', skyBot: '#E0F2FE', fogColor: '#D6ECFA',
+          sunDir: [0.5, 0.8, 0.3], sunColor: '#FFF3C9', sunI: 1.18,
+          fogNear: 130, fogFar: 560, fogMax: 0.7, cloudColor: '#FFFFFF', cloudAmt: 0.5,
+          stars: 0.0, exposure: 1.0, saturation: 1.1, detail: 0.5
+        });
+      } else if (mapId === 'city') {
+        renderer.setAtmosphere({
+          skyTop: '#312E81', skyMid: '#7C5CBF', skyBot: '#FFB36B', fogColor: '#C99B8A',
+          sunDir: [0.72, 0.34, 0.3], sunColor: '#FFB37A', sunI: 1.05,
+          fogNear: 80, fogFar: 360, fogMax: 0.72, cloudColor: '#E8C8E8', cloudAmt: 0.3,
+          stars: 0.25, exposure: 1.0, saturation: 1.14, detail: 0.55
+        });
+      } else if (mapId === 'volcano') {
+        renderer.setAtmosphere({
+          skyTop: '#3B1D2E', skyMid: '#7A2E3F', skyBot: '#FF8C4A', fogColor: '#8A4A3A',
+          sunDir: [0.6, 0.45, 0.35], sunColor: '#FFB37A', sunI: 0.85,
+          fogNear: 50, fogFar: 260, fogMax: 0.78, cloudColor: '#9A6A5E', cloudAmt: 0.12,
+          stars: 0.35, exposure: 0.98, saturation: 1.08, detail: 0.6
+        });
+      } else {
+        renderer.setAtmosphere({
+          skyTop: '#2E7DE0', skyMid: '#6FC3FF', skyBot: '#D8F3DC', fogColor: '#BFE8D8',
+          sunDir: [0.5, 0.82, 0.3], sunColor: '#FFF1C4', sunI: 1.15,
+          fogNear: 110, fogFar: 440, fogMax: 0.7, cloudColor: '#FFFFFF', cloudAmt: 0.52,
+          stars: 0.0, exposure: 1.01, saturation: 1.13, detail: 0.5
+        });
+      }
+    }
     if (mapId === 'mountains') return buildMountainsMap(renderer);
     if (mapId === 'city') return buildCityMap(renderer);
     if (mapId === 'volcano') return buildVolcanoMap(renderer);

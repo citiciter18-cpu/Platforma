@@ -111,6 +111,12 @@ window.PS99World3D = (function () {
 
   /* ==================== PRE-LOCATION: 50-EGG PEDESTAL PLAZA (LIKE ORIGINAL PS99!) ==================== */
   function buildEggPlazaWorld(renderer, zones) {
+    if (renderer && renderer.setAtmosphere) renderer.setAtmosphere({
+      skyTop: '#3D8BFF', skyMid: '#7CC4FF', skyBot: '#E3F7FF', fogColor: '#CFEFFF',
+      sunDir: [0.45, 0.85, 0.3], sunColor: '#FFF3C9', sunI: 1.2,
+      fogNear: 95, fogFar: 340, fogMax: 0.62, cloudColor: '#FFFFFF', cloudAmt: 0.42,
+      stars: 0.0, exposure: 1.02, saturation: 1.18, detail: 0.45
+    });
     const mb = new MeshBuilder();
     // Grand Plaza Deck (z = 6 .. 120, center z = 63, depth 114)
     mb.addBox(0, -1.8, 63, 38.0, 3.6, 116.0, '#1E293B');
@@ -171,6 +177,12 @@ window.PS99World3D = (function () {
   };
 
   function buildZoneWorld(renderer, zone) {
+    if (renderer && renderer.setAtmosphere) renderer.setAtmosphere({
+      skyTop: '#3D8BFF', skyMid: '#7CC4FF', skyBot: '#E3F7FF', fogColor: '#CFEFFF',
+      sunDir: [0.45, 0.85, 0.3], sunColor: '#FFF3C9', sunI: 1.2,
+      fogNear: 95, fogFar: 340, fogMax: 0.62, cloudColor: '#FFFFFF', cloudAmt: 0.42,
+      stars: 0.0, exposure: 1.02, saturation: 1.18, detail: 0.45
+    });
     const mb = new MeshBuilder();
     const bKey = zone.biomeKey || 'meadow';
     const th = BIOME_THEMES[bKey] || BIOME_THEMES.meadow;
