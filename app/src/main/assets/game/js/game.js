@@ -13,7 +13,6 @@
   const MMORPGData = window.MMORPGData;
   const AceStrike = window.AceStrikeGame;
   const Minecraft = window.MinecraftGame;
-  const Vice6 = window.Vice6Game;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const LS_PERM_ID = 'dr_permanent_player_id_v1';
@@ -188,9 +187,9 @@
       }
     }
     if (!state.hudLayouts || typeof state.hudLayouts !== 'object') {
-      state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {}, acestrike: {}, vice6: {} };
+      state.hudLayouts = { ps99: {}, gorilla: {}, drive: {}, adopt: {}, mmorpg: {}, acestrike: {} };
     } else {
-      ['ps99', 'gorilla', 'drive', 'adopt', 'mmorpg', 'acestrike', 'vice6'].forEach(k => {
+      ['ps99', 'gorilla', 'drive', 'adopt', 'mmorpg', 'acestrike'].forEach(k => {
         if (!state.hudLayouts[k] || typeof state.hudLayouts[k] !== 'object') state.hudLayouts[k] = {};
       });
     }
@@ -491,7 +490,6 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Vice6) Vice6.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -550,26 +548,6 @@
       if (Minecraft) Minecraft.stop();
       UI.setMode('drive');
       Drive.start();
-      if (Online) Online.syncNow();
-      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
-        window.AndroidBridge.onScreenChanged('PLAY');
-      }
-    },
-
-    enterVice6() {
-      if (!Vice6) {
-        UI.showToast('Модуль Вайс-Сити VI не загрузился — обнови страницу!', 'violet');
-        return;
-      }
-      mode = 'vice6';
-      if (PS99) PS99.stop();
-      if (Gorilla) Gorilla.stop();
-      if (Drive) Drive.stop();
-      if (MMORPG) MMORPG.stop();
-      if (AceStrike) AceStrike.stop();
-      if (Minecraft) Minecraft.stop();
-      UI.setMode('vice6');
-      Vice6.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -1843,7 +1821,7 @@
     joyZone.addEventListener('pointercancel', endJoy);
 
     canvas.addEventListener('pointerdown', e => {
-      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'vice6') return;
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
       Audio.unlock();
       camDrag.active = true;
       camDrag.id = e.pointerId;
@@ -1890,7 +1868,7 @@
 
   /* ==================== SIMULATION UPDATE ==================== */
   function updateSimulation(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'vice6') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
     if (mode === 'hub' || mode === 'menu') {
       if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
       if (mode === 'menu' && Math.random() < dt * 10) {
@@ -2150,7 +2128,7 @@
   }
 
   function renderScene(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'vice6') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
       const pivot = [0, 3.4, 15];
@@ -2358,8 +2336,6 @@
       AceStrike.updateAndRender(dt, timeSec);
     } else if (mode === 'minecraft' && Minecraft) {
       Minecraft.updateAndRender(dt, timeSec);
-    } else if (mode === 'vice6' && Vice6) {
-      Vice6.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(dt, timeSec);
@@ -2407,10 +2383,6 @@
       } else if (mode === 'minecraft') {
         if (Minecraft && Minecraft.handleBack()) return;
         if (Minecraft) Minecraft.stop();
-        gameApi.returnToHub();
-      } else if (mode === 'vice6') {
-        if (Vice6 && Vice6.handleBack()) return;
-        if (Vice6) Vice6.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -2520,13 +2492,6 @@
           scheduleSave,
           saveNow,
           refreshAll: UI.refreshAll,
-          showToast: UI.showToast,
-          returnToHub: gameApi.returnToHub
-        });
-      }
-      if (Vice6) {
-        Vice6.init({
-          getRenderer: () => renderer,
           showToast: UI.showToast,
           returnToHub: gameApi.returnToHub
         });
