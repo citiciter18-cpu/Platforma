@@ -339,6 +339,13 @@ window.AceStrikeWorld3D = (function () {
     bodyMb.addBox(-0.42, 1.58, 0, 0.24, 0.26, 0.32, accent, neonVisor ? 0.55 : 0.15);
     bodyMb.addBox(0.42, 1.58, 0, 0.24, 0.26, 0.32, accent, neonVisor ? 0.55 : 0.15);
     bodyMb.addBox(0, 1.42, -0.26, 0.44, 0.48, 0.18, armor);
+    for (let pzI = -1; pzI <= 1; pzI++) {
+      bodyMb.addBox(pzI * 0.17, 1.30, 0.245, 0.13, 0.20, 0.07, armor);
+      bodyMb.addBox(pzI * 0.17, 1.30, 0.285, 0.13, 0.05, 0.02, accent, neonVisor ? 0.6 : 0.15);
+    }
+    bodyMb.addBox(0.42, 1.74, 0, 0.20, 0.05, 0.26, accent, neonVisor ? 1.1 : 0.25);
+    bodyMb.addBox(0, 1.58, -0.38, 0.34, 0.30, 0.10, suit);
+    bodyMb.addCapsule(0.16, 1.66, -0.30, 0.20, 2.18, -0.36, 0.012, 0.008, 5, '#0F172A');
 
     if (headType === 'pumpkin') {
       bodyMb.addSphere(0, 1.96, 0, 0.27, 0.24, 0.27, 8, 12, '#F97316');
@@ -360,6 +367,10 @@ window.AceStrikeWorld3D = (function () {
       bodyMb.addBox(0, 2.06, 0.02, 0.46, 0.14, 0.46, suit);
       bodyMb.addBox(0, 1.97, 0.22, 0.34, 0.12, 0.09, visor, neonVisor ? 0.95 : 0.3);
       bodyMb.addBox(0, 1.82, 0.20, 0.24, 0.12, 0.10, '#0F172A');
+      bodyMb.addBox(-0.20, 1.98, 0.16, 0.10, 0.08, 0.16, suit);
+      bodyMb.addBox(0.20, 1.98, 0.16, 0.10, 0.08, 0.16, suit);
+      bodyMb.addBox(0, 2.02, -0.22, 0.22, 0.14, 0.10, '#0F172A');
+      bodyMb.addBox(0, 2.14, 0.05, 0.30, 0.05, 0.30, armor);
       if (headType === 'cyber') bodyMb.addBox(0, 2.15, 0.0, 0.08, 0.10, 0.44, '#22D3EE', 1.0);
     }
 
@@ -391,11 +402,13 @@ window.AceStrikeWorld3D = (function () {
     legLMb.addCapsule(-0.18, 0.88, 0, -0.18, 0.44, 0.02, 0.12, 0.10, 7, suit);
     legLMb.addCapsule(-0.18, 0.44, 0.02, -0.18, 0.10, 0, 0.10, 0.09, 7, armor);
     legLMb.addBox(-0.18, 0.08, 0.06, 0.17, 0.14, 0.28, '#0F172A');
+    legLMb.addBox(-0.18, 0.44, 0.13, 0.16, 0.18, 0.08, armor);
 
     const legRMb = new MeshBuilder();
     legRMb.addCapsule(0.18, 0.88, 0, 0.18, 0.44, 0.02, 0.12, 0.10, 7, suit);
     legRMb.addCapsule(0.18, 0.44, 0.02, 0.18, 0.10, 0, 0.10, 0.09, 7, armor);
     legRMb.addBox(0.18, 0.08, 0.06, 0.17, 0.14, 0.28, '#0F172A');
+    legRMb.addBox(0.18, 0.44, 0.13, 0.16, 0.18, 0.08, armor);
 
     return {
       body: bodyMb.build(renderer),
@@ -908,6 +921,10 @@ window.AceStrikeWorld3D = (function () {
       mb.addBox(0.18, -0.125, -0.42, 0.012, 0.018, 0.02, '#FFFFFF', 0.8);
       mb.addBox(0.22, -0.125, -0.42, 0.012, 0.018, 0.02, '#FFFFFF', 0.8);
       mb.addBox(0.20, -0.125, -0.72, 0.012, 0.02, 0.02, '#38BDF8', 0.9);
+      for (let ss = 0; ss < 4; ss++) {
+        mb.addBox(0.20, -0.175, -0.47 - ss * 0.035, (isDeagle ? 0.062 : 0.054) + 0.004, 0.05, 0.014, '#0F172A');
+      }
+      mb.addBox(0.20, -0.27, -0.54, 0.02, 0.05, 0.03, '#0F172A');
       return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
@@ -942,6 +959,9 @@ window.AceStrikeWorld3D = (function () {
       mb.addCapsule(0.20, -0.155, -0.76, 0.20, -0.155, -1.30, 0.022, 0.022, 8, '#94A3B8');
       mb.addCapsule(0.20, -0.205, -0.76, 0.20, -0.205, -1.22, 0.020, 0.020, 8, '#475569');
       mb.addBox(0.20, -0.205, -0.88, 0.068, 0.062, 0.22, sk.trim);
+      for (let pr = 0; pr < 3; pr++) {
+        mb.addBox(0.20, -0.205, -0.81 - pr * 0.07, 0.074, 0.068, 0.02, '#0F172A');
+      }
       return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
@@ -953,6 +973,9 @@ window.AceStrikeWorld3D = (function () {
       mb.addBox(0.20, -0.31, -0.72, 0.12, 0.028, 0.12, sk.accent, em, ne);
       mb.addCapsule(0.20, -0.16, -0.90, 0.20, -0.16, -1.32, 0.024, 0.024, 8, '#64748B');
       mb.addBox(0.20, -0.09, -0.68, 0.06, 0.04, 0.26, '#0F172A');
+      mb.addBox(0.20, -0.055, -0.58, 0.03, 0.05, 0.03, sk.trim);
+      mb.addBox(0.20, -0.055, -0.78, 0.03, 0.05, 0.03, sk.trim);
+      mb.addBox(0.20, -0.03, -0.68, 0.035, 0.025, 0.24, sk.trim);
       return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
@@ -986,6 +1009,20 @@ window.AceStrikeWorld3D = (function () {
     } else {
       mb.addBox(0.20, -0.10, -0.58, 0.052, 0.052, 0.15, '#0F172A');
       mb.addBox(0.20, -0.095, -0.58, 0.02, 0.02, 0.02, '#38BDF8', 1.0);
+    }
+
+    // --- Detail pass: rail notches, ejection port, mag ribs, charging handle, muzzle brake slots ---
+    for (let rn = 0; rn < 6; rn++) {
+      mb.addBox(0.20, -0.108, -0.48 - rn * 0.07, 0.056, 0.016, 0.03, '#0F172A');
+    }
+    mb.addBox(0.148, -0.175, -0.62, 0.014, 0.045, 0.14, '#0F172A');
+    if (!isP90) {
+      for (let mr = 0; mr < 3; mr++) {
+        mb.addBox(0.20, -0.27 - mr * 0.05, -0.70, 0.052, 0.018, 0.082, sk.trim);
+      }
+      mb.addBox(0.20, -0.15, -0.38, 0.05, 0.025, 0.06, '#0F172A');
+      mb.addBox(0.20, -0.165, -1.00 - barLen * 0.45 - barLen * 0.42, barRad * 2 + 0.012, 0.03, 0.035, '#0F172A');
+      mb.addBox(0.20, -0.165, -1.00 - barLen * 0.45 - barLen * 0.30, barRad * 2 + 0.012, 0.03, 0.035, '#0F172A');
     }
 
     return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };

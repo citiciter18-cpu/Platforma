@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Майнкрафт 3D, AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=37" />
+  <link rel="stylesheet" href="css/style.css?v=38" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -59,7 +59,7 @@
           <div class="hub-brand-txt">
             <div class="hub-brand-row">
               <strong>ИГРОВОЙ ПОРТАЛ</strong>
-              <span class="hub-ver-pill">7 ИГР 3D</span>
+              <span class="hub-ver-pill">8 ИГР 3D</span>
             </div>
             <small id="hubNickLabel">Игрок</small>
           </div>
@@ -95,7 +95,7 @@
             <span>ЖИВЫЕ 3D МИРЫ • ОБЛАЧНОЕ СОХРАНЕНИЕ • ОНЛАЙН</span>
           </div>
           <h1 class="hub-title">ВЫБЕРИ СВОЮ АРЕНУ</h1>
-          <p class="hub-subtitle">Единый профиль, общие Айсики, друзья и 7 полноценных 3D-игр в одном приложении</p>
+          <p class="hub-subtitle">Единый профиль, общие Айсики, друзья и 8 полноценных 3D-игр в одном приложении</p>
         </div>
 
         <div class="hub-grid hub-grid-six">
@@ -251,6 +251,28 @@
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
               <span>Войти в мир</span>
+            </div>
+          </button>
+
+          <button id="btnLaunchFishing" class="hub-card hub-card-fishing">
+            <span class="btn-shine"></span>
+            <div class="hub-card-glow" aria-hidden="true"></div>
+            <div class="hub-card-top">
+              <div class="hub-card-badge">НОВИНКА • РЫБАЛКА 3D</div>
+              <div class="hub-card-icon-wrap hub-ic-fishing">
+                <svg viewBox="0 0 32 32" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 16c3-5 7-8 12-8 3.5 0 6 1.5 8 3l4-3-.5 8L28 24c-2 1.5-4.5 3-8 3-5 0-9-3-12-8Z" fill="#7DD3FC" stroke="#E0F2FE" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="15" r="1.6" fill="#0B0F16"/><path d="M20 9c2 2 3 4.5 3 7s-1 5-3 7" stroke="#0369A1" stroke-width="1.4"/><path d="M24 4c.8 2 .8 4 0 6" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+            <div class="hub-card-info">
+              <h2>Рыбалка 3D</h2>
+              <p>Огромное лесное озеро от первого лица: 100 удочек, 3000 видов рыб, лодки и вываживание рыб-монстров!</p>
+              <div class="hub-tags">
+                <span>100 Удочек</span><span>3000 Рыб</span><span>5 Лодок</span>
+              </div>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>На рыбалку</span>
             </div>
           </button>
         </div>
@@ -2032,6 +2054,62 @@
   </div>
 
   <script src="js/icons.js?v=34"></script>
+
+    <!-- ==================== РЫБАЛКА 3D: озеро, удочка от первого лица ==================== -->
+    <div id="fishingScreen" class="hidden">
+      <div id="fishTouchLayer"></div>
+      <div id="fishHudTop">
+        <button id="btnFishBack" class="hud-btn">← Портал</button>
+        <div id="fishCoinsBadge"><span class="fish-coin-dot"></span><span id="fishCoins">$ 0</span></div>
+        <div id="fishRodBadge">Удочка</div>
+        <div id="fishCollBadge">Коллекция: <span id="fishCollCount">0/3000</span></div>
+      </div>
+      <div id="fishPrompt" class="hidden"></div>
+      <div id="fishPowerWrap" class="hidden"><div id="fishPowerLabel">СИЛА ЗАБРОСА</div><div class="fish-bar"><div id="fishPowerFill"></div></div></div>
+      <div id="fishTensionWrap" class="hidden">
+        <div id="fishFightInfo">—</div>
+        <div class="fish-bar"><div id="fishTensionFill"></div></div>
+        <div id="fishTensionHint">Натяжение лески: отпускай кнопку при рывках рыбы</div>
+      </div>
+      <div id="fishBanner" class="hidden"><div id="fishBannerTitle"></div><div id="fishBannerSub"></div></div>
+      <div id="fishCatchCard" class="hidden">
+        <div id="fishCatchNew">НОВЫЙ ВИД!</div>
+        <div id="fishCatchName">Рыба</div>
+        <div id="fishCatchMeta">—</div>
+        <div id="fishCatchPrice">+$ 0</div>
+      </div>
+      <div id="fishButtons">
+        <button id="btnFishBait" class="fish-side-btn"><span id="fishBaitLabel">Наживка</span></button>
+        <button id="btnFishAction" class="fish-side-btn">Лодка</button>
+        <button id="btnFishShop" class="fish-side-btn">Магазин</button>
+        <button id="btnFishColl" class="fish-side-btn">Коллекция</button>
+      </div>
+      <button id="btnFishCast"><span id="fishCastLabel">ЗАБРОСИТЬ</span></button>
+      <div id="fishJoyZone"><div id="fishJoyBase"><div id="fishJoyKnob"></div></div></div>
+
+      <div id="fishShopModal" class="hidden">
+        <div class="fish-modal-card">
+          <div class="fish-modal-head">
+            <h2>Рыболовный магазин</h2>
+            <span id="fishShopCoins">$ 0</span>
+            <button id="btnFishShopClose" class="fish-x-btn">✕</button>
+          </div>
+          <div id="fishShopTabs"></div>
+          <div id="fishShopList"></div>
+        </div>
+      </div>
+      <div id="fishCollModal" class="hidden">
+        <div class="fish-modal-card">
+          <div class="fish-modal-head">
+            <h2>Коллекция рыб</h2>
+            <button id="btnFishCollClose" class="fish-x-btn">✕</button>
+          </div>
+          <div id="fishCollStats"></div>
+          <div id="fishCollList"></div>
+        </div>
+      </div>
+    </div>
+
   <script src="js/data.js?v=27"></script>
   <script src="js/audio.js?v=28"></script>
   <script src="js/engine3d.js?v=35"></script>
@@ -2042,20 +2120,22 @@
   <script src="js/ps99.js?v=28"></script>
   <script src="js/gorilla_world3d.js?v=29"></script>
   <script src="js/gorilla.js?v=28"></script>
+  <script src="js/fishing_world3d.js?v=1"></script>
+  <script src="js/fishing.js?v=1"></script>
   <script src="js/drive_world3d.js?v=31"></script>
   <script src="js/drive.js?v=29"></script>
   <script src="js/mmorpg_data.js?v=28"></script>
   <script src="js/mmorpg_world3d.js?v=29"></script>
   <script src="js/mmorpg.js?v=28"></script>
   <script src="js/acestrike_data.js?v=33"></script>
-  <script src="js/acestrike_world3d.js?v=34"></script>
+  <script src="js/acestrike_world3d.js?v=35"></script>
   <script src="js/acestrike_market.js?v=35"></script>
-  <script src="js/acestrike.js?v=33"></script>
+  <script src="js/acestrike.js?v=34"></script>
   <script src="js/minecraft_data.js?v=35"></script>
   <script src="js/minecraft_world3d.js?v=36"></script>
   <script src="js/minecraft.js?v=36"></script>
   <script src="js/hud_editor.js?v=28"></script>
-  <script src="js/ui.js?v=37"></script>
-  <script src="js/game.js?v=37"></script>
+  <script src="js/ui.js?v=38"></script>
+  <script src="js/game.js?v=38"></script>
 </body>
 </html>

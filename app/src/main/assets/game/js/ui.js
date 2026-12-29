@@ -442,6 +442,14 @@ window.GameUI = (function () {
         gameApi.enterMmorpg();
       });
     }
+    const btnLaunchFishing = $('btnLaunchFishing');
+    if (btnLaunchFishing) {
+      btnLaunchFishing.addEventListener('click', () => {
+        window.GameAudio.unlock();
+        window.GameAudio.playClick();
+        gameApi.enterFishing();
+      });
+    }
     const btnLaunchAceStrike = $('btnLaunchAceStrike');
     if (btnLaunchAceStrike) {
       btnLaunchAceStrike.addEventListener('click', () => {
@@ -1015,7 +1023,7 @@ window.GameUI = (function () {
       vig.classList.remove('hidden-fade');
       hud.classList.add('hidden');
       $('petOverheadTag').classList.add('hidden');
-    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') {
+    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing') {
       hub.classList.add('hidden');
       menu.classList.add('hidden');
       vig.classList.add('hidden-fade');

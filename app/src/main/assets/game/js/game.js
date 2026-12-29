@@ -13,6 +13,7 @@
   const MMORPGData = window.MMORPGData;
   const AceStrike = window.AceStrikeGame;
   const Minecraft = window.MinecraftGame;
+  const Fishing = window.FishingGame;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const LS_PERM_ID = 'dr_permanent_player_id_v1';
@@ -490,6 +491,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
+      if (Fishing) Fishing.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -508,6 +510,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
+      if (Fishing) Fishing.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
       if (Online) Online.syncNow();
@@ -527,6 +530,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
+      if (Fishing) Fishing.stop();
       UI.setMode('gorilla');
       Gorilla.start();
       if (Online) Online.syncNow();
@@ -546,6 +550,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
+      if (Fishing) Fishing.stop();
       UI.setMode('drive');
       Drive.start();
       if (Online) Online.syncNow();
@@ -565,6 +570,7 @@
       if (Drive) Drive.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
+      if (Fishing) Fishing.stop();
       UI.setMode('mmorpg');
       MMORPG.start();
       if (Online) Online.syncNow();
@@ -584,6 +590,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (Minecraft) Minecraft.stop();
+      if (Fishing) Fishing.stop();
       UI.setMode('acestrike');
       AceStrike.start();
       if (Online) Online.syncNow();
@@ -603,8 +610,29 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
+      if (Fishing) Fishing.stop();
       UI.setMode('minecraft');
       Minecraft.start();
+      if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    enterFishing() {
+      if (!Fishing) {
+        UI.showToast('Модуль Рыбалка 3D не загрузился — обнови страницу!', 'violet');
+        return;
+      }
+      mode = 'fishing';
+      if (PS99) PS99.stop();
+      if (Gorilla) Gorilla.stop();
+      if (Drive) Drive.stop();
+      if (MMORPG) MMORPG.stop();
+      if (AceStrike) AceStrike.stop();
+      if (Minecraft) Minecraft.stop();
+      UI.setMode('fishing');
+      Fishing.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -1821,7 +1849,7 @@
     joyZone.addEventListener('pointercancel', endJoy);
 
     canvas.addEventListener('pointerdown', e => {
-      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing') return;
       Audio.unlock();
       camDrag.active = true;
       camDrag.id = e.pointerId;
@@ -1868,7 +1896,7 @@
 
   /* ==================== SIMULATION UPDATE ==================== */
   function updateSimulation(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing') return;
     if (mode === 'hub' || mode === 'menu') {
       if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
       if (mode === 'menu' && Math.random() < dt * 10) {
@@ -2128,7 +2156,7 @@
   }
 
   function renderScene(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
       const pivot = [0, 3.4, 15];
@@ -2336,6 +2364,8 @@
       AceStrike.updateAndRender(dt, timeSec);
     } else if (mode === 'minecraft' && Minecraft) {
       Minecraft.updateAndRender(dt, timeSec);
+    } else if (mode === 'fishing' && Fishing) {
+      Fishing.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(dt, timeSec);
@@ -2383,6 +2413,10 @@
       } else if (mode === 'minecraft') {
         if (Minecraft && Minecraft.handleBack()) return;
         if (Minecraft) Minecraft.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'fishing') {
+        if (Fishing && Fishing.handleBack()) return;
+        if (Fishing) Fishing.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -2494,6 +2528,22 @@
           refreshAll: UI.refreshAll,
           showToast: UI.showToast,
           returnToHub: gameApi.returnToHub
+        });
+      }
+      if (Fishing) {
+        Fishing.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          getAisiki: gameApi.getAisiki,
+          addAisiki: gameApi.addAisiki,
+          spendAisiki: gameApi.spendAisiki,
+          scheduleSave,
+          saveNow,
+          refreshAll: UI.refreshAll,
+          addBonusCoins: gameApi.addBonusCoins,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub,
+          openOnlineModal: gameApi.openOnlineModal
         });
       }
       if (window.HudEditor) {
