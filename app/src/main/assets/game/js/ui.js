@@ -2264,6 +2264,9 @@ window.GameUI = (function () {
       : allList;
 
     if (countEl) countEl.textContent = String(allList.length);
+    const listSig = adminSelectedTargetId + '|' + q + '|' + filtered.map(p => p.player_id + ':' + (p.nickname || '') + ':' + (p.coins || 0)).join(',');
+    if (listEl._adminSig === listSig && listEl.children.length > 0) return;
+    listEl._adminSig = listSig;
     listEl.replaceChildren();
 
     if (filtered.length === 0) {
@@ -2501,7 +2504,8 @@ window.GameUI = (function () {
         window.GameAudio.playCoin();
         const res = gameApi.runAdminCommand(btn.dataset.adm, btn.dataset.val);
         showToast(res.msg, res.ok ? 'gold' : 'violet');
-        renderAdminPanelModal();
+        const barStrongQ = body.querySelector('.admin-status-bar strong');
+        if (barStrongQ) barStrongQ.textContent = 'Айсики: ' + fmt(gameApi.getState().aisiki || 0);
       });
     });
   }
