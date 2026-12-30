@@ -38,10 +38,34 @@ window.HudEditor = (function () {
       { id: 'mmoTopLeftGroup', label: 'Уровень, HP и MP' }
     ],
     acestrike: [
+      { id: 'btnAsFire', label: 'ОГОНЬ' },
+      { id: 'btnAsScope', label: 'Прицел' },
+      { id: 'btnAsJump', label: 'Прыжок' },
+      { id: 'btnAsCrouch', label: 'Присесть' },
+      { id: 'btnAsReload', label: 'Перезарядка' },
+      { id: 'btnAsInspect', label: 'Нож / трюк' },
+      { id: 'btnAsBombAction', label: 'Действие (планта)' },
+      { id: 'btnAsPause', label: 'Пауза' },
+      { id: 'btnAsBuyMenu', label: 'Купить (магазин)' },
+      { id: 'btnAsSkipRound', label: 'Пропуск раунда' },
+      { id: 'btnAsSlot1', label: 'Слот 1' },
+      { id: 'btnAsSlot2', label: 'Слот 2' },
+      { id: 'btnAsSlot3', label: 'Слот 3' },
+      { id: 'btnAsSlot4', label: 'Слот 4' },
+      { id: 'btnAsSlot5', label: 'Слот 5 (бомба)' },
       { id: 'asJoystickZone', label: 'Джойстик' },
-      { id: 'asCombatPad', label: 'Огонь, Прицел, Прыжок' },
-      { id: 'asWeaponSlots', label: 'Слоты оружия' },
-      { id: 'asTopLeft', label: 'Пауза и Радар' }
+      { id: 'asVitalsPanel', label: 'HP и броня' },
+      { id: 'asAmmoReadout', label: 'Патроны' },
+      { id: 'asWeaponSlots', label: 'Слоты оружия целиком' },
+      { id: 'asCombatPad', label: 'Панель боя целиком' },
+      { id: 'asTopLeft', label: 'Пауза, радар и закуп' },
+      { id: 'asScoreboard', label: 'Счёт и таймер' },
+      { id: 'asKillFeed', label: 'Лента убийств' },
+      { id: 'asCrosshair', label: 'Прицел (центр)' },
+      { id: 'asHitmarker', label: 'Метка попадания' },
+      { id: 'asBombProgressWrap', label: 'Полоса планты C4' },
+      { id: 'asRoundBanner', label: 'Баннер раунда' },
+      { id: 'asStreakBanner', label: 'Баннер серии убийств' }
     ]
   };
 

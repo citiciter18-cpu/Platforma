@@ -318,12 +318,227 @@ window.AceStrikeWorld3D = (function () {
   }
 
   /* ==================== 3D ARTICULATED SOLDIER RIG ==================== */
+
+  /* ==================== CLASSIC WEAPON DETAIL PASSES (FP + soldier rigs) ==================== */
+  function addFpWeaponDetails(mb, w, sk, em, ne) {
+    const dk = '#0B0F16', dk2 = '#151A21', st = '#8A93A0';
+    const acc = sk.accent || '#C9A45C', trim = sk.trim || '#3E454B';
+    function seg(x1, y1, z1, x2, y2, z2, r, c, e) { mb.addCapsule(x1, y1, z1, x2, y2, z2, r, r, 6, c, e || 0, ne); }
+    function pin(x, y, z, r) { mb.addSphere(x, y, z, r || 0.006, r || 0.006, 0.006, 5, 6, acc, Math.max(em, 0.35), ne); }
+    function addGrip(gz) {
+      seg(0.20, -0.222, gz, 0.20, -0.345, gz + 0.038, 0.027, trim, 0);
+      for (let i = 0; i < 3; i++) mb.addBox(0.20, -0.272 - i * 0.030, gz + 0.010 + i * 0.009, 0.056, 0.010, 0.052, dk);
+      pin(0.232, -0.265, gz + 0.012, 0.005); pin(0.168, -0.265, gz + 0.012, 0.005);
+    }
+    function addTrigger() {
+      seg(0.20, -0.232, -0.498, 0.20, -0.272, -0.548, 0.007, trim, 0);
+      seg(0.20, -0.272, -0.548, 0.20, -0.232, -0.568, 0.007, trim, 0);
+      mb.addBox(0.20, -0.245, -0.535, 0.012, 0.036, 0.010, dk);
+    }
+    function addStockRear() {
+      mb.addBox(0.20, -0.192, -0.328, 0.056, 0.082, 0.150, trim);
+      mb.addBox(0.20, -0.192, -0.250, 0.062, 0.104, 0.020, dk2);
+      mb.addBox(0.20, -0.143, -0.330, 0.052, 0.018, 0.105, acc, em * 0.6, ne);
+      mb.addBox(0.20, -0.232, -0.300, 0.050, 0.014, 0.070, dk);
+    }
+
+    if (w.type === 'pistol') {
+      const cx = 0.20;
+      [-0.029, 0.029].forEach(dx => mb.addBox(cx + dx, -0.265, -0.46, 0.007, 0.098, 0.054, trim));
+      for (let i = 0; i < 3; i++) mb.addBox(cx, -0.235 - i * 0.028, -0.498, 0.053, 0.009, 0.010, dk);
+      mb.addBox(cx, -0.326, -0.46, 0.053, 0.014, 0.070, dk2);
+      [-0.032, 0.032].forEach(dx => { pin(cx + dx, -0.205, -0.50); pin(cx + dx, -0.200, -0.60, 0.005); pin(cx + dx, -0.278, -0.47, 0.005); });
+      seg(cx, -0.225, -0.495, cx, -0.255, -0.548, 0.006, trim, 0);
+      seg(cx, -0.255, -0.548, cx, -0.225, -0.562, 0.006, trim, 0);
+      mb.addBox(cx, -0.240, -0.532, 0.012, 0.034, 0.010, dk);
+      for (let i = 0; i < 3; i++) mb.addBox(cx, -0.220, -0.615 - i * 0.045, 0.037, 0.013, 0.020, dk2);
+      seg(cx, -0.163, -0.712, cx, -0.163, -0.756, 0.025, trim, 0);
+      mb.addBox(cx, -0.163, w.id === 'usps' ? -0.760 : -0.758, 0.020, 0.020, 0.008, dk);
+      mb.addBox(cx, -0.130, -0.432, 0.020, 0.028, 0.022, trim);
+      for (let i = 0; i < 4; i++) mb.addBox(cx, -0.118, -0.445 - i * 0.020, 0.058, 0.010, 0.009, dk);
+      mb.addBox(cx + 0.020, -0.122, -0.500, 0.014, 0.010, 0.045, acc, em, ne);
+      if (w.id === 'revolver') {
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          seg(cx + Math.cos(a) * 0.030, -0.16 + Math.sin(a) * 0.030, -0.52, cx + Math.cos(a) * 0.030, -0.16 + Math.sin(a) * 0.030, -0.58, 0.004, dk, 0);
+        }
+        mb.addBox(cx, -0.110, -0.55, 0.030, 0.012, 0.13, trim);
+        seg(cx, -0.195, -0.62, cx, -0.195, -0.72, 0.007, st, 0);
+      }
+      if (w.id === 'tec9') {
+        [-0.79, -0.85, -0.91].forEach(z => [-0.025, 0.025].forEach(dx => mb.addSphere(cx + dx, -0.16, z, 0.006, 0.006, 0.006, 5, 6, dk)));
+        mb.addSphere(cx, -0.112, -0.50, 0.013, 0.013, 0.013, 6, 8, acc, em, ne);
+        for (let i = 0; i < 4; i++) mb.addBox(cx, -0.235 - i * 0.045, -0.63, 0.045, 0.012, 0.058, dk2);
+      }
+      if (w.id === 'usps') {
+        [-0.83, -0.92, -1.00].forEach(z => seg(cx, -0.16, z, cx, -0.16, z + 0.035, 0.029, dk2, 0));
+        mb.addBox(cx, -0.16, -1.015, 0.022, 0.022, 0.008, dk);
+      }
+      if (w.id === 'deagle') {
+        [-0.036, 0.036].forEach(dx => [-0.62, -0.68].forEach(z => mb.addBox(cx + dx, -0.170, z, 0.007, 0.032, 0.020, dk)));
+        mb.addBox(cx, -0.110, -0.62, 0.020, 0.012, 0.30, trim);
+      }
+      return;
+    }
+
+    if (w.id === 'rpg7') {
+      const x = 0.22;
+      [-0.34, -0.52, -0.70, -0.88].forEach(z => seg(x, -0.14, z, x, -0.14, z + 0.035, 0.053, dk2, 0));
+      [-0.42, -0.62].forEach(z => {
+        mb.addBox(x, -0.208, z, 0.052, 0.052, 0.036, trim);
+        mb.addBox(x, -0.238, z, 0.056, 0.010, 0.038, dk);
+      });
+      seg(x, -0.092, -0.98, x, -0.068, -0.98, 0.006, dk, 0);
+      mb.addBox(x, -0.098, -0.30, 0.032, 0.038, 0.050, dk2);
+      [-0.058, 0.058].forEach(dx => { mb.addSphere(x + dx, -0.14, -0.55, 0.009, 0.009, 0.009, 5, 6, acc, em, ne); mb.addSphere(x + dx, -0.14, -0.95, 0.009, 0.009, 0.009, 5, 6, acc, em, ne); });
+      seg(x, -0.14, -1.16, x, -0.14, -1.205, 0.101, trim, 0);
+      seg(x, -0.14, -1.29, x, -0.14, -1.335, 0.087, dk2, 0);
+      return;
+    }
+
+    if (w.id === 'glauncher') {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        seg(0.20 + Math.cos(a) * 0.092, -0.19 + Math.sin(a) * 0.092, -0.66, 0.20 + Math.cos(a) * 0.092, -0.19 + Math.sin(a) * 0.092, -0.78, 0.008, trim, 0);
+      }
+      mb.addSphere(0.20, -0.19, -1.185, 0.070, 0.070, 0.012, 8, 10, dk);
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        mb.addSphere(0.20 + Math.cos(a) * 0.045, -0.19 + Math.sin(a) * 0.045, -1.192, 0.010, 0.010, 0.008, 5, 6, '#05070A');
+      }
+      seg(0.20, -0.095, -0.82, 0.20, -0.062, -0.95, 0.006, dk, 0);
+      pin(0.242, -0.180, -0.66); pin(0.242, -0.180, -0.46, 0.005); pin(0.158, -0.180, -0.66);
+      addGrip(-0.445); addStockRear();
+      return;
+    }
+
+    if (w.id === 'xm1014') {
+      for (let i = 0; i < 5; i++) [-0.037, 0.037].forEach(dx => mb.addBox(0.20 + dx, -0.155, -0.82 - i * 0.09, 0.007, 0.020, 0.035, dk));
+      mb.addSphere(0.20, -0.120, -1.28, 0.009, 0.009, 0.009, 6, 8, acc, Math.max(em, 0.5), ne);
+      pin(0.242, -0.180, -0.62); pin(0.242, -0.180, -0.46, 0.005); pin(0.158, -0.180, -0.62);
+      mb.addBox(0.20, -0.240, -0.55, 0.042, 0.012, 0.12, dk);
+      for (let i = 0; i < 3; i++) mb.addBox(0.20, -0.205, -0.815 - i * 0.055, 0.074, 0.068, 0.012, dk2);
+      addGrip(-0.44); addTrigger(); addStockRear();
+      return;
+    }
+
+    if (w.id === 'm249') {
+      for (let i = 0; i < 6; i++) mb.addBox(0.20, -0.220, -0.56 - i * 0.05, 0.078, 0.016, 0.028, i % 2 ? trim : acc, i % 2 ? 0 : em, ne);
+      pin(0.252, -0.285, -0.66); pin(0.252, -0.285, -0.78, 0.005); pin(0.148, -0.285, -0.72);
+      for (let i = 0; i < 4; i++) mb.addBox(0.20, -0.042, -0.55 - i * 0.07, 0.062, 0.014, 0.022, dk);
+      for (let i = 0; i < 4; i++) [-0.050, 0.050].forEach(dx => mb.addBox(0.20 + dx, -0.165, -0.96 - i * 0.07, 0.007, 0.026, 0.034, dk));
+      seg(0.20, -0.205, -0.92, 0.20, -0.205, -1.16, 0.016, st, 0);
+      seg(0.20, -0.200, -1.05, 0.115, -0.335, -1.15, 0.008, trim, 0);
+      seg(0.20, -0.200, -1.05, 0.285, -0.335, -1.15, 0.008, trim, 0);
+      addGrip(-0.46); addStockRear();
+      return;
+    }
+
+    // Rifles, snipers, SMGs, P90
+    const isSniper = w.type === 'sniper';
+    const isSil = w.id === 'm4a1s' || w.id === 'mp5';
+    const hasScope = isSniper || w.id === 'aug' || w.id === 'sg553';
+    mb.addBox(0.20, -0.104, -0.66, 0.058, 0.012, 0.66, dk2);
+    for (let i = 0; i < 8; i++) mb.addBox(0.20, -0.096, -0.40 - i * 0.075, 0.060, 0.006, 0.020, dk);
+    [-0.041, 0.041].forEach(dx => mb.addBox(0.20 + dx, -0.175, -0.87, 0.008, 0.024, 0.32, trim));
+    for (let i = 0; i < 5; i++) [-0.038, 0.038].forEach(dx => mb.addBox(0.20 + dx, -0.160, -0.74 - i * 0.06, 0.006, 0.018, 0.032, dk));
+    [-0.0415, 0.0415].forEach(dx => { pin(0.20 + dx, -0.170, -0.48); pin(0.20 + dx, -0.170, -0.52, 0.005); pin(0.20 + dx, -0.175, -0.72); });
+    mb.addBox(0.239, -0.175, -0.60, 0.008, 0.045, 0.13, dk);
+    mb.addBox(0.244, -0.175, -0.545, 0.006, 0.018, 0.035, acc, em, ne);
+    mb.addBox(0.20, -0.152, -0.368, 0.064, 0.018, 0.028, trim);
+    mb.addSphere(0.235, -0.152, -0.368, 0.009, 0.009, 0.009, 5, 6, dk2);
+    mb.addSphere(0.165, -0.152, -0.368, 0.009, 0.009, 0.009, 5, 6, dk2);
+    addGrip(-0.445); addTrigger(); addStockRear();
+    if (w.id !== 'p90') {
+      mb.addBox(0.20, -0.398, -0.70, 0.054, 0.018, 0.084, dk2);
+      mb.addBox(0.225, -0.315, -0.70, 0.007, 0.055, 0.040, acc, em * 0.7, ne);
+    }
+    const mz = isSil ? -1.36 : isSniper ? -1.49 : -1.25;
+    const brad = isSil ? 0.033 : 0.023;
+    mb.addBox(0.20, -0.145, -1.08, 0.040, 0.040, 0.060, dk2);
+    if (!isSil && w.id !== 'p90') {
+      seg(0.20, -0.132, -1.10, 0.20, -0.098, -1.10, 0.006, trim, 0);
+      [-0.028, 0.028].forEach(dx => mb.addBox(0.20 + dx, -0.115, -1.10, 0.008, 0.030, 0.012, trim));
+    }
+    [-0.02, -0.065, -0.11].forEach(dzo => seg(0.20, -0.165, mz + dzo + 0.030, 0.20, -0.165, mz + dzo - 0.010, brad, trim, 0));
+    mb.addBox(0.20, -0.165, mz - 0.135, 0.020, 0.020, 0.008, dk);
+    if (isSil) {
+      [-1.08, -1.20, -1.32].forEach(z => seg(0.20, -0.165, z, 0.20, -0.165, z + 0.040, 0.032, dk2, 0));
+      mb.addBox(0.20, -0.165, -1.398, 0.024, 0.024, 0.008, dk);
+    }
+    if (isSniper) {
+      seg(0.20, -0.190, -1.32, 0.110, -0.330, -1.41, 0.007, trim, 0);
+      seg(0.20, -0.190, -1.32, 0.290, -0.330, -1.41, 0.007, trim, 0);
+      seg(0.235, -0.165, -0.52, 0.268, -0.142, -0.50, 0.009, st, 0);
+      mb.addSphere(0.272, -0.140, -0.498, 0.013, 0.013, 0.013, 6, 8, dk2);
+      [-0.013, 0.013].forEach(dx => seg(0.20 + dx, -0.145, -1.05, 0.20 + dx, -0.145, -1.42, 0.004, dk, 0));
+    }
+    if (hasScope) {
+      const fz = isSniper ? -0.78 : -0.69;
+      seg(0.20, -0.080, fz, 0.20, -0.080, fz + 0.045, 0.037, dk2, 0);
+      seg(0.20, -0.080, -0.495, 0.20, -0.080, -0.45, 0.037, dk2, 0);
+      seg(0.20, -0.045, -0.60, 0.20, -0.018, -0.60, 0.016, trim, 0);
+      mb.addSphere(0.248, -0.080, -0.60, 0.015, 0.015, 0.015, 6, 8, trim);
+      mb.addSphere(0.20, -0.080, fz - 0.004, 0.042, 0.042, 0.010, 8, 10, acc, em, ne);
+      mb.addSphere(0.20, -0.080, -0.446, 0.034, 0.034, 0.010, 8, 10, dk);
+    } else if (w.id !== 'p90') {
+      [-0.034, 0.034].forEach(dx => mb.addBox(0.20 + dx, -0.075, -0.58, 0.010, 0.052, 0.032, dk2));
+      mb.addBox(0.20, -0.078, -0.652, 0.040, 0.034, 0.010, acc, em, ne);
+    }
+    if (w.id === 'p90') {
+      for (let i = 0; i < 4; i++) [-0.045, 0.045].forEach(dx => mb.addBox(0.20 + dx, -0.150, -0.60 - i * 0.09, 0.007, 0.024, 0.040, dk));
+      seg(0.20, -0.220, -0.48, 0.20, -0.330, -0.45, 0.024, trim, 0);
+      mb.addBox(0.20, -0.104, -0.68, 0.045, 0.010, 0.10, dk);
+    }
+    if (w.id === 'aug' || w.id === 'sg553') {
+      seg(0.20, -0.220, -0.88, 0.20, -0.288, -0.905, 0.020, trim, 0);
+      for (let i = 0; i < 3; i++) mb.addBox(0.20, -0.245 - i * 0.018, -0.89 - i * 0.004, 0.044, 0.008, 0.038, dk);
+    }
+  }
+
+  function addSoldierWeaponDetails(mb, wDef, sk, wEm, wNeonFlag, len) {
+    const dk = '#0B0F16', dk2 = '#151A21';
+    const acc = sk.accent, trim = sk.trim;
+    function seg(z1, z2, r, y, c) { mb.addCapsule(0.10, y || 1.36, z1, 0.10, y || 1.36, z2, r, r, 6, c, 0, wNeonFlag); }
+    mb.addBox(0.10, 1.425, 0.62, 0.065, 0.018, len * 0.50, dk2);
+    for (let i = 0; i < 5; i++) mb.addBox(0.10, 1.438, 0.42 + i * 0.09, 0.067, 0.008, 0.025, dk);
+    [-0.057, 0.057].forEach(dx => {
+      mb.addBox(0.10 + dx, 1.34, 0.60, 0.008, 0.070, len * 0.42, trim);
+      mb.addSphere(0.10 + dx * 1.08, 1.34, 0.50, 0.010, 0.010, 0.010, 5, 6, acc, wEm, wNeonFlag);
+    });
+    for (let i = 0; i < 4; i++) [-0.030, 0.030].forEach(dx => mb.addBox(0.10 + dx, 1.36, 0.92 + i * 0.09, 0.010, 0.025, 0.035, dk));
+    const bz = 0.62 + len * 0.78;
+    seg(bz - 0.05, bz + 0.01, 0.030, 1.36, trim);
+    mb.addBox(0.10, 1.36, bz + 0.015, 0.025, 0.025, 0.012, dk);
+    if (wDef.type === 'pistol') {
+      for (let i = 0; i < 3; i++) [-0.056, 0.056].forEach(dx => mb.addBox(0.10 + dx, 1.34, 0.52 + i * 0.045, 0.008, 0.072, 0.015, dk));
+      for (let i = 0; i < 3; i++) mb.addBox(0.10, 1.20 - i * 0.035, 0.50, 0.090, 0.010, 0.060, dk);
+    } else {
+      mb.addBox(0.10, 1.32, 0.285, 0.095, 0.150, 0.020, dk);
+      mb.addBox(0.10, 1.062, 0.68, 0.072, 0.020, 0.100, dk2);
+      mb.addBox(0.10, 1.24, 0.86, 0.055, 0.060, 0.045, trim);
+    }
+    if (wDef.type === 'sniper') {
+      seg(0.48, 0.525, 0.038, 1.48, dk2); seg(0.75, 0.795, 0.038, 1.48, dk2);
+      mb.addBox(0.10, 1.545, 0.62, 0.045, 0.045, 0.060, trim);
+      mb.addCapsule(0.10, 1.30, 1.25, 0.00, 1.02, 1.38, 0.012, 0.012, 6, trim);
+      mb.addCapsule(0.10, 1.30, 1.25, 0.20, 1.02, 1.38, 0.012, 0.012, 6, trim);
+    }
+    if (wDef.id === 'm4a1s' || wDef.id === 'mp5') [0.95, 1.08, 1.21].forEach(z => seg(z, z + 0.045, 0.035, 1.36, dk2));
+    if (wDef.id === 'rpg7') { seg(1.28, 1.33, 0.100, 1.36, trim); seg(1.42, 1.47, 0.070, 1.36, dk2); [0.55, 0.75, 0.95].forEach(z => seg(z, z + 0.035, 0.056, 1.36, dk2)); }
+    if (wDef.id === 'm249') for (let i = 0; i < 5; i++) mb.addBox(0.10, 1.425, 0.50 + i * 0.07, 0.080, 0.016, 0.030, i % 2 ? trim : acc, i % 2 ? 0 : wEm, wNeonFlag);
+    if (wDef.id === 'xm1014') {
+      mb.addSphere(0.10, 1.425, bz - 0.02, 0.012, 0.012, 0.012, 6, 8, acc, wEm, wNeonFlag);
+      [0.85, 0.95, 1.05].forEach(z => mb.addBox(0.10, 1.36, z, 0.115, 0.095, 0.020, dk));
+    }
+  }
+
   function buildSoldierRig(renderer, charSkinOrTeam, weaponId, weaponSkinId) {
     let suit, armor, accent, visor, headType, neonVisor;
     if (charSkinOrTeam === 'blue_bot') {
-      suit = '#172554'; armor = '#1E3A8A'; accent = '#38BDF8'; visor = '#38BDF8'; headType = 'helmet'; neonVisor = true;
+      suit = '#232E3A'; armor = '#17181A'; accent = '#5D7F9E'; visor = '#7FA8B8'; headType = 'helmet'; neonVisor = false;
     } else if (charSkinOrTeam === 'red_bot') {
-      suit = '#3B1117'; armor = '#7F1D1D'; accent = '#EF4444'; visor = '#FB7185'; headType = 'helmet'; neonVisor = true;
+      suit = '#2E1410'; armor = '#4A1E18'; accent = '#B8523A'; visor = '#D9A08A'; headType = 'helmet'; neonVisor = false;
     } else {
       const c = Data.getCharById(charSkinOrTeam);
       suit = c.suit; armor = c.armor; accent = c.accent; visor = c.visor; headType = c.headType; neonVisor = c.neonVisor;
@@ -361,7 +576,7 @@ window.AceStrikeWorld3D = (function () {
     } else if (headType === 'hood') {
       bodyMb.addSphere(0, 1.95, -0.02, 0.27, 0.28, 0.28, 8, 10, suit);
       bodyMb.addBox(0, 1.96, 0.19, 0.30, 0.12, 0.12, '#090D16');
-      bodyMb.addBox(0, 1.97, 0.25, 0.24, 0.06, 0.04, visor, 1.0);
+      bodyMb.addBox(0, 1.97, 0.25, 0.24, 0.06, 0.04, visor, neonVisor ? 0.9 : 0.3);
     } else {
       bodyMb.addSphere(0, 1.95, 0, 0.24, 0.25, 0.25, 8, 12, armor);
       bodyMb.addBox(0, 2.06, 0.02, 0.46, 0.14, 0.46, suit);
@@ -371,7 +586,7 @@ window.AceStrikeWorld3D = (function () {
       bodyMb.addBox(0.20, 1.98, 0.16, 0.10, 0.08, 0.16, suit);
       bodyMb.addBox(0, 2.02, -0.22, 0.22, 0.14, 0.10, '#0F172A');
       bodyMb.addBox(0, 2.14, 0.05, 0.30, 0.05, 0.30, armor);
-      if (headType === 'cyber') bodyMb.addBox(0, 2.15, 0.0, 0.08, 0.10, 0.44, '#22D3EE', 1.0);
+      if (headType === 'cyber') bodyMb.addBox(0, 2.15, 0.0, 0.08, 0.10, 0.44, visor, neonVisor ? 0.9 : 0.25);
     }
 
     bodyMb.addCapsule(-0.42, 1.48, 0.04, -0.22, 1.24, 0.36, 0.11, 0.09, 7, suit);
@@ -397,6 +612,8 @@ window.AceStrikeWorld3D = (function () {
       bodyMb.addBox(0.10, 1.45, 0.62, 0.06, 0.07, isSniper ? 0.36 : 0.18, '#0F172A');
       bodyMb.addBox(0.10, 1.45, 0.62, 0.07, 0.03, isSniper ? 0.28 : 0.10, sk.accent, wEm, wNeonFlag);
     }
+
+    addSoldierWeaponDetails(bodyMb, wDef, sk, wEm, wNeonFlag, len);
 
     const legLMb = new MeshBuilder();
     legLMb.addCapsule(-0.18, 0.88, 0, -0.18, 0.44, 0.02, 0.12, 0.10, 7, suit);
@@ -621,7 +838,12 @@ window.AceStrikeWorld3D = (function () {
       addBladeSegment(bladeMb, [0, 0.010, 0.012], [0, 0.010, -0.020], [-0.014, 0.105, 0.008], [-0.016, 0.105, -0.036], 0.009, 0.010, fin.blade, fin.blade2, fin.edge, em, ne);
       addBladeSegment(bladeMb, [-0.014, 0.105, 0.008], [-0.016, 0.105, -0.036], [-0.030, 0.198, -0.002], [-0.032, 0.202, -0.044], 0.010, 0.0075, fin.blade2, fin.blade, fin.edge, em, ne);
       addBladeSegment(bladeMb, [-0.030, 0.198, -0.002], [-0.032, 0.202, -0.044], [-0.048, 0.278, -0.026], [-0.048, 0.278, -0.026], 0.0075, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
-      bladeMb.addCapsule(-0.005, 0.026, -0.004, -0.040, 0.238, -0.022, 0.0045, 0.0025, 6, fin.edge, 1.0, ne);
+      bladeMb.addCapsule(-0.005, 0.026, -0.004, -0.040, 0.238, -0.022, 0.0045, 0.0025, 6, fin.edge, Math.max(0.55, em), ne);
+      bladeMb.addCapsule(-0.008, 0.045, -0.006, -0.036, 0.220, -0.018, 0.0032, 0.0020, 5, '#111827', em * 0.15, ne);
+      for (let jf = 0; jf < 5; jf++) { const jt = jf / 4; bladeMb.addBox(-0.005 - jt * 0.018, 0.032 + jt * 0.052, -0.003, 0.004, 0.005, 0.010, fin.edge, Math.max(0.5, em), ne); }
+      handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.055, pivot[2] + 0.017, 0.006, 0.006, 0.006, 5, 6, fin.edge, em, ne);
+      handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.105, pivot[2] + 0.017, 0.006, 0.006, 0.006, 5, 6, fin.edge, em, ne);
+      handMb.addBox(pivot[0] + 0.002, pivot[1] - 0.162, pivot[2] + 0.004, 0.020, 0.016, 0.027, '#CBD5E1', 0.35);
 
       // Articulated 2nd Bite Handle sitting neatly beside safe handle & swinging cleanly on tricks
       handle2Mb = new MeshBuilder();
@@ -631,6 +853,8 @@ window.AceStrikeWorld3D = (function () {
         handle2Mb.addSphere(0.010, -0.034 - h * 0.038, -0.012, 0.0085, 0.0085, 0.014, 5, 6, '#090D16');
       }
       handle2Mb.addBox(0.010, -0.164, -0.012, 0.016, 0.018, 0.026, '#CBD5E1', 0.35);
+      handle2Mb.addSphere(0.010, -0.058, 0.001, 0.006, 0.006, 0.006, 5, 6, '#111827');
+      handle2Mb.addSphere(0.010, -0.108, 0.001, 0.006, 0.006, 0.006, 5, 6, '#111827');
     } else if (knf.id === 'knf_flip') {
       // --- 2. ФЛИП: Contoured folding bolster grip + Clean upswept Persian drop-point blade! ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
@@ -645,7 +869,12 @@ window.AceStrikeWorld3D = (function () {
       addBladeSegment(bladeMb, [-0.018, 0.098, 0.002], [-0.020, 0.096, -0.038], [-0.042, 0.198, -0.016], [-0.044, 0.194, -0.054], 0.010, 0.0075, fin.blade2, fin.blade, fin.edge, em, ne);
       addBladeSegment(bladeMb, [-0.042, 0.198, -0.016], [-0.044, 0.194, -0.054], [-0.072, 0.282, -0.052], [-0.072, 0.282, -0.052], 0.0075, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
       bladeMb.addSphere(-0.014, 0.048, -0.006, 0.0075, 0.0075, 0.0075, 6, 6, '#F8FAFC', 0.6);
-      bladeMb.addCapsule(-0.006, 0.018, 0.004, -0.062, 0.256, -0.044, 0.0035, 0.002, 6, fin.edge, 1.0, ne);
+      bladeMb.addCapsule(-0.006, 0.018, 0.004, -0.062, 0.256, -0.044, 0.0035, 0.002, 6, fin.edge, Math.max(0.55, em), ne);
+      bladeMb.addCapsule(-0.006, 0.035, -0.008, -0.056, 0.235, -0.040, 0.0032, 0.0020, 5, '#111827', em * 0.15, ne);
+      for (let jf2 = 0; jf2 < 5; jf2++) { const jt2 = jf2 / 4; bladeMb.addBox(-0.004 - jt2 * 0.014, 0.028 + jt2 * 0.052, -0.002, 0.004, 0.005, 0.010, fin.edge, Math.max(0.5, em), ne); }
+      bladeMb.addSphere(-0.030, 0.135, -0.026, 0.006, 0.006, 0.006, 5, 6, '#E2E8F0', 0.5);
+      handMb.addCapsule(pivot[0] + 0.024, pivot[1] - 0.035, pivot[2] - 0.012, pivot[0] + 0.024, pivot[1] - 0.122, pivot[2] - 0.004, 0.0035, 0.0035, 6, '#8A93A0', 0.3);
+      handMb.addBox(pivot[0] - 0.014, pivot[1] - 0.045, pivot[2] + 0.012, 0.008, 0.050, 0.014, '#475569');
     } else if (knf.id === 'knf_karambit') {
       // --- 3. КЕРАМБИТ: Накатанное кольцо под палец + скульптурная рукоять + параметрический коготь-кристалл ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.022, pivot[1] - 0.036, pivot[2] + 0.026, 'karambit');
@@ -734,6 +963,14 @@ window.AceStrikeWorld3D = (function () {
       addBladeSegment(bladeMb, [0, 0.010, 0.014], [0, 0.010, -0.042], [-0.030, 0.095, -0.018], [-0.032, 0.086, -0.076], 0.0075, 0.0075, fin.blade, fin.blade2, fin.edge, em, ne);
       addBladeSegment(bladeMb, [-0.030, 0.095, -0.018], [-0.032, 0.086, -0.076], [-0.062, 0.180, -0.054], [-0.064, 0.168, -0.104], 0.0075, 0.0055, fin.blade2, fin.blade, fin.edge, em, ne);
       addBladeSegment(bladeMb, [-0.062, 0.180, -0.054], [-0.064, 0.168, -0.104], [-0.092, 0.252, -0.098], [-0.092, 0.252, -0.098], 0.0055, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
+      bladeMb.addCapsule(-0.006, 0.035, -0.026, -0.078, 0.215, -0.083, 0.0040, 0.0022, 5, '#111827', em * 0.15, ne);
+      for (const [dx3, dy3, dz3] of [[0.009, 0.038, -0.028], [-0.021, 0.096, -0.053], [-0.051, 0.156, -0.073], [-0.076, 0.210, -0.089]]) bladeMb.addSphere(dx3, dy3, dz3, 0.006, 0.011, 0.011, 6, 8, '#1F2937');
+      for (let jf3 = 0; jf3 < 5; jf3++) { const jt3 = jf3 / 4; bladeMb.addBox(-0.004 - jt3 * 0.024, 0.030 + jt3 * 0.058, -0.014 - jt3 * 0.028, 0.004, 0.005, 0.010, fin.edge, Math.max(0.5, em), ne); }
+      handMb.addSphere(pivot[0] + 0.021, pivot[1] - 0.042, pivot[2] + 0.008, 0.005, 0.005, 0.005, 5, 6, fin.edge, em, ne);
+      handMb.addSphere(pivot[0] + 0.021, pivot[1] - 0.082, pivot[2] + 0.010, 0.005, 0.005, 0.005, 5, 6, fin.edge, em, ne);
+      handMb.addSphere(pivot[0] + 0.021, pivot[1] - 0.118, pivot[2] + 0.014, 0.005, 0.005, 0.005, 5, 6, fin.edge, em, ne);
+      handMb.addBox(pivot[0], pivot[1] - 0.014, pivot[2] + 0.002, 0.046, 0.008, 0.044, '#111827');
+      handMb.addBox(pivot[0] + 0.002, pivot[1] - 0.128, pivot[2] + 0.016, 0.044, 0.008, 0.042, '#111827');
     } else if (knf.id === 'knf_kukri') {
       // --- 5. КУКРИ: Heavy contoured hilt w/ gold guard + Sweeping forward-weighted recurve machete blade! ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
@@ -747,28 +984,41 @@ window.AceStrikeWorld3D = (function () {
       for (let i = 0; i < 4; i++) {
         addBladeSegment(bladeMb, kS[i], kE[i], kS[i + 1], kE[i + 1], 0.010 * (1 - i * 0.15), Math.max(0.002, 0.010 * (1 - (i + 1) * 0.2)), fin.blade, fin.blade2, fin.edge, em, ne);
         bladeMb.addCapsule(kS[i][0], kS[i][1], kS[i][2], kS[i + 1][0], kS[i + 1][1], kS[i + 1][2], 0.005, 0.0038, 6, fin.edge, Math.max(0.75, em), ne);
+        bladeMb.addCapsule((kS[i][0] + kE[i][0]) / 2, (kS[i][1] + kE[i][1]) / 2, (kS[i][2] + kE[i][2]) / 2 + 0.007, (kS[i + 1][0] + kE[i + 1][0]) / 2, (kS[i + 1][1] + kE[i + 1][1]) / 2, (kS[i + 1][2] + kE[i + 1][2]) / 2 + 0.007, 0.0035, 0.0030, 5, '#111827', em * 0.15, ne);
       }
+      bladeMb.addSphere(-0.018, 0.052, -0.040, 0.008, 0.008, 0.008, 6, 8, '#111827');
+      handMb.addBox(pivot[0], pivot[1] - 0.002, pivot[2], 0.036, 0.006, 0.052, '#111827');
+      handMb.addBox(pivot[0], pivot[1] - 0.150, pivot[2] + 0.018, 0.044, 0.008, 0.042, '#111827');
+      handMb.addSphere(pivot[0] + 0.024, pivot[1] - 0.055, pivot[2] + 0.010, 0.005, 0.005, 0.005, 5, 6, fin.edge, em, ne);
+      handMb.addSphere(pivot[0] + 0.024, pivot[1] - 0.100, pivot[2] + 0.014, 0.005, 0.005, 0.005, 5, 6, fin.edge, em, ne);
+      handMb.addSphere(pivot[0] + 0.024, pivot[1] - 0.140, pivot[2] + 0.018, 0.005, 0.005, 0.005, 5, 6, fin.edge, em, ne);
     } else if (knf.id === 'knf_mantis') {
       // --- 6. МАНТИС: Futuristic split twin-prong cyber balisong + Vertical glowing pivot + 2nd cyber handle! ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
       handMb.addBox(pivot[0] - 0.010, pivot[1] - 0.078, pivot[2] + 0.006, 0.016, 0.166, 0.024, fin.handle);
-      handMb.addBox(pivot[0] - 0.010, pivot[1] - 0.078, pivot[2] + 0.006, 0.019, 0.138, 0.010, fin.edge, 1.0, ne);
-      addRingXY(handMb, pivot[0], pivot[1], pivot[2], 0.018, 0.005, 12, fin.edge, 1.0, ne);
+      handMb.addBox(pivot[0] - 0.010, pivot[1] - 0.078, pivot[2] + 0.006, 0.019, 0.138, 0.010, fin.edge, Math.max(0.4, em), ne);
+      addRingXY(handMb, pivot[0], pivot[1], pivot[2], 0.018, 0.005, 12, fin.edge, Math.max(0.4, em), ne);
 
       // Symmetrical twin neon plasma prongs rising cleanly at 16° up-left
       // Upper-left plasma prong
       addBladeSegment(bladeMb, [-0.010, 0.012, 0.010], [-0.010, 0.012, -0.012], [-0.044, 0.145, -0.008], [-0.044, 0.145, -0.032], 0.008, 0.007, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.044, 0.145, -0.008], [-0.044, 0.145, -0.032], [-0.082, 0.275, -0.032], [-0.082, 0.275, -0.032], 0.007, 0.002, fin.blade2, fin.edge, fin.edge, 1.0, ne);
+      addBladeSegment(bladeMb, [-0.044, 0.145, -0.008], [-0.044, 0.145, -0.032], [-0.082, 0.275, -0.032], [-0.082, 0.275, -0.032], 0.007, 0.002, fin.blade2, fin.edge, fin.edge, Math.max(0.4, em), ne);
       // Lower-right plasma fang
       addBladeSegment(bladeMb, [0.010, 0.012, -0.008], [0.010, 0.012, -0.028], [-0.018, 0.136, -0.030], [-0.018, 0.136, -0.052], 0.008, 0.007, fin.blade2, fin.blade, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.018, 0.136, -0.030], [-0.018, 0.136, -0.052], [-0.050, 0.258, -0.060], [-0.050, 0.258, -0.060], 0.007, 0.002, fin.edge, fin.blade2, fin.edge, 1.0, ne);
+      addBladeSegment(bladeMb, [-0.018, 0.136, -0.030], [-0.018, 0.136, -0.052], [-0.050, 0.258, -0.060], [-0.050, 0.258, -0.060], 0.007, 0.002, fin.edge, fin.blade2, fin.edge, Math.max(0.4, em), ne);
       // Glowing plasma core conduit between prongs
-      bladeMb.addCapsule(0, 0.018, -0.008, -0.040, 0.158, -0.034, 0.004, 0.0022, 6, '#FFFFFF', 1.0, ne);
+      bladeMb.addCapsule(0, 0.018, -0.008, -0.040, 0.158, -0.034, 0.004, 0.0022, 6, fin.edge, Math.max(0.4, em), ne);
+      bladeMb.addCapsule(-0.010, 0.014, 0.012, -0.078, 0.258, -0.028, 0.0035, 0.0020, 5, '#141519', em * 0.1, ne);
+      bladeMb.addCapsule(0.010, 0.014, -0.006, -0.046, 0.242, -0.054, 0.0035, 0.0020, 5, '#141519', em * 0.1, ne);
+      bladeMb.addSphere(-0.012, 0.030, -0.002, 0.010, 0.010, 0.010, 6, 8, fin.handle);
+      bladeMb.addSphere(0.008, 0.030, -0.018, 0.010, 0.010, 0.010, 6, 8, fin.handle);
+      handMb.addSphere(pivot[0] + 0.002, pivot[1] - 0.045, pivot[2] + 0.018, 0.006, 0.006, 0.006, 5, 6, '#111827');
+      handMb.addSphere(pivot[0] + 0.002, pivot[1] - 0.110, pivot[2] + 0.018, 0.006, 0.006, 0.006, 5, 6, '#111827');
 
       // Articulated 2nd cyber handle neatly paired beside safe handle
       handle2Mb = new MeshBuilder();
       handle2Mb.addBox(0.012, -0.080, -0.014, 0.016, 0.166, 0.024, fin.handle);
-      handle2Mb.addBox(0.012, -0.080, -0.014, 0.019, 0.138, 0.010, fin.edge, 1.0, ne);
+      handle2Mb.addBox(0.012, -0.080, -0.014, 0.019, 0.138, 0.010, fin.edge, Math.max(0.4, em), ne);
     } else {
       // --- 7. КУНАЙ: Straight cord-wrapped ninja grip + Symmetrical wide diamond leaf-blade + Vertical XY pommel ring! ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
@@ -785,7 +1035,13 @@ window.AceStrikeWorld3D = (function () {
       addBladeSegment(bladeMb, [0, 0.018, 0.002], [0, 0.018, -0.002], [-0.014, 0.092, 0.034], [-0.014, 0.092, -0.042], 0.011, 0.013, fin.blade, fin.blade2, fin.edge, em, ne);
       addBladeSegment(bladeMb, [-0.014, 0.092, 0.034], [-0.014, 0.092, -0.042], [-0.048, 0.278, -0.018], [-0.048, 0.278, -0.018], 0.013, 0.002, fin.blade2, fin.blade, fin.edge, em, ne);
       // Glowing rune spine along center axis
-      bladeMb.addCapsule(0, 0.028, 0, -0.040, 0.240, -0.014, 0.0048, 0.0022, 6, fin.edge, 1.0, ne);
+      bladeMb.addCapsule(0, 0.028, 0, -0.040, 0.240, -0.014, 0.0048, 0.0022, 6, fin.edge, Math.max(0.6, em), ne);
+      bladeMb.addCapsule(0, 0.045, 0.013, -0.037, 0.215, -0.001, 0.0028, 0.0020, 5, '#111827', em * 0.15, ne);
+      bladeMb.addCapsule(0, 0.045, -0.013, -0.037, 0.215, -0.027, 0.0028, 0.0020, 5, '#111827', em * 0.15, ne);
+      bladeMb.addOctahedron(-0.012, 0.095, -0.004, 0.008, 0.015, 0.008, fin.edge, Math.max(0.5, em), ne);
+      bladeMb.addOctahedron(-0.030, 0.190, -0.010, 0.006, 0.011, 0.006, fin.edge, Math.max(0.5, em), ne);
+      for (let w2 = 0; w2 < 4; w2++) bladeMb.addCapsule(-0.014, -0.030 - w2 * 0.026, 0.016, 0.016, -0.056 - w2 * 0.026, 0.016, 0.003, 0.003, 5, '#6B7280', 0.1);
+      bladeMb.addSphere(0.006, -0.136, 0.008, 0.008, 0.008, 0.008, 5, 6, '#111827');
     }
 
     return {
@@ -964,7 +1220,7 @@ window.AceStrikeWorld3D = (function () {
         mb.addCapsule(0.20, -0.16, -0.50, 0.20, -0.16, -0.60, 0.042, 0.042, 10, '#CBD5E1');
         mb.addBox(0.20, -0.15, -0.73, 0.042, 0.056, 0.28, sk.body);
         mb.addBox(0.20, -0.125, -0.73, 0.046, 0.020, 0.24, sk.accent, em, ne);
-        return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+        addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
       }
       if (w.id === 'tec9') {
         mb.addBox(0.20, -0.165, -0.61, 0.058, 0.070, 0.36, sk.body);
@@ -972,7 +1228,7 @@ window.AceStrikeWorld3D = (function () {
         mb.addCapsule(0.20, -0.16, -0.75, 0.20, -0.16, -0.93, 0.024, 0.024, 8, sk.trim);
         mb.addBox(0.20, -0.29, -0.63, 0.036, 0.22, 0.052, '#0F172A');
         mb.addBox(0.20, -0.24, -0.46, 0.044, 0.13, 0.065, sk.trim);
-        return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+        addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
       }
       const isUsp = w.id === 'usps';
       const isDeagle = w.id === 'deagle';
@@ -990,7 +1246,7 @@ window.AceStrikeWorld3D = (function () {
         mb.addBox(0.20, -0.175, -0.47 - ss * 0.035, (isDeagle ? 0.062 : 0.054) + 0.004, 0.05, 0.014, '#0F172A');
       }
       mb.addBox(0.20, -0.27, -0.54, 0.02, 0.05, 0.03, '#0F172A');
-      return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+      addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
     // Extended left support arm holding rifle handguard cleanly in frame!
@@ -1004,7 +1260,7 @@ window.AceStrikeWorld3D = (function () {
       mb.addCapsule(0.22, -0.14, -1.10, 0.22, -0.14, -1.28, 0.052, 0.092, 10, '#4D7C0F', em * 0.25, ne);
       mb.addCapsule(0.22, -0.14, -1.28, 0.22, -0.14, -1.52, 0.092, 0.012, 10, '#4D7C0F', em * 0.25, ne);
       mb.addCapsule(0.22, -0.14, -1.26, 0.22, -0.14, -1.30, 0.098, 0.098, 10, sk.accent, em, ne);
-      return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+      addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
     // --- GRENADE LAUNCHER ---
@@ -1014,7 +1270,7 @@ window.AceStrikeWorld3D = (function () {
       mb.addCapsule(0.20, -0.19, -0.70, 0.20, -0.19, -0.74, 0.096, 0.096, 12, sk.accent, em, ne);
       mb.addCapsule(0.20, -0.15, -0.80, 0.20, -0.15, -1.18, 0.044, 0.044, 10, '#1E293B');
       mb.addBox(0.20, -0.10, -0.68, 0.05, 0.04, 0.14, '#0F172A');
-      return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+      addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
     // --- XM1014 SHOTGUN ---
@@ -1027,7 +1283,7 @@ window.AceStrikeWorld3D = (function () {
       for (let pr = 0; pr < 3; pr++) {
         mb.addBox(0.20, -0.205, -0.81 - pr * 0.07, 0.074, 0.068, 0.02, '#0F172A');
       }
-      return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+      addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
     // --- M249 HEAVY LMG ---
@@ -1041,7 +1297,7 @@ window.AceStrikeWorld3D = (function () {
       mb.addBox(0.20, -0.055, -0.58, 0.03, 0.05, 0.03, sk.trim);
       mb.addBox(0.20, -0.055, -0.78, 0.03, 0.05, 0.03, sk.trim);
       mb.addBox(0.20, -0.03, -0.68, 0.035, 0.025, 0.24, sk.trim);
-      return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+      addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
     }
 
     // --- RIFLES, SNIPERS & SMGS ---
@@ -1090,7 +1346,7 @@ window.AceStrikeWorld3D = (function () {
       mb.addBox(0.20, -0.165, -1.00 - barLen * 0.45 - barLen * 0.30, barRad * 2 + 0.012, 0.03, 0.035, '#0F172A');
     }
 
-    return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
+    addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
   }
 
   /* ==================== SHARED 3D PROJECTILES & EFFECTS ==================== */

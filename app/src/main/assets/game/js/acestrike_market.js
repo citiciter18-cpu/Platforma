@@ -382,6 +382,12 @@ window.AceStrikeMarket = (function () {
     ];
 
     let contentHtml = '';
+    const so = window.SupabaseOnline;
+    const mktConfigured = !!(so && so.isConfigured && so.isConfigured());
+    const mktLocalRows = listings.some(r => r && typeof r.id === 'string' && r.id.indexOf('local_') === 0);
+    if (!mktConfigured || mktLocalRows) {
+      contentHtml += `<div class="as-market-local-note">Сейчас открыт <b>локальный рынок</b> с ботами-продавцами — он работает всегда, даже без интернета. Для торговли с настоящими игроками создай в Supabase таблицу <b>acestrike_market</b> (SQL-инструкция — в файле docs/ACESTRIKE_MARKET_SUPABASE.md в репозитории) и укажи URL и anon-ключ в настройках онлайна. <button id="btnAsMktLocalSetup" class="as-sec-btn" type="button">Настроить онлайн</button></div>`;
+    }
     if (lastError) {
       contentHtml += `<div class="as-market-error">${escHtml(lastError)}</div>`;
     }
@@ -611,6 +617,8 @@ window.AceStrikeMarket = (function () {
         if (row) handleBuy(row);
       };
     });
+    const btnLocalSetup = body.querySelector('#btnAsMktLocalSetup');
+    if (btnLocalSetup) btnLocalSetup.onclick = () => { if (host && host.openOnlineModal) host.openOnlineModal(); };
     body.querySelectorAll('[data-cancel-id]').forEach(btn => {
       btn.onclick = () => {
         const id = Number(btn.dataset.cancelId);
