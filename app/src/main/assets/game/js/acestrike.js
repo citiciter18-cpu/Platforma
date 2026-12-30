@@ -16,6 +16,9 @@ window.AceStrikeGame = (function () {
   let invSelectedWeapon = 'm4a1';
   let invSelectedKnife = 'knf_kitchen';
   let invSelectedGlove = 'glv_tactical';
+  let invSelectedChar = 'specops_blue';
+  let invSelectedGrdSkin = 'grd_cs2';
+  let invSearch = '';
   let knifeCombo = 0;
   let knifeComboT = 0;
 
@@ -2399,7 +2402,7 @@ window.AceStrikeGame = (function () {
     updateLobbyHud();
 
     if (activeModal === 'inventory') {
-      if (titleEl) titleEl.textContent = 'Инвентарь — Скины на оружие • Ножи • Перчатки';
+      if (titleEl) titleEl.textContent = 'Инвентарь — Оружие • Ножи • Перчатки • Бойцы • Гранаты';
       if (iconEl) iconEl.innerHTML = window.GameIcons.get('caseBox');
       renderInventoryModal(body);
     } else if (activeModal === 'maps') {
@@ -2491,12 +2494,16 @@ window.AceStrikeGame = (function () {
   /* 1. INVENTORY MODAL — STRICTLY 3 TABS: WEAPON SKINS, KNIVES (7), GLOVES (10) */
   function renderInventoryModal(body) {
     const as = getAsState();
-    if (!['weapons', 'knives', 'gloves'].includes(invTab)) invTab = 'weapons';
+    if (!['weapons', 'knives', 'gloves', 'chars', 'grenades'].includes(invTab)) invTab = 'weapons';
     const tabs = [
-      { id: 'weapons', label: 'Скины на оружие', icon: 'rifle' },
-      { id: 'knives', label: 'Ножи (7)', icon: 'knife' },
-      { id: 'gloves', label: 'Перчатки (10)', icon: 'climb' }
+      { id: 'weapons', label: `Оружие (${Data.WEAPONS.length})`, icon: 'rifle' },
+      { id: 'knives', label: `Ножи (${Data.KNIVES.length})`, icon: 'knife' },
+      { id: 'gloves', label: `Перчатки (${Data.GLOVE_SKINS.length})`, icon: 'climb' },
+      { id: 'chars', label: `Бойцы (${Data.CHARACTER_SKINS.length})`, icon: 'friends' },
+      { id: 'grenades', label: `Гранаты (${Data.GRENADE_SKINS.length})`, icon: 'grenade' }
     ];
+    const invSearchLc = String(invSearch || '').toLowerCase();
+    const invMatch = nm => !invSearchLc || String(nm).toLowerCase().includes(invSearchLc);
 
     let centerHtml = '';
     let detailHtml = '';
@@ -2510,9 +2517,9 @@ window.AceStrikeGame = (function () {
         { id: 'smg', label: 'ПП (3)' },
         { id: 'heavy', label: 'Тяж./RPG (4)' }
       ];
-      const filtered = invWeaponFilter === 'all'
+      const filtered = (invWeaponFilter === 'all'
         ? Data.WEAPONS
-        : Data.WEAPONS.filter(w => w.category === invWeaponFilter);
+        : Data.WEAPONS.filter(w => w.category === invWeaponFilter)).filter(w => invMatch(w.name));
       if (!filtered.some(w => w.id === invSelectedWeapon) && filtered.length) {
         invSelectedWeapon = filtered[0].id;
       }
@@ -2533,7 +2540,7 @@ window.AceStrikeGame = (function () {
           return `<button class="as-grid-card ${w.id === selW.id ? 'selected' : ''} ${!wOwned ? 'locked' : ''}" data-inv-wpn="${w.id}" style="--rar-col:${rar.color}">
             ${wEq ? '<span class="as-card-tag">В БОЮ</span>' : !wOwned ? `<span class="as-card-tag is-price">${fmt(w.costCoins)}</span>` : ''}
             <div class="as-card-art">${Data.getWeaponSvg(w.id, skId)}</div>
-            <div class="as-card-name">${w.name}</div>
+            <div class="as-card-name">${w.name}</div><div class="as-card-rar" style="color:${rar.color}">${rar.label}</div>
           </button>`;
         }).join('')}</div>`;
 
@@ -2571,7 +2578,7 @@ window.AceStrikeGame = (function () {
       const isEq = as.equippedKnife === selK.id;
       const knfCase = Data.findCaseForDrop('knife', selK.id);
 
-      centerHtml = `<div class="as-item-grid">${Data.KNIVES.map(k => {
+      centerHtml = `<div class="as-item-grid">${Data.KNIVES.filter(k => invMatch(k.name)).map(k => {
         const kOwned = as.ownedKnives.includes(k.id);
         const kEq = as.equippedKnife === k.id;
         const finId = kOwned ? getKnifeFinishFor(k.id) : k.defaultFinish;
@@ -2579,7 +2586,7 @@ window.AceStrikeGame = (function () {
         return `<button class="as-grid-card ${k.id === selK.id ? 'selected' : ''} ${!kOwned ? 'locked' : ''}" data-inv-knf="${k.id}" style="--rar-col:${rar.color}">
           ${kEq ? '<span class="as-card-tag">В БОЮ</span>' : !kOwned ? '<span class="as-card-tag is-case-only">КЕЙС</span>' : ''}
           <div class="as-card-art">${Data.getKnifeSvg(k.id, finId)}</div>
-          <div class="as-card-name">${k.name}</div>
+          <div class="as-card-name">${k.name}</div><div class="as-card-rar" style="color:${rar.color}">${rar.label}</div>
         </button>`;
       }).join('')}</div>`;
 
@@ -2607,8 +2614,8 @@ window.AceStrikeGame = (function () {
           ${isEq ? 'Экипировано' : owned ? 'Выбрать нож' : `Выбить: ${knfCase.name}`}
         </button>
       </div>`;
-    } else {
-      // Tab 3: GLOVES (10 detailed tactical hand gloves — unboxed from cases!)
+    } else if (invTab === 'gloves') {
+      // Tab 3: GLOVES (detailed tactical hand gloves — unboxed from cases!)
       if (!Data.GLOVE_SKINS.some(g => g.id === invSelectedGlove)) invSelectedGlove = as.equippedGlove || 'glv_tactical';
       const selGlv = Data.getGloveById(invSelectedGlove);
       const owned = as.ownedGloves.includes(selGlv.id);
@@ -2616,14 +2623,14 @@ window.AceStrikeGame = (function () {
       const rarSel = Data.RARITIES[selGlv.rarity] || Data.RARITIES.common;
       const glvCase = Data.findCaseForDrop('glove', selGlv.id);
 
-      centerHtml = `<div class="as-item-grid">${Data.GLOVE_SKINS.map(g => {
+      centerHtml = `<div class="as-item-grid">${Data.GLOVE_SKINS.filter(g => invMatch(g.name)).map(g => {
         const gOwned = as.ownedGloves.includes(g.id);
         const gEq = as.equippedGlove === g.id;
         const rar = Data.RARITIES[g.rarity] || Data.RARITIES.common;
         return `<button class="as-grid-card ${g.id === selGlv.id ? 'selected' : ''} ${!gOwned ? 'locked' : ''}" data-inv-glv="${g.id}" style="--rar-col:${rar.color}">
           ${gEq ? '<span class="as-card-tag">НАДЕТО</span>' : !gOwned ? '<span class="as-card-tag is-case-only">КЕЙС</span>' : ''}
           <div class="as-card-art is-char">${Data.getGloveSvg(g.id)}</div>
-          <div class="as-card-name">${g.name}</div>
+          <div class="as-card-name">${g.name}</div><div class="as-card-rar" style="color:${rar.color}">${rar.label}</div>
         </button>`;
       }).join('')}</div>`;
 
@@ -2636,6 +2643,58 @@ window.AceStrikeGame = (function () {
           ${isEq ? 'Надето на руки' : owned ? 'Надеть перчатки' : `Выбить: ${glvCase.name}`}
         </button>
       </div>`;
+    } else if (invTab === 'chars') {
+      if (!Data.CHARACTER_SKINS.some(c => c.id === invSelectedChar)) invSelectedChar = as.equippedChar || 'specops_blue';
+      const selC = Data.getCharById(invSelectedChar);
+      const cOwned = as.ownedChars.includes(selC.id);
+      const cEq = as.equippedChar === selC.id;
+      const cRar = Data.RARITIES[selC.rarity] || Data.RARITIES.common;
+      const cCase = Data.findCaseForDrop('char', selC.id);
+      centerHtml = `<div class="as-item-grid">${Data.CHARACTER_SKINS.filter(c => invMatch(c.name)).map(c => {
+        const cOw = as.ownedChars.includes(c.id);
+        const cEq2 = as.equippedChar === c.id;
+        const rar = Data.RARITIES[c.rarity] || Data.RARITIES.common;
+        return `<button class="as-grid-card ${c.id === selC.id ? 'selected' : ''} ${!cOw ? 'locked' : ''}" data-inv-char="${c.id}" style="--rar-col:${rar.color}">
+          ${cEq2 ? '<span class="as-card-tag">НАДЕТО</span>' : !cOw ? '<span class="as-card-tag is-case-only">КЕЙС</span>' : ''}
+          <div class="as-card-art is-char">${Data.getCharSvg(c.id)}</div>
+          <div class="as-card-name">${c.name}</div><div class="as-card-rar" style="color:${rar.color}">${rar.label}</div>
+        </button>`;
+      }).join('')}</div>`;
+      detailHtml = `<div class="as-detail-panel">
+        <div class="as-detail-title">${selC.name}</div>
+        <div class="as-detail-sub" style="color:${cRar.color}">${cRar.label} • Боевой персонаж</div>
+        <div class="as-detail-preview is-char-big">${Data.getCharSvg(selC.id)}</div>
+        <div class="as-detail-desc">${cOwned ? 'Твой боец: виден в лобби и в бою. Броня, визор и шлем — как в Standoff 2.' : `Выбивается только из кейса «${cCase.name}»!`}</div>
+        <button id="btnAsInvCharAction" class="as-primary-cta ${cEq ? 'is-equipped' : !cOwned ? 'is-case-cta' : ''}">
+          ${cEq ? 'Сейчас выбран' : cOwned ? 'Выбрать бойца' : `Выбить: ${cCase.name}`}
+        </button>
+      </div>`;
+    } else {
+      if (!Data.GRENADE_SKINS.some(g => g.id === invSelectedGrdSkin)) invSelectedGrdSkin = getGrenadeSkinFor('he');
+      const selGS = Data.getGrenadeSkinById(invSelectedGrdSkin);
+      const gsOwned = as.ownedGrenadeSkins.includes(selGS.id);
+      const gsEq = getGrenadeSkinFor('he') === selGS.id;
+      const gsRar = Data.RARITIES[selGS.rarity] || Data.RARITIES.common;
+      const gsCase = Data.findCaseForDrop('grenadeSkin', selGS.id);
+      centerHtml = `<div class="as-item-grid">${Data.GRENADE_SKINS.filter(g => invMatch(g.name)).map(g => {
+        const gOw = as.ownedGrenadeSkins.includes(g.id);
+        const gEq2 = getGrenadeSkinFor('he') === g.id;
+        const rar = Data.RARITIES[g.rarity] || Data.RARITIES.common;
+        return `<button class="as-grid-card ${g.id === selGS.id ? 'selected' : ''} ${!gOw ? 'locked' : ''}" data-inv-grd="${g.id}" style="--rar-col:${rar.color}">
+          ${gEq2 ? '<span class="as-card-tag">НАДЕТО</span>' : !gOw ? '<span class="as-card-tag is-case-only">КЕЙС</span>' : ''}
+          <div class="as-card-art is-char">${Data.getGrenadeSvg('he', g.id)}</div>
+          <div class="as-card-name">${g.name}</div><div class="as-card-rar" style="color:${rar.color}">${rar.label}</div>
+        </button>`;
+      }).join('')}</div>`;
+      detailHtml = `<div class="as-detail-panel">
+        <div class="as-detail-title">${selGS.name}</div>
+        <div class="as-detail-sub" style="color:${gsRar.color}">${gsRar.label} • Скин на все 4 гранаты</div>
+        <div class="as-detail-preview">${Data.getGrenadeSvg('he', selGS.id)}</div>
+        <div class="as-grd-quad">${Data.GRENADES.map(g => `<div class="as-grd-mini" title="${g.name}">${Data.getGrenadeSvg(g.id, selGS.id)}<span>${g.short}</span></div>`).join('')}</div>
+        <button id="btnAsInvGrdAction" class="as-primary-cta ${gsEq ? 'is-equipped' : !gsOwned ? 'is-case-cta' : ''}">
+          ${gsEq ? 'Применено ко всем' : gsOwned ? 'Применить на все 4 гранаты' : `Выбить: ${gsCase.name}`}
+        </button>
+      </div>`;
     }
 
     body.innerHTML = `<div class="as-split-layout">
@@ -2645,7 +2704,7 @@ window.AceStrikeGame = (function () {
           <span>${t.label}</span>
         </button>`).join('')}
       </div>
-      <div class="as-center-col">${centerHtml}</div>
+      <div class="as-center-col"><div class="as-inv-search-wrap"><span class="as-inv-search-ic">🔍</span><input id="asInvSearch" class="as-inv-search" type="text" autocomplete="off" placeholder="Поиск скинов, ножей, бойцов…" value="${String(invSearch || '').replace(/"/g, '&quot;')}" /></div>${centerHtml}</div>
       ${detailHtml}
     </div>`;
 
@@ -2654,6 +2713,37 @@ window.AceStrikeGame = (function () {
     body.querySelectorAll('[data-inv-wpn]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedWeapon = btn.dataset.invWpn; renderSubModal(); }));
     body.querySelectorAll('[data-inv-knf]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedKnife = btn.dataset.invKnf; renderSubModal(); }));
     body.querySelectorAll('[data-inv-glv]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedGlove = btn.dataset.invGlv; renderSubModal(); }));
+    body.querySelectorAll('[data-inv-char]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedChar = btn.dataset.invChar; renderSubModal(); }));
+    body.querySelectorAll('[data-inv-grd]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); invSelectedGrdSkin = btn.dataset.invGrd; renderSubModal(); }));
+    const invGridEl = body.querySelector('.as-item-grid');
+    if (invGridEl && !invGridEl.querySelector('.as-grid-card')) invGridEl.innerHTML = '<div class="as-inv-empty">🔍 Ничего не найдено — попробуй другой запрос или сбрось поиск.</div>';
+    const invSearchEl = $('asInvSearch');
+    if (invSearchEl) invSearchEl.addEventListener('input', e => {
+      invSearch = e.target.value;
+      renderSubModal();
+      const n = document.getElementById('asInvSearch');
+      if (n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (err2) {} }
+    });
+    const btnInvChar = $('btnAsInvCharAction');
+    if (btnInvChar) btnInvChar.addEventListener('click', () => {
+      const c = Data.getCharById(invSelectedChar);
+      if (!as.ownedChars.includes(c.id)) { jumpToCaseForDrop('char', c.id, c.name); return; }
+      window.GameAudio.playMount();
+      as.equippedChar = c.id;
+      fpCache = {}; lobbyHeroKey = ''; hostApi.scheduleSave(); updateLobbyHud();
+      hostApi.showToast(`Боец «${c.name}» выбран!`, 'gold');
+      renderSubModal();
+    });
+    const btnInvGrd = $('btnAsInvGrdAction');
+    if (btnInvGrd) btnInvGrd.addEventListener('click', () => {
+      const gs = Data.getGrenadeSkinById(invSelectedGrdSkin);
+      if (!as.ownedGrenadeSkins.includes(gs.id)) { jumpToCaseForDrop('grenadeSkin', gs.id, gs.name); return; }
+      window.GameAudio.playMount();
+      ['he', 'flash', 'smoke', 'molotov'].forEach(gid => { as.grenadeSkinMap[gid] = gs.id; });
+      fpCache = {}; hostApi.scheduleSave();
+      hostApi.showToast(`Скин «${gs.name}» применён на все гранаты!`, 'gold');
+      renderSubModal();
+    });
 
     // Apply owned Weapon Skin or route to its Case if locked (never direct buy!)
     body.querySelectorAll('[data-apply-wskin]').forEach(btn => {
