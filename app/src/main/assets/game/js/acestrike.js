@@ -188,6 +188,8 @@ window.AceStrikeGame = (function () {
     if (!Array.isArray(as.ownedGrenadeSkins) || as.ownedGrenadeSkins.length === 0) as.ownedGrenadeSkins = def.ownedGrenadeSkins.slice();
     if (!as.grenadeSkinMap || typeof as.grenadeSkinMap !== 'object') as.grenadeSkinMap = Object.assign({}, def.grenadeSkinMap);
     if (!as.settings || typeof as.settings !== 'object') as.settings = Object.assign({}, def.settings);
+    else as.settings = Object.assign({}, def.settings, as.settings);
+    if (typeof as.settings.hudOpacity !== 'number' || as.settings.hudOpacity < 0.25 || as.settings.hudOpacity > 1) as.settings.hudOpacity = 1;
     if (!as.equippedPrimary) as.equippedPrimary = 'm4a1';
     if (!as.equippedSecondary) as.equippedSecondary = 'glock';
     if (!as.equippedChar) as.equippedChar = 'specops_blue';
@@ -577,6 +579,7 @@ window.AceStrikeGame = (function () {
     const modeDef = Data.getModeById(as.selectedMode);
     curMap = getOrBuildMap(renderer, as.selectedMap);
     subMode = 'match';
+    applyHudOpacity();
     activeModal = null;
     buyMenuOpen = false;
     matchPaused = false;
@@ -1886,7 +1889,7 @@ window.AceStrikeGame = (function () {
       const yaw = Math.atan2(dx, dz);
       const pitch = -Math.asin(Math.max(-1, Math.min(1, dy / Math.max(0.01, len))));
       Mat4.fromTRS(matTemp, mx, my, mz, pitch, yaw, 0, 1, 1, Math.min(len, 22));
-      renderer.drawMesh(commonProps.tracer, matTemp, 1, tr.color);
+      renderer.drawMesh(commonProps.tracer, matTemp, 0, tr.color);
     }
 
     // 4. Flying RPG Rockets
@@ -2143,7 +2146,7 @@ window.AceStrikeGame = (function () {
             const ts = 0.35 + tp * 0.85;
             Mat4.fromTRS(matChild, pv[0], pv[1], pv[2], bRx * 0.35, bRy * 0.35, bRz + tdir * (1 - tu) * 1.15, ts, ts, 1);
             Mat4.multiply(matPart, matTemp, matChild);
-            renderer.drawMesh(fp.trailMesh, matPart, 1, fp.accent);
+            renderer.drawMesh(fp.trailMesh, matPart, 0, fp.accent);
           }
         }
       } else {
@@ -3187,6 +3190,14 @@ window.AceStrikeGame = (function () {
   }
 
   /* 5. SETTINGS, PAUSE & MATCH END MODALS */
+  function applyHudOpacity() {
+    try {
+      const as = getAsState();
+      const v = (as.settings && typeof as.settings.hudOpacity === 'number') ? as.settings.hudOpacity : 1;
+      document.querySelectorAll('#asMatchHud .as-act-circle, #asMatchHud .as-fire-btn, #asMatchHud .as-slot-btn, #btnAsPause, #btnAsBuyMenu, #btnAsBombAction').forEach(el => { el.style.opacity = String(v); });
+    } catch (e) {}
+  }
+
   function renderSettingsModal(body) {
     const as = getAsState();
     const s = as.settings;
@@ -3199,10 +3210,14 @@ window.AceStrikeGame = (function () {
         <span>Авто-огонь при наведении на врага</span>
         <input id="asOptAutoFire" type="checkbox" ${s.autoFire ? 'checked' : ''} />
       </label>
+      <label class="setting-row setting-slider-row">
+        <span>Прозрачность кнопок боя (${Math.round((typeof s.hudOpacity === 'number' ? s.hudOpacity : 1) * 100)}%)</span>
+        <input id="asOptHudOpacity" type="range" min="0.25" max="1" step="0.05" value="${typeof s.hudOpacity === 'number' ? s.hudOpacity : 1}" />
+      </label>
       <div class="setting-row">
         <span>Цвет прицела</span>
         <div class="as-color-dots">
-          ${['#FFFFFF', '#38BDF8', '#4ADE80', '#FACC15', '#EF4444'].map(c => `
+          ${['#E8E2CF', '#C9A45C', '#8A9A5B', '#B8523A', '#7FA8B8'].map(c => `
             <button class="as-color-dot ${s.crosshairColor === c ? 'active' : ''}" data-ch-col="${c}" style="background:${c}"></button>`).join('')}
         </div>
       </div>
@@ -3213,6 +3228,9 @@ window.AceStrikeGame = (function () {
 
     $('asOptSens').addEventListener('input', e => { as.settings.sensitivity = parseFloat(e.target.value) || 1.0; hostApi.scheduleSave(); });
     $('asOptAutoFire').addEventListener('change', e => { as.settings.autoFire = !!e.target.checked; hostApi.scheduleSave(); });
+    const asHudOp = $('asOptHudOpacity');
+    if (asHudOp) asHudOp.addEventListener('input', e => { as.settings.hudOpacity = parseFloat(e.target.value) || 1; applyHudOpacity(); hostApi.scheduleSave(); });
+    applyHudOpacity();
     body.querySelectorAll('[data-ch-col]').forEach(btn => btn.addEventListener('click', () => { as.settings.crosshairColor = btn.dataset.chCol; hostApi.scheduleSave(); renderSubModal(); }));
     $('btnAsOpenHudEd').addEventListener('click', () => {
       closeSubModal();
@@ -3223,7 +3241,7 @@ window.AceStrikeGame = (function () {
 
   function renderPauseModal(body) {
     body.innerHTML = `<div class="as-pause-stack">
-      <div class="as-pause-score">СЧЁТ: <b style="color:#38BDF8">${blueScore}</b> — <b style="color:#EF4444">${redScore}</b> • Твои фраги: <b>${matchKills}</b></div>
+      <div class="as-pause-score">СЧЁТ: <b style="color:#7FA8B8">${blueScore}</b> — <b style="color:#B8523A">${redScore}</b> • Твои фраги: <b>${matchKills}</b></div>
       <button id="btnAsResume" class="as-primary-cta">Продолжить бой</button>
       <button id="btnAsPauseSettings" class="as-sec-btn">Настройки прицела</button>
       <button id="btnAsPauseRestart" class="as-sec-btn">Перезапустить матч</button>

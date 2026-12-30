@@ -210,18 +210,21 @@ window.AceStrikeData = (function () {
     { id: 'default_classic', name: 'Классика (Завод)', rarity: 'common', isClassic: true, body: '#2B303A', trim: '#4B5563', accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
     { id: 'tactical_dark', name: 'Тактик Графит', rarity: 'common', body: '#1E293B', trim: '#475569', accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
     { id: 'classic_wood', name: 'Классика Орех', rarity: 'common', body: '#27272A', trim: '#9A4E24', accent: '#D97706', neon: false, rainbow: false, costCoins: 900, costGems: 0 },
-    { id: 'olive_specops', name: 'Олива Спецназ', rarity: 'common', body: '#364935', trim: '#1F2A1E', accent: '#84CC16', neon: false, rainbow: false, costCoins: 1100, costGems: 0 },
+    { id: 'olive_specops', name: 'Олива Спецназ', rarity: 'common', body: '#364935', trim: '#1F2A1E', accent: '#8A9A5B', neon: false, rainbow: false, costCoins: 1100, costGems: 0 },
     { id: 'desert_tan', name: 'Пустынный Песок', rarity: 'common', body: '#9C825C', trim: '#5B4932', accent: '#EAB308', neon: false, rainbow: false, costCoins: 1200, costGems: 0 },
     { id: 'chrome_steel', name: 'Хром Тактик', rarity: 'common', body: '#475569', trim: '#CBD5E1', accent: '#F8FAFC', neon: false, rainbow: false, costCoins: 1300, costGems: 0 },
-    { id: 'cobalt_strike', name: 'Кобальт Удар', rarity: 'rare', body: '#0F172A', trim: '#1E40AF', accent: '#60A5FA', neon: true, rainbow: false, costCoins: 1700, costGems: 0 },
-    { id: 'cyber_blue', name: 'Неон Шторм', rarity: 'rare', body: '#0B132B', trim: '#1D4ED8', accent: '#38BDF8', neon: true, rainbow: false, costCoins: 1900, costGems: 0 },
-    { id: 'blaze_orange', name: 'Азимов Пламя', rarity: 'rare', body: '#18181B', trim: '#EA580C', accent: '#FB923C', neon: true, rainbow: false, costCoins: 2300, costGems: 0 },
-    { id: 'arctic_frost', name: 'Арктика Лёд', rarity: 'rare', body: '#E2E8F0', trim: '#2563EB', accent: '#38BDF8', neon: true, rainbow: false, costCoins: 2600, costGems: 0 },
-    { id: 'crimson_fury', name: 'Алая Ярость', rarity: 'epic', body: '#1C1917', trim: '#991B1B', accent: '#EF4444', neon: true, rainbow: false, costCoins: 2900, costGems: 22 },
-    { id: 'night_smoke', name: 'Ночной Дым', rarity: 'epic', body: '#1A102E', trim: '#5B21B6', accent: '#D946EF', neon: true, rainbow: false, costCoins: 3400, costGems: 28 },
-    { id: 'gold_dragon', name: 'Золотой Охотник', rarity: 'legendary', body: '#78350F', trim: '#D97706', accent: '#FACC15', neon: false, rainbow: false, costCoins: 4800, costGems: 38 },
-    { id: 'emerald_venom', name: 'Яд Гадюки', rarity: 'epic', body: '#062C22', trim: '#047857', accent: '#34D399', neon: true, rainbow: false, costCoins: 3500, costGems: 30 },
-    { id: 'hyper_plasma', name: 'Гипер Плазма', rarity: 'mythic', body: '#1E1B4B', trim: '#7E22CE', accent: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 85 }
+    { id: 'cobalt_strike', name: 'Кобальт Удар', rarity: 'rare', body: '#232B36', trim: '#33465C', accent: '#5D7F9E', neon: false, rainbow: false, costCoins: 1700, costGems: 0 },
+    { id: 'cyber_blue', name: 'Неон Шторм', rarity: 'rare', body: '#26313E', trim: '#33465C', accent: '#5D7F9E', neon: false, rainbow: false, costCoins: 1900, costGems: 0 },
+    { id: 'blaze_orange', name: 'Азимов Пламя', rarity: 'rare', body: '#18181B', trim: '#EA580C', accent: '#FB923C', neon: false, rainbow: false, costCoins: 2300, costGems: 0 },
+    { id: 'arctic_frost', name: 'Арктика Лёд', rarity: 'rare', body: '#D8DEDD', trim: '#3D5A6B', accent: '#7FA8B8', neon: false, rainbow: false, costCoins: 2600, costGems: 0 },
+    { id: 'crimson_fury', name: 'Алая Ярость', rarity: 'epic', body: '#241B18', trim: '#6E2A24', accent: '#B8523A', neon: false, rainbow: false, costCoins: 2900, costGems: 22 },
+    { id: 'night_smoke', name: 'Ночной Дым', rarity: 'epic', body: '#17181A', trim: '#0F1013', accent: '#4A4F57', neon: false, rainbow: false, costCoins: 3400, costGems: 28 },
+    { id: 'gold_dragon', name: 'Золотой Охотник', rarity: 'legendary', body: '#6E5636', trim: '#8A6D3B', accent: '#C9A45C', neon: false, rainbow: false, costCoins: 4800, costGems: 38 },
+    { id: 'emerald_venom', name: 'Яд Гадюки', rarity: 'epic', body: '#2E3325', trim: '#1E2318', accent: '#6B7250', neon: false, rainbow: false, costCoins: 3500, costGems: 30 },
+    { id: 'hyper_plasma', name: 'Гипер Плазма', rarity: 'mythic', body: '#232A33', trim: '#33465C', accent: '#8A93A0', neon: false, rainbow: false, costCoins: 0, costGems: 85 },
+    { id: 'urban_camo', name: 'Городской Камуфляж', rarity: 'epic', body: '#5A5E63', trim: '#23262A', accent: '#8A8F96', neon: false, rainbow: false, costCoins: 3200, costGems: 24 },
+    { id: 'forest_hunter', name: 'Лесной Охотник', rarity: 'rare', body: '#4A5238', trim: '#2E3325', accent: '#8A7A52', neon: false, rainbow: false, costCoins: 1800, costGems: 0 },
+    { id: 'vintage_brass', name: 'Старая Латунь', rarity: 'legendary', body: '#8A6D3B', trim: '#5C4A28', accent: '#C9A45C', neon: false, rainbow: false, costCoins: 6500, costGems: 52 }
   ];
 
   /* ==================== 7 KINDS OF KNIVES (MATCHING SCREENSHOTS 1 & 2) ==================== */
@@ -273,15 +276,17 @@ window.AceStrikeData = (function () {
   /* ==================== 10 KNIFE SKINS / FINISHES ==================== */
   const KNIFE_FINISHES = [
     { id: 'steel_classic', name: 'Тактическая Сталь', rarity: 'common', blade: '#94A3B8', blade2: '#E2E8F0', handle: '#1E293B', edge: '#F8FAFC', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
-    { id: 'ice_crystal', name: 'Ледяной Кристалл', rarity: 'epic', blade: '#1D4ED8', blade2: '#38BDF8', handle: '#0F172A', edge: '#7DD3FC', neon: true, rainbow: false, costCoins: 2400, costGems: 20 },
-    { id: 'violet_crystal', name: 'Кибер Фиолет', rarity: 'epic', blade: '#5B21B6', blade2: '#C084FC', handle: '#1E1B4B', edge: '#E879F9', neon: true, rainbow: false, costCoins: 2600, costGems: 22 },
-    { id: 'crimson_fade', name: 'Багровый Градиент', rarity: 'legendary', blade: '#881337', blade2: '#FB7185', handle: '#18181B', edge: '#FDA4AF', neon: true, rainbow: false, costCoins: 3400, costGems: 30 },
-    { id: 'gold_tiger', name: 'Золотой Тигр', rarity: 'epic', blade: '#92400E', blade2: '#FACC15', handle: '#1C1917', edge: '#FEF08A', neon: true, rainbow: false, costCoins: 3200, costGems: 28 },
-    { id: 'azure_pulse', name: 'Лазурный Импульс', rarity: 'rare', blade: '#0F172A', blade2: '#0284C7', handle: '#111827', edge: '#38BDF8', neon: true, rainbow: false, costCoins: 2100, costGems: 18 },
-    { id: 'neon_plasma', name: 'Неон Плазма', rarity: 'legendary', blade: '#4C1D95', blade2: '#D946EF', handle: '#0F172A', edge: '#F0ABFC', neon: true, rainbow: false, costCoins: 3900, costGems: 36 },
-    { id: 'emerald_jade', name: 'Изумрудный Нефрит', rarity: 'epic', blade: '#065F46', blade2: '#34D399', handle: '#052E16', edge: '#6EE7B7', neon: true, rainbow: false, costCoins: 2900, costGems: 25 },
-    { id: 'blood_ruby', name: 'Кровавый Рубин', rarity: 'legendary', blade: '#7F1D1D', blade2: '#EF4444', handle: '#18181B', edge: '#FCA5A5', neon: true, rainbow: false, costCoins: 4200, costGems: 40 },
-    { id: 'hyper_prism', name: 'Гипер Призма', rarity: 'mythic', blade: '#312E81', blade2: '#22D3EE', handle: '#090D16', edge: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 75 }
+    { id: 'ice_crystal', name: 'Ледяной Кристалл', rarity: 'epic', blade: '#7FA8B8', blade2: '#C7D2D8', handle: '#232E3A', edge: '#E8EEF0', neon: false, rainbow: false, costCoins: 2400, costGems: 20 },
+    { id: 'violet_crystal', name: 'Кибер Фиолет', rarity: 'epic', blade: '#5B4F73', blade2: '#3A3348', handle: '#23202C', edge: '#9A8FB5', neon: false, rainbow: false, costCoins: 2600, costGems: 22 },
+    { id: 'crimson_fade', name: 'Багровый Градиент', rarity: 'legendary', blade: '#7A2E22', blade2: '#B8523A', handle: '#17181A', edge: '#D9A08A', neon: false, rainbow: false, costCoins: 3400, costGems: 30 },
+    { id: 'gold_tiger', name: 'Золотой Тигр', rarity: 'epic', blade: '#8A6D3B', blade2: '#C9A45C', handle: '#2B2118', edge: '#E8CF8A', neon: false, rainbow: false, costCoins: 3200, costGems: 28 },
+    { id: 'azure_pulse', name: 'Лазурный Импульс', rarity: 'rare', blade: '#35586B', blade2: '#5D7F9E', handle: '#17181A', edge: '#D8DEDD', neon: false, rainbow: false, costCoins: 2100, costGems: 18 },
+    { id: 'neon_plasma', name: 'Неон Плазма', rarity: 'legendary', blade: '#3A3348', blade2: '#5D7F9E', handle: '#141519', edge: '#C7CCD1', neon: false, rainbow: false, costCoins: 3900, costGems: 36 },
+    { id: 'emerald_jade', name: 'Изумрудный Нефрит', rarity: 'epic', blade: '#6B7250', blade2: '#4A5238', handle: '#1E2318', edge: '#A8B86B', neon: false, rainbow: false, costCoins: 2900, costGems: 25 },
+    { id: 'blood_ruby', name: 'Кровавый Рубин', rarity: 'legendary', blade: '#6E2A24', blade2: '#4A1E18', handle: '#17181A', edge: '#B8523A', neon: false, rainbow: false, costCoins: 4200, costGems: 40 },
+    { id: 'hyper_prism', name: 'Гипер Призма', rarity: 'mythic', blade: '#312E81', blade2: '#22D3EE', handle: '#090D16', edge: '#00F5FF', neon: false, rainbow: false, costCoins: 0, costGems: 75 },
+    { id: 'damascus_old', name: 'Дамасская Сталь', rarity: 'legendary', blade: '#9AA3AD', blade2: '#5D6670', handle: '#2B2118', edge: '#C7CCD1', neon: false, rainbow: false, costCoins: 7200, costGems: 58 },
+    { id: 'midnight_obsidian', name: 'Полночный Обсидиан', rarity: 'epic', blade: '#23252B', blade2: '#141519', handle: '#0B0C0E', edge: '#4A4F57', neon: false, rainbow: false, costCoins: 3400, costGems: 26 }
   ];
 
   /* ==================== 4 CS2-STYLE TACTICAL GRENADES ==================== */
@@ -328,27 +333,27 @@ window.AceStrikeData = (function () {
     },
     {
       id: 'grd_cyber', name: 'Кибер Импульс', rarity: 'rare',
-      heBody: '#0F172A', heBand: '#38BDF8',
-      flBody: '#1E293B', flBand: '#00F5FF',
-      smBody: '#172554', smBand: '#7DD3FC',
-      molGlass: '#0C4A6E', molLiquid: '#38BDF8', molFlame: '#22D3EE', molLabel: '#1E3A8A',
-      accent: '#38BDF8', neon: true, rainbow: false, costCoins: 1600, costGems: 0
+      heBody: '#232B36', heBand: '#5D7F9E',
+      flBody: '#33465C', flBand: '#7FA8B8',
+      smBody: '#2E3238', smBand: '#A8B8BC',
+      molGlass: '#33465C', molLiquid: '#5D7F9E', molFlame: '#B8523A', molLabel: '#232E3A',
+      accent: '#5D7F9E', neon: false, rainbow: false, costCoins: 1600, costGems: 0
     },
     {
       id: 'grd_crimson', name: 'Алый Дракон', rarity: 'epic',
-      heBody: '#1C1917', heBand: '#EF4444',
-      flBody: '#27272A', flBand: '#FB7185',
-      smBody: '#450A0A', smBand: '#FCA5A5',
-      molGlass: '#7F1D1D', molLiquid: '#F97316', molFlame: '#EF4444', molLabel: '#292524',
-      accent: '#EF4444', neon: true, rainbow: false, costCoins: 2400, costGems: 18
+      heBody: '#241B18', heBand: '#B8523A',
+      flBody: '#2E3238', flBand: '#8C3A2B',
+      smBody: '#4A1E18', smBand: '#D9A08A',
+      molGlass: '#6E2A24', molLiquid: '#A86B3B', molFlame: '#B8523A', molLabel: '#292524',
+      accent: '#B8523A', neon: false, rainbow: false, costCoins: 2400, costGems: 18
     },
     {
       id: 'grd_toxic', name: 'Неон Токсик', rarity: 'epic',
-      heBody: '#052E16', heBand: '#4ADE80',
-      flBody: '#064E3B', flBand: '#A3E635',
-      smBody: '#14532D', smBand: '#86EFAC',
-      molGlass: '#14532D', molLiquid: '#4ADE80', molFlame: '#A3E635', molLabel: '#064E3B',
-      accent: '#4ADE80', neon: true, rainbow: false, costCoins: 2600, costGems: 20
+      heBody: '#2E3325', heBand: '#6B7250',
+      flBody: '#1E2318', flBand: '#8A9A5B',
+      smBody: '#4A5238', smBand: '#A8B86B',
+      molGlass: '#2E3325', molLiquid: '#6B7250', molFlame: '#B8523A', molLabel: '#D6C4A1',
+      accent: '#6B7250', neon: false, rainbow: false, costCoins: 2600, costGems: 20
     },
     {
       id: 'grd_gold', name: 'Золотой Слиток', rarity: 'legendary',
@@ -356,7 +361,7 @@ window.AceStrikeData = (function () {
       flBody: '#B45309', flBand: '#FDE047',
       smBody: '#92400E', smBand: '#FEF9C3',
       molGlass: '#92400E', molLiquid: '#FDE047', molFlame: '#FACC15', molLabel: '#451A03',
-      accent: '#FACC15', neon: true, rainbow: false, costCoins: 3800, costGems: 32
+      accent: '#FACC15', neon: false, rainbow: false, costCoins: 3800, costGems: 32
     },
     {
       id: 'grd_frost', name: 'Ледяной Шторм', rarity: 'rare',
@@ -364,15 +369,15 @@ window.AceStrikeData = (function () {
       flBody: '#E2E8F0', flBand: '#38BDF8',
       smBody: '#F1F5F9', smBand: '#0284C7',
       molGlass: '#7DD3FC', molLiquid: '#E0F2FE', molFlame: '#38BDF8', molLabel: '#1E3A8A',
-      accent: '#7DD3FC', neon: true, rainbow: false, costCoins: 2100, costGems: 16
+      accent: '#7DD3FC', neon: false, rainbow: false, costCoins: 2100, costGems: 16
     },
     {
       id: 'grd_galaxy', name: 'Галактика Неон', rarity: 'legendary',
-      heBody: '#1E1038', heBand: '#D946EF',
-      flBody: '#2E1065', flBand: '#C084FC',
-      smBody: '#3B0764', smBand: '#F0ABFC',
-      molGlass: '#4C1D95', molLiquid: '#E879F9', molFlame: '#D946EF', molLabel: '#1E1B4B',
-      accent: '#D946EF', neon: true, rainbow: false, costCoins: 4100, costGems: 38
+      heBody: '#23202C', heBand: '#5B4F73',
+      flBody: '#141319', flBand: '#3A3348',
+      smBody: '#2E3238', smBand: '#9A8FB5',
+      molGlass: '#23202C', molLiquid: '#5B4F73', molFlame: '#B8523A', molLabel: '#141319',
+      accent: '#5B4F73', neon: false, rainbow: false, costCoins: 4100, costGems: 38
     },
     {
       id: 'grd_prism', name: 'Гипер Призма', rarity: 'mythic',
@@ -380,14 +385,30 @@ window.AceStrikeData = (function () {
       flBody: '#312E81', flBand: '#E879F9',
       smBody: '#1E1B4B', smBand: '#38BDF8',
       molGlass: '#312E81', molLiquid: '#22D3EE', molFlame: '#F472B6', molLabel: '#0F172A',
-      accent: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 65
+      accent: '#00F5FF', neon: false, rainbow: false, costCoins: 0, costGems: 65
+    },
+    {
+      id: 'grd_olive', name: 'Оливковый Стандарт', rarity: 'common',
+      heBody: '#4A5238', heBand: '#8A7A52',
+      flBody: '#5D6670', flBand: '#33465C',
+      smBody: '#6B7250', smBand: '#D8DEDD',
+      molGlass: '#4A5238', molLiquid: '#A86B3B', molFlame: '#B8523A', molLabel: '#D6C4A1',
+      accent: '#8A7A52', neon: false, rainbow: false, costCoins: 1400, costGems: 0
+    },
+    {
+      id: 'grd_brass', name: 'Латунный Корпус', rarity: 'legendary',
+      heBody: '#8A6D3B', heBand: '#C9A45C',
+      flBody: '#9AA3AD', flBand: '#5C4A28',
+      smBody: '#5C4A28', smBand: '#D9C08A',
+      molGlass: '#6E5636', molLiquid: '#A86B3B', molFlame: '#B8523A', molLabel: '#C9A45C',
+      accent: '#C9A45C', neon: false, rainbow: false, costCoins: 5600, costGems: 45
     }
   ];
 
   const CHARACTER_SKINS = [
     {
       id: 'specops_blue', name: 'Спецназ Синий', rarity: 'common',
-      suit: '#182235', armor: '#0F172A', accent: '#2563EB', visor: '#38BDF8', headType: 'helmet', neonVisor: true,
+      suit: '#182235', armor: '#0F172A', accent: '#2563EB', visor: '#38BDF8', headType: 'helmet', neonVisor: false,
       costCoins: 0, costGems: 0
     },
     {
@@ -397,17 +418,17 @@ window.AceStrikeData = (function () {
     },
     {
       id: 'arctic_trooper', name: 'Арктик Штурм', rarity: 'rare',
-      suit: '#E2E8F0', armor: '#CBD5E1', accent: '#2563EB', visor: '#0EA5E9', headType: 'helmet', neonVisor: true,
+      suit: '#E2E8F0', armor: '#CBD5E1', accent: '#2563EB', visor: '#0EA5E9', headType: 'helmet', neonVisor: false,
       costCoins: 2800, costGems: 0
     },
     {
       id: 'crimson_shadow', name: 'Алый Призрак', rarity: 'rare',
-      suit: '#18181B', armor: '#27272A', accent: '#DC2626', visor: '#EF4444', headType: 'helmet', neonVisor: true,
+      suit: '#18181B', armor: '#27272A', accent: '#DC2626', visor: '#EF4444', headType: 'helmet', neonVisor: false,
       costCoins: 3200, costGems: 25
     },
     {
       id: 'stealth_hood', name: 'Ночной Ассасин', rarity: 'epic',
-      suit: '#111827', armor: '#1F2937', accent: '#FACC15', visor: '#38BDF8', headType: 'hood', neonVisor: true,
+      suit: '#111827', armor: '#1F2937', accent: '#FACC15', visor: '#38BDF8', headType: 'hood', neonVisor: false,
       costCoins: 4200, costGems: 35
     },
     {
@@ -417,27 +438,29 @@ window.AceStrikeData = (function () {
     },
     {
       id: 'pumpkin_reaper', name: 'Тыква Жнец', rarity: 'legendary',
-      suit: '#14532D', armor: '#EA580C', accent: '#F97316', visor: '#FEF08A', headType: 'pumpkin', neonVisor: true,
+      suit: '#14532D', armor: '#EA580C', accent: '#F97316', visor: '#FEF08A', headType: 'pumpkin', neonVisor: false,
       costCoins: 6800, costGems: 65
     },
     {
       id: 'neon_cyber', name: 'Кибер Неон', rarity: 'mythic',
-      suit: '#1E1038', armor: '#4C1D95', accent: '#D946EF', visor: '#22D3EE', headType: 'cyber', neonVisor: true,
+      suit: '#1E1038', armor: '#4C1D95', accent: '#D946EF', visor: '#22D3EE', headType: 'cyber', neonVisor: false,
       costCoins: 0, costGems: 95
     }
   ];
 
   const GLOVE_SKINS = [
     { id: 'glv_tactical', name: 'Тактик Чёрные', rarity: 'common', sleeve: '#1E293B', main: '#111827', trim: '#475569', accent: '#94A3B8', neon: false, rainbow: false, costCoins: 0, costGems: 0 },
-    { id: 'glv_neon_blue', name: 'Синий Спецназ', rarity: 'rare', sleeve: '#172554', main: '#0F172A', trim: '#1D4ED8', accent: '#38BDF8', neon: true, rainbow: false, costCoins: 1400, costGems: 0 },
-    { id: 'glv_desert_ops', name: 'Песчаный Шторм', rarity: 'common', sleeve: '#785D3E', main: '#4A3A28', trim: '#A68A64', accent: '#EAB308', neon: false, rainbow: false, costCoins: 1200, costGems: 0 },
-    { id: 'glv_arctic_frost', name: 'Арктик Белый', rarity: 'rare', sleeve: '#CBD5E1', main: '#E2E8F0', trim: '#38BDF8', accent: '#0EA5E9', neon: true, rainbow: false, costCoins: 2100, costGems: 0 },
-    { id: 'glv_crimson', name: 'Алый Карбон', rarity: 'epic', sleeve: '#271216', main: '#18181B', trim: '#991B1B', accent: '#EF4444', neon: true, rainbow: false, costCoins: 2800, costGems: 20 },
-    { id: 'glv_violet', name: 'Кибер Фиолет', rarity: 'epic', sleeve: '#2E1065', main: '#1E1038', trim: '#7C3AED', accent: '#E879F9', neon: true, rainbow: false, costCoins: 3100, costGems: 25 },
-    { id: 'glv_emerald', name: 'Изумруд Яд', rarity: 'epic', sleeve: '#064E3B', main: '#052E16', trim: '#047857', accent: '#34D399', neon: true, rainbow: false, costCoins: 3200, costGems: 26 },
-    { id: 'glv_blaze_tiger', name: 'Пламя Тигра', rarity: 'epic', sleeve: '#431407', main: '#1C1917', trim: '#EA580C', accent: '#FB923C', neon: true, rainbow: false, costCoins: 3500, costGems: 28 },
-    { id: 'glv_gold', name: 'Золотой Титан', rarity: 'legendary', sleeve: '#451A03', main: '#291509', trim: '#D97706', accent: '#FDE047', neon: true, rainbow: false, costCoins: 4600, costGems: 40 },
-    { id: 'glv_hyper_prism', name: 'Гипер Призма', rarity: 'mythic', sleeve: '#1E1B4B', main: '#0F172A', trim: '#7E22CE', accent: '#00F5FF', neon: true, rainbow: true, costCoins: 0, costGems: 70 }
+    { id: 'glv_neon_blue', name: 'Синий Спецназ', rarity: 'rare', sleeve: '#232E3A', main: '#33465C', trim: '#17181A', accent: '#5D7F9E', neon: false, rainbow: false, costCoins: 1400, costGems: 0 },
+    { id: 'glv_desert_ops', name: 'Песчаный Шторм', rarity: 'common', sleeve: '#6E5B40', main: '#4A3A28', trim: '#8A7A52', accent: '#C9A45C', neon: false, rainbow: false, costCoins: 1200, costGems: 0 },
+    { id: 'glv_arctic_frost', name: 'Арктик Белый', rarity: 'rare', sleeve: '#A8B8BC', main: '#D8DEDD', trim: '#3D5A6B', accent: '#7FA8B8', neon: false, rainbow: false, costCoins: 2100, costGems: 0 },
+    { id: 'glv_crimson', name: 'Алый Карбон', rarity: 'epic', sleeve: '#4A1E18', main: '#2E1410', trim: '#17181A', accent: '#B8523A', neon: false, rainbow: false, costCoins: 2800, costGems: 20 },
+    { id: 'glv_violet', name: 'Кибер Фиолет', rarity: 'epic', sleeve: '#23202C', main: '#3A3348', trim: '#141319', accent: '#9A8FB5', neon: false, rainbow: false, costCoins: 3100, costGems: 25 },
+    { id: 'glv_emerald', name: 'Изумруд Яд', rarity: 'epic', sleeve: '#1E2318', main: '#2E3325', trim: '#4A5238', accent: '#6B7250', neon: false, rainbow: false, costCoins: 3200, costGems: 26 },
+    { id: 'glv_blaze_tiger', name: 'Пламя Тигра', rarity: 'epic', sleeve: '#3E2412', main: '#6E3B1E', trim: '#241C12', accent: '#A86B3B', neon: false, rainbow: false, costCoins: 3500, costGems: 28 },
+    { id: 'glv_gold', name: 'Золотой Титан', rarity: 'legendary', sleeve: '#5C4A28', main: '#3E3320', trim: '#8A6D3B', accent: '#C9A45C', neon: false, rainbow: false, costCoins: 4600, costGems: 40 },
+    { id: 'glv_hyper_prism', name: 'Гипер Призма', rarity: 'mythic', sleeve: '#1E1B4B', main: '#0F172A', trim: '#7E22CE', accent: '#00F5FF', neon: false, rainbow: false, costCoins: 0, costGems: 70 },
+    { id: 'glv_forest', name: 'Лесной Профиль', rarity: 'rare', sleeve: '#2E3325', main: '#4A5238', trim: '#1E2318', accent: '#8A7A52', neon: false, rainbow: false, costCoins: 1900, costGems: 0 },
+    { id: 'glv_old_leather', name: 'Старая Кожа', rarity: 'epic', sleeve: '#3E3320', main: '#5C4A36', trim: '#241C12', accent: '#8A6D4A', neon: false, rainbow: false, costCoins: 3100, costGems: 23 }
   ];
 
   const CASES = [
@@ -694,7 +717,8 @@ window.AceStrikeData = (function () {
       settings: {
         sensitivity: 1.0,
         autoFire: false,
-        crosshairColor: '#FFFFFF'
+        crosshairColor: '#E8E2CF',
+        hudOpacity: 1
       },
       lastDailyBonusTs: 0
     };
