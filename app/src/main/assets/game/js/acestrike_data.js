@@ -984,12 +984,21 @@ window.AceStrikeData = (function () {
 
     if (k.id === 'knf_butterfly') {
       return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
-        <path d="M22 66 L54 44 L59 50 L28 72 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M32 72 L62 49 L68 55 L39 76 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
-        <circle cx="34" cy="61" r="2.2" fill="${f.edge}"/><circle cx="44" cy="54" r="2.2" fill="${f.edge}"/>
-        <circle cx="46" cy="66" r="2.2" fill="${f.edge}"/><circle cx="56" cy="59" r="2.2" fill="${f.edge}"/>
-        <path d="M56 44 L94 20 L122 8 L106 32 L66 51 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M68 42 L114 14" stroke="#FFFFFF" stroke-width="1.6" opacity="0.85"/>
+        <path d="M20 64 L56 42 L62 49 L27 72 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M25 66 L54 48 L57 51 L30 69 Z" fill="#0B0F16" opacity="0.75"/>
+        <path d="M31 72 L65 48 L71 55 L38 77 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M36 73 L63 53 L66 56 L40 76 Z" fill="#0B0F16" opacity="0.75"/>
+        <path d="M28 68 L58 48" stroke="${f.edge}" stroke-width="1.2" opacity="0.7"/>
+        <path d="M34 74 L64 54" stroke="${f.edge}" stroke-width="1.2" opacity="0.7"/>
+        <circle cx="58" cy="45" r="4" fill="${f.edge}"/><circle cx="58" cy="45" r="1.8" fill="#111827"/>
+        <circle cx="68" cy="52" r="3.4" fill="${f.edge}"/><circle cx="68" cy="52" r="1.5" fill="#111827"/>
+        <circle cx="36" cy="60" r="2" fill="#C7CCD1"/><circle cx="46" cy="53" r="2" fill="#C7CCD1"/>
+        <circle cx="48" cy="66" r="2" fill="#C7CCD1"/><circle cx="58" cy="59" r="2" fill="#C7CCD1"/>
+        <path d="M62 40 L97 18 C108 11 120 6 128 8 C121 20 112 30 100 37 L70 49 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M72 38 L112 15" stroke="#111827" stroke-width="1.4" opacity="0.55"/>
+        <path d="M74 36 L116 12" stroke="#FFFFFF" stroke-width="1.5" opacity="0.85"/>
+        <path d="M64 42 l3 -3 M68 39 l3 -3 M72 36 l3 -3" stroke="${f.edge}" stroke-width="1.4"/>
+        <path d="M24 70 L20 76" stroke="${f.edge}" stroke-width="2.4" stroke-linecap="round"/>
       </svg>`;
     }
     if (k.id === 'knf_flip') {
@@ -1034,10 +1043,16 @@ window.AceStrikeData = (function () {
     }
     // knf_kunai
     return `<svg viewBox="0 0 140 80" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow}">${defs}
-      <circle cx="24" cy="64" r="7.5" fill="none" stroke="${f.edge}" stroke-width="2.8"/>
-      <path d="M30 59 L56 43 L62 49 L36 65 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8"/>
-      <path d="M56 43 L74 24 L122 10 L96 42 L62 49 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M64 43 L114 14" stroke="#FFFFFF" stroke-width="1.8" opacity="0.9"/>
+      <circle cx="22" cy="66" r="8" fill="none" stroke="${f.edge}" stroke-width="2.6"/>
+      <circle cx="22" cy="66" r="5" fill="none" stroke="#111827" stroke-width="1.6"/>
+      <path d="M28 60 L54 44 L61 50 L36 66 Z" fill="${f.handle}" stroke="${f.edge}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M33 61 L50 51 M38 64 L55 53 M31 57 L48 47 M42 56 L58 46" stroke="#8A93A0" stroke-width="1.6" opacity="0.85"/>
+      <path d="M54 44 L62 50 L58 53 L50 47 Z" fill="${f.edge}"/>
+      <path d="M60 43 L76 22 C92 15 112 10 124 9 L110 24 L96 40 L66 50 Z" fill="url(#${uid}bl)" stroke="${f.edge}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M64 45 L114 13" stroke="#FFFFFF" stroke-width="1.7" opacity="0.9"/>
+      <path d="M66 47 L104 20" stroke="#111827" stroke-width="1.3" opacity="0.5"/>
+      <path d="M69 42 L100 19" stroke="#111827" stroke-width="1.3" opacity="0.5"/>
+      <path d="M84 30 l3 -3 l3 3 l-3 3 Z" fill="${f.edge}"/>
     </svg>`;
   }
 

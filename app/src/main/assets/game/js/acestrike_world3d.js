@@ -822,39 +822,64 @@ window.AceStrikeWorld3D = (function () {
     addExtendedLeftArm(offHandMb, glv, glvEm, glvNe, -0.27, -0.25, -0.53, 'guard');
 
     if (knf.id === 'knf_butterfly') {
-      // --- 1. БАБОЧКА: Skeletonized safe handle seated in palm + Symmetrical crystal blade + Articulated 2nd handle! ---
+      // --- 1. БАБОЧКА ПРЕМИУМ: канальные рукояти со вставками, шайбы пивотов, защёлка + клип-поинт клинок с фуллером ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
-      // Safe handle squarely inside the curled fingers
-      handMb.addBox(pivot[0] - 0.008, pivot[1] - 0.078, pivot[2] + 0.004, 0.015, 0.162, 0.024, fin.handle);
-      handMb.addBox(pivot[0] - 0.008, pivot[1] - 0.078, pivot[2] + 0.004, 0.018, 0.132, 0.010, fin.edge, em, ne);
-      for (let h = 0; h < 3; h++) {
-        handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.032 - h * 0.038, pivot[2] + 0.004, 0.0085, 0.0085, 0.014, 5, 6, '#090D16');
+      const hCx = pivot[0] - 0.008, hTop = pivot[1] - 0.012, hBot = pivot[1] - 0.150;
+      // Safe handle: наружная оболочка + тёмный канал + стальные вставки-плашки по бокам
+      handMb.addBox(hCx, pivot[1] - 0.081, pivot[2] + 0.004, 0.017, 0.166, 0.025, fin.handle);
+      handMb.addBox(hCx, pivot[1] - 0.081, pivot[2] + 0.011, 0.010, 0.150, 0.014, '#0B0F16');
+      [-0.010, 0.010].forEach(dx => {
+        handMb.addCapsule(hCx + dx, hTop, pivot[2] + 0.014, hCx + dx, hBot, pivot[2] + 0.014, 0.0042, 0.0042, 6, fin.edge, Math.max(0.45, em), ne);
+      });
+      // Винты накладок со шлицами
+      [-0.045, -0.085, -0.125].forEach(dy => {
+        handMb.addSphere(hCx, pivot[1] + dy, pivot[2] + 0.018, 0.0052, 0.0052, 0.0035, 5, 6, '#C7CCD1', 0.5);
+        handMb.addBox(hCx, pivot[1] + dy, pivot[2] + 0.0215, 0.0062, 0.0014, 0.0012, '#0B0F16');
+      });
+      // Торцевая крышка + рычаг защёлки с ручкой-шариком
+      handMb.addBox(hCx, pivot[1] - 0.167, pivot[2] + 0.004, 0.019, 0.015, 0.028, fin.edge, em, ne);
+      handMb.addCapsule(hCx + 0.006, pivot[1] - 0.148, pivot[2] + 0.013, hCx + 0.021, pivot[1] - 0.179, pivot[2] + 0.015, 0.004, 0.0035, 6, '#8A93A0', 0.4);
+      handMb.addSphere(hCx + 0.022, pivot[1] - 0.181, pivot[2] + 0.015, 0.0062, 0.0062, 0.0062, 6, 8, fin.edge, Math.max(0.5, em), ne);
+      // Пивот: шайба + центральный винт + зен-пин
+      handMb.addSphere(hCx, pivot[1], pivot[2] + 0.015, 0.0125, 0.0125, 0.006, 8, 10, fin.edge, Math.max(0.5, em), ne);
+      handMb.addSphere(hCx, pivot[1], pivot[2] + 0.020, 0.006, 0.006, 0.004, 6, 8, '#111827');
+      handMb.addSphere(hCx + 0.009, pivot[1] - 0.021, pivot[2] + 0.015, 0.0042, 0.0042, 0.005, 5, 6, '#C7CCD1', 0.5);
+
+      // Клинок: 5 сегментов клип-поинт, профиль сужается к острию
+      const bS = [[0, 0.008, 0.014], [-0.010, 0.070, 0.010], [-0.022, 0.135, 0.002], [-0.034, 0.198, -0.008], [-0.046, 0.250, -0.018], [-0.054, 0.285, -0.026]];
+      const bE = [[0, 0.008, -0.020], [-0.012, 0.070, -0.028], [-0.024, 0.133, -0.040], [-0.036, 0.194, -0.050], [-0.050, 0.242, -0.052], [-0.054, 0.285, -0.026]];
+      for (let i = 0; i < 5; i++) {
+        const th0 = 0.010 * (1 - i * 0.13), th1 = 0.010 * (1 - (i + 1) * 0.13);
+        addBladeSegment(bladeMb, bS[i], bE[i], bS[i + 1], bE[i + 1], th0, Math.max(0.002, th1), i % 2 ? fin.blade2 : fin.blade, i % 2 ? fin.blade : fin.blade2, fin.edge, em, ne);
+        bladeMb.addCapsule(bS[i][0], bS[i][1], bS[i][2], bS[i + 1][0], bS[i + 1][1], bS[i + 1][2], 0.0035, 0.0026, 6, fin.edge, Math.max(0.45, em), ne);
       }
-      // Twin pivot pins
-      handMb.addSphere(pivot[0] - 0.006, pivot[1], pivot[2] + 0.004, 0.011, 0.011, 0.014, 6, 8, '#E2E8F0', 0.45);
-      handMb.addSphere(pivot[0] + 0.008, pivot[1], pivot[2] - 0.008, 0.011, 0.011, 0.014, 6, 8, '#E2E8F0', 0.45);
+      // Фуллер и линия подводки
+      bladeMb.addCapsule(-0.007, 0.045, -0.006, -0.040, 0.225, -0.030, 0.0030, 0.0020, 5, '#111827', em * 0.15, ne);
+      bladeMb.addCapsule(-0.009, 0.060, -0.001, -0.044, 0.240, -0.023, 0.0024, 0.0018, 5, fin.blade2, Math.max(0.4, em * 0.7), ne);
+      // Насечки на спинке у основания
+      for (let jf = 0; jf < 6; jf++) {
+        const jt = jf / 5;
+        bladeMb.addBox(-0.003 - jt * 0.008, 0.022 + jt * 0.040, 0.012 - jt * 0.003, 0.004, 0.0045, 0.009, fin.edge, Math.max(0.5, em), ne);
+      }
+      // Рикассо-выемка, танг-пины у основания и клеймо-кристалл
+      bladeMb.addSphere(-0.004, 0.030, -0.024, 0.006, 0.006, 0.006, 6, 8, '#111827');
+      bladeMb.addSphere(0.001, 0.010, 0.013, 0.005, 0.005, 0.005, 5, 6, '#C7CCD1', 0.5);
+      bladeMb.addSphere(-0.001, 0.016, -0.016, 0.005, 0.005, 0.005, 5, 6, '#C7CCD1', 0.5);
+      bladeMb.addOctahedron(-0.026, 0.160, -0.018, 0.006, 0.010, 0.005, fin.edge, Math.max(0.5, em), ne);
 
-      // Sleek, crisp faceted crystal Balisong blade aligned along a clean 14° upward-left line
-      addBladeSegment(bladeMb, [0, 0.010, 0.012], [0, 0.010, -0.020], [-0.014, 0.105, 0.008], [-0.016, 0.105, -0.036], 0.009, 0.010, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.014, 0.105, 0.008], [-0.016, 0.105, -0.036], [-0.030, 0.198, -0.002], [-0.032, 0.202, -0.044], 0.010, 0.0075, fin.blade2, fin.blade, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.030, 0.198, -0.002], [-0.032, 0.202, -0.044], [-0.048, 0.278, -0.026], [-0.048, 0.278, -0.026], 0.0075, 0.002, fin.blade2, fin.edge, fin.edge, em, ne);
-      bladeMb.addCapsule(-0.005, 0.026, -0.004, -0.040, 0.238, -0.022, 0.0045, 0.0025, 6, fin.edge, Math.max(0.55, em), ne);
-      bladeMb.addCapsule(-0.008, 0.045, -0.006, -0.036, 0.220, -0.018, 0.0032, 0.0020, 5, '#111827', em * 0.15, ne);
-      for (let jf = 0; jf < 5; jf++) { const jt = jf / 4; bladeMb.addBox(-0.005 - jt * 0.018, 0.032 + jt * 0.052, -0.003, 0.004, 0.005, 0.010, fin.edge, Math.max(0.5, em), ne); }
-      handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.055, pivot[2] + 0.017, 0.006, 0.006, 0.006, 5, 6, fin.edge, em, ne);
-      handMb.addSphere(pivot[0] - 0.008, pivot[1] - 0.105, pivot[2] + 0.017, 0.006, 0.006, 0.006, 5, 6, fin.edge, em, ne);
-      handMb.addBox(pivot[0] + 0.002, pivot[1] - 0.162, pivot[2] + 0.004, 0.020, 0.016, 0.027, '#CBD5E1', 0.35);
-
-      // Articulated 2nd Bite Handle sitting neatly beside safe handle & swinging cleanly on tricks
+      // Articulated 2nd Bite Handle: та же канальная конструкция, своя шайба и торцевая заглушка
       handle2Mb = new MeshBuilder();
-      handle2Mb.addBox(0.010, -0.080, -0.012, 0.015, 0.162, 0.024, fin.handle);
-      handle2Mb.addBox(0.010, -0.080, -0.012, 0.018, 0.132, 0.010, fin.edge, em, ne);
-      for (let h = 0; h < 3; h++) {
-        handle2Mb.addSphere(0.010, -0.034 - h * 0.038, -0.012, 0.0085, 0.0085, 0.014, 5, 6, '#090D16');
-      }
-      handle2Mb.addBox(0.010, -0.164, -0.012, 0.016, 0.018, 0.026, '#CBD5E1', 0.35);
-      handle2Mb.addSphere(0.010, -0.058, 0.001, 0.006, 0.006, 0.006, 5, 6, '#111827');
-      handle2Mb.addSphere(0.010, -0.108, 0.001, 0.006, 0.006, 0.006, 5, 6, '#111827');
+      handle2Mb.addBox(0.010, -0.081, -0.012, 0.017, 0.166, 0.025, fin.handle);
+      handle2Mb.addBox(0.010, -0.081, -0.006, 0.010, 0.150, 0.014, '#0B0F16');
+      [-0.010, 0.010].forEach(dx => {
+        handle2Mb.addCapsule(0.010 + dx, -0.012, -0.004, 0.010 + dx, -0.150, -0.004, 0.0042, 0.0042, 6, fin.edge, Math.max(0.45, em), ne);
+      });
+      [-0.045, -0.085, -0.125].forEach(dy => {
+        handle2Mb.addSphere(0.010, dy, 0.002, 0.0052, 0.0052, 0.0035, 5, 6, '#111827');
+      });
+      handle2Mb.addBox(0.010, -0.167, -0.012, 0.019, 0.015, 0.028, fin.edge, em, ne);
+      handle2Mb.addSphere(0.010, 0, 0.001, 0.0115, 0.0115, 0.006, 8, 10, fin.edge, Math.max(0.5, em), ne);
+      handle2Mb.addSphere(0.010, 0, 0.006, 0.0055, 0.0055, 0.004, 6, 8, '#111827');
     } else if (knf.id === 'knf_flip') {
       // --- 2. ФЛИП: Contoured folding bolster grip + Clean upswept Persian drop-point blade! ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
@@ -1020,28 +1045,51 @@ window.AceStrikeWorld3D = (function () {
       handle2Mb.addBox(0.012, -0.080, -0.014, 0.016, 0.166, 0.024, fin.handle);
       handle2Mb.addBox(0.012, -0.080, -0.014, 0.019, 0.138, 0.010, fin.edge, Math.max(0.4, em), ne);
     } else {
-      // --- 7. КУНАЙ: Straight cord-wrapped ninja grip + Symmetrical wide diamond leaf-blade + Vertical XY pommel ring! ---
+      // --- 7. КУНАЙ ПРЕМИУМ: стальной сердечник, шнуровая обмотка крест-накрест, гарда, алмазный клинок с гребнем и двумя фуллерами ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
 
       // Entire Kunai in bladeMb so it tosses & spins 360° cleanly in midair!
       bladeMb.addCapsule(0.004, -0.132, 0.006, 0, 0.018, 0, 0.013, 0.015, 8, fin.handle);
-      // Horizontal cord-wrap bands along hilt
-      for (let w = 0; w < 4; w++) {
-        bladeMb.addTorus(0.001 * w, -0.022 - w * 0.026, 0.0015 * w, 0.015, 0.004, 10, 5, '#475569');
+      bladeMb.addCapsule(0.005, -0.120, 0.017, 0.001, 0.004, 0.013, 0.006, 0.007, 7, fin.blade2, Math.max(0.4, em * 0.7), ne);
+      // Шнуровая обмотка: 6 колец по рукояти
+      for (let wb = 0; wb < 6; wb++) {
+        bladeMb.addTorus(0.0035 - wb * 0.0007, -0.118 + wb * 0.024, 0.0055 - wb * 0.0011, 0.0155, 0.0042, 10, 5, wb % 2 ? '#39414C' : '#5B6572');
       }
-      // Vertical XY ninja pommel throwing ring hanging neatly beneath the fist!
-      addRingXY(bladeMb, 0.006, -0.158, 0.008, 0.024, 0.0062, 14, fin.edge, em, ne);
-      // Symmetrical wide faceted diamond leaf-blade!
-      addBladeSegment(bladeMb, [0, 0.018, 0.002], [0, 0.018, -0.002], [-0.014, 0.092, 0.034], [-0.014, 0.092, -0.042], 0.011, 0.013, fin.blade, fin.blade2, fin.edge, em, ne);
-      addBladeSegment(bladeMb, [-0.014, 0.092, 0.034], [-0.014, 0.092, -0.042], [-0.048, 0.278, -0.018], [-0.048, 0.278, -0.018], 0.013, 0.002, fin.blade2, fin.blade, fin.edge, em, ne);
-      // Glowing rune spine along center axis
-      bladeMb.addCapsule(0, 0.028, 0, -0.040, 0.240, -0.014, 0.0048, 0.0022, 6, fin.edge, Math.max(0.6, em), ne);
-      bladeMb.addCapsule(0, 0.045, 0.013, -0.037, 0.215, -0.001, 0.0028, 0.0020, 5, '#111827', em * 0.15, ne);
-      bladeMb.addCapsule(0, 0.045, -0.013, -0.037, 0.215, -0.027, 0.0028, 0.0020, 5, '#111827', em * 0.15, ne);
-      bladeMb.addOctahedron(-0.012, 0.095, -0.004, 0.008, 0.015, 0.008, fin.edge, Math.max(0.5, em), ne);
-      bladeMb.addOctahedron(-0.030, 0.190, -0.010, 0.006, 0.011, 0.006, fin.edge, Math.max(0.5, em), ne);
-      for (let w2 = 0; w2 < 4; w2++) bladeMb.addCapsule(-0.014, -0.030 - w2 * 0.026, 0.016, 0.016, -0.056 - w2 * 0.026, 0.016, 0.003, 0.003, 5, '#6B7280', 0.1);
-      bladeMb.addSphere(0.006, -0.136, 0.008, 0.008, 0.008, 0.008, 5, 6, '#111827');
+      // Диагональные перекрёсты шнура на передней грани
+      for (let dc = 0; dc < 5; dc++) {
+        const cy1 = -0.106 + dc * 0.024;
+        bladeMb.addCapsule(-0.013, cy1, 0.018, 0.014, cy1 - 0.020, 0.018, 0.0028, 0.0028, 5, '#8A93A0', 0.15);
+      }
+      // Навершие: воротник, торцевая крышка и обмотка у кольца
+      bladeMb.addTorus(0.004, -0.132, 0.006, 0.016, 0.005, 10, 5, fin.edge, Math.max(0.45, em), ne);
+      bladeMb.addSphere(0.004, -0.141, 0.006, 0.013, 0.010, 0.013, 7, 9, fin.handle);
+      [-0.012, 0, 0.012].forEach(dx => bladeMb.addSphere(0.006 + dx, -0.145, 0.008, 0.005, 0.006, 0.005, 5, 6, '#111827'));
+      // Кольцо с тёмным вкладышем
+      addRingXY(bladeMb, 0.006, -0.166, 0.008, 0.026, 0.0065, 16, fin.edge, Math.max(0.45, em), ne);
+      addRingXY(bladeMb, 0.006, -0.166, 0.006, 0.020, 0.0032, 14, '#111827');
+      // Гарда-диск и воротник клинка
+      bladeMb.addTorus(0, 0.016, 0, 0.020, 0.005, 12, 6, fin.edge, Math.max(0.45, em), ne);
+      bladeMb.addCapsule(0, 0.010, 0.006, 0, 0.030, 0.004, 0.011, 0.012, 8, fin.handle);
+
+      // Алмазный листовидный клинок: 5 станций, ширина растёт к середине
+      const kC = [[0, 0.020, 0], [-0.006, 0.078, 0.010], [-0.016, 0.136, 0.004], [-0.028, 0.196, -0.006], [-0.040, 0.246, -0.013], [-0.050, 0.284, -0.020]];
+      const kHW = [0.005, 0.025, 0.034, 0.030, 0.018, 0.0012];
+      const kS = kC.map((p, i) => [p[0], p[1], p[2] + kHW[i]]);
+      const kE = kC.map((p, i) => [p[0], p[1], p[2] - kHW[i]]);
+      for (let i = 0; i < 5; i++) {
+        const th0 = 0.013 * (1 - i * 0.16), th1 = Math.max(0.002, 0.013 * (1 - (i + 1) * 0.16));
+        addBladeSegment(bladeMb, kS[i], kE[i], kS[i + 1], kE[i + 1], th0, th1, i % 2 ? fin.blade2 : fin.blade, i % 2 ? fin.blade : fin.blade2, fin.edge, em, ne);
+        bladeMb.addCapsule(kC[i][0], kC[i][1], kC[i][2], kC[i + 1][0], kC[i + 1][1], kC[i + 1][2], 0.0042 - i * 0.0005, 0.0037 - i * 0.0005, 6, fin.edge, Math.max(0.5, em), ne);
+        bladeMb.addCapsule(kE[i][0], kE[i][1], kE[i][2], kE[i + 1][0], kE[i + 1][1], kE[i + 1][2], 0.0030, 0.0024, 6, fin.edge, Math.max(0.45, em * 0.8), ne);
+        bladeMb.addCapsule(kC[i][0], kC[i][1], kC[i][2] + kHW[i] * 0.45, kC[i + 1][0], kC[i + 1][1], kC[i + 1][2] + kHW[i + 1] * 0.45, 0.0025, 0.0022, 5, '#111827', em * 0.15, ne);
+        bladeMb.addCapsule(kC[i][0], kC[i][1], kC[i][2] - kHW[i] * 0.45, kC[i + 1][0], kC[i + 1][1], kC[i + 1][2] - kHW[i + 1] * 0.45, 0.0025, 0.0022, 5, '#111827', em * 0.15, ne);
+      }
+      // Гравированное кольцо у основания и кристаллы-грани по гребню
+      addRingXY(bladeMb, -0.002, 0.052, 0.008, 0.010, 0.0028, 10, '#111827');
+      bladeMb.addOctahedron(kC[2][0], kC[2][1], kC[2][2], 0.008, 0.014, 0.008, fin.edge, Math.max(0.5, em), ne);
+      bladeMb.addOctahedron(kC[3][0], kC[3][1], kC[3][2], 0.006, 0.011, 0.006, fin.edge, Math.max(0.5, em), ne);
+      bladeMb.addSphere(0, 0.028, -0.008, 0.0055, 0.0055, 0.0055, 5, 6, '#111827');
+
     }
 
     return {
