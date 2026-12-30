@@ -17,6 +17,7 @@ window.AceStrikeGame = (function () {
   let invSelectedKnife = 'knf_kitchen';
   let invSelectedGlove = 'glv_tactical';
   let knifeCombo = 0;
+  let knifeComboT = 0;
 
   let skinsTab = 'chars'; // 'chars' | 'weapons' | 'knives' | 'grenades' | 'gloves'
   let skinsSelectedId = 'specops_blue';
@@ -127,7 +128,7 @@ window.AceStrikeGame = (function () {
     blindFlash: 0,
     hitmarkerTimer: 0,
     hitmarkerHead: false,
-    knifeSwing: 0,
+    knifeSwing: 0, knifeSwingTotal: 0.38,
     inspectTimer: 0,
     equipAnim: 0,
     grenadeThrowAnim: 0,
@@ -1314,8 +1315,9 @@ window.AceStrikeGame = (function () {
     if (pl.slot === 'knife') {
       const knf = Data.getKnifeById(as.equippedKnife);
       pl.fireCooldown = knf.speed || 0.42;
-      pl.knifeSwing = 0.38;
-      knifeCombo = (knifeCombo + 1) % 2;
+      pl.knifeSwing = pl.knifeSwingTotal = knf.speed || 0.42;
+      knifeCombo = (knifeCombo + 1) % 3;
+      knifeComboT = 1.0;
       pl.inspectTimer = 0;
       window.GameAudio.playGunshot('knife');
       const eye = getPlayerEyePos();
@@ -1598,6 +1600,7 @@ window.AceStrikeGame = (function () {
     if (pl.blindFlash > 0) pl.blindFlash = Math.max(0, pl.blindFlash - dt * 0.45);
     if (pl.hitmarkerTimer > 0) pl.hitmarkerTimer = Math.max(0, pl.hitmarkerTimer - dt);
     if (pl.knifeSwing > 0) pl.knifeSwing = Math.max(0, pl.knifeSwing - dt);
+    if (knifeComboT > 0) { knifeComboT -= dt; if (knifeComboT <= 0) knifeCombo = 0; }
     if (pl.inspectTimer > 0) pl.inspectTimer = Math.max(0, pl.inspectTimer - dt);
     // Weapon sway lag from look velocity + smooth ADS blend
     {
@@ -1956,37 +1959,45 @@ window.AceStrikeGame = (function () {
 
         // --- A. MELEE SLASH ANIMATIONS (alternating forehand/backhand combo!) ---
         if (pl.knifeSwing > 0) {
-          const u = 1 - pl.knifeSwing / 0.38;
+          const u = 1 - pl.knifeSwing / (pl.knifeSwingTotal || 0.38);
           const p = Math.sin(u * Math.PI);
-          const dir = knifeCombo === 0 ? 1 : -1;
+          const dir = knifeCombo === 1 ? -1 : 1;
+          const finisher = knifeCombo === 2;
+          const cK = finisher ? 1.5 : (knifeCombo === 1 ? 1.12 : 1);
+          if (u < 0.16) { const wnd = 1 - u / 0.16; offX += dir * wnd * 0.06; offY += wnd * 0.04; rotZ += dir * wnd * 0.2; }
           offHX -= p * 0.05; offHY -= p * 0.04; offHZ += p * 0.06;
           if (aType === 'kukri') {
             // Heavy overhead cleaving chop
-            offX += dir * p * 0.08 - u * 0.16 * dir;
-            offY += Math.sin(u * Math.PI * 0.6) * 0.14 - p * p * 0.25;
-            offZ -= p * 0.22;
-            rotX -= p * 1.15; rotZ += dir * p * 0.55;
+            offX += dir * p * 0.08 * cK - u * 0.16 * dir;
+            offY += Math.sin(u * Math.PI * 0.6) * 0.14 - p * p * 0.25 * cK;
+            offZ -= p * 0.22 * cK;
+            rotX -= p * 1.15 * cK; rotZ += dir * p * 0.55 * cK;
             bRx -= p * 0.28;
+            if (finisher) { bRx -= p * 0.5; offY -= p * 0.09; rotZ -= p * 0.3; }
           } else if (aType === 'karambit') {
             // Sweeping curved claw slash + crisp ring flick
-            offX -= dir * p * 0.30; offY += p * 0.04; offZ -= p * 0.18;
-            rotY += dir * p * 0.85; rotZ -= dir * p * 0.65;
-            bRz -= dir * p * 1.45;
+            offX -= dir * p * 0.30 * cK; offY += p * 0.04; offZ -= p * 0.18 * cK;
+            rotY += dir * p * 0.85 * cK; rotZ -= dir * p * 0.65 * cK;
+            bRz -= dir * p * 1.45 * cK;
+            if (finisher) bRz -= dir * u * Math.PI * 2;
           } else if (aType === 'kunai') {
             // Lightning ninja forward thrust + blade spin
-            offX -= p * 0.09; offZ -= p * 0.34;
-            rotX -= p * 0.48; rotY += p * 0.32;
+            offX -= p * 0.09; offZ -= p * 0.34 * cK;
+            rotX -= p * 0.48 * cK; rotY += p * 0.32;
             bRz += u * Math.PI * 2;
+            if (finisher) { offZ -= p * 0.12; bRz += u * Math.PI * 2; }
           } else if (aType === 'mantis') {
             // Ultra-fast twin-prong cyber X-slash with scissor snap
-            offX -= dir * p * 0.28; offZ -= p * 0.24;
-            rotY += dir * p * 0.72; rotZ += dir * Math.sin(u * Math.PI * 2) * 0.45;
-            h2Rz -= p * 1.35; bRz += dir * p * 0.45;
+            offX -= dir * p * 0.28 * cK; offZ -= p * 0.24 * cK;
+            rotY += dir * p * 0.72 * cK; rotZ += dir * Math.sin(u * Math.PI * 2) * 0.45;
+            h2Rz -= p * 1.35 * cK; bRz += dir * p * 0.45;
+            if (finisher) h2Rz -= p * 0.9;
           } else {
             // Butterfly / Flip / Kitchen crisp forehand-backhand slash
-            offX -= dir * p * 0.27; offY -= p * 0.05; offZ -= p * 0.20;
-            rotX -= p * 0.45; rotY += dir * p * 0.65; rotZ -= dir * p * 0.42;
-            if (fp.handle2Mesh) h2Rz -= p * 0.55;
+            offX -= dir * p * 0.27 * cK; offY -= p * 0.05; offZ -= p * 0.20 * cK;
+            rotX -= p * 0.45 * cK; rotY += dir * p * 0.65 * cK; rotZ -= dir * p * 0.42;
+            if (fp.handle2Mesh) h2Rz -= p * 0.55 * cK;
+            if (finisher) { rotX -= p * 0.3; bRz += dir * p * 0.85; if (fp.handle2Mesh) h2Rz -= p * 0.9; }
           }
         }
 
@@ -2063,6 +2074,36 @@ window.AceStrikeGame = (function () {
           }
         }
 
+        // --- C. INSPECT CENTER-STAGE + IDLE FLOURISH + SPRINT POSE ---
+        if (isInspect) {
+          const stage = Math.sin(inspP * Math.PI);
+          offX = offX * (1 - stage * 0.65) + (-0.02) * (stage * 0.65);
+          offY += stage * 0.055;
+          offZ -= stage * 0.09;
+          rotY += Math.sin(inspP * Math.PI * 2) * 0.18 * stage;
+          offHY -= stage * 0.045;
+          offHX += stage * 0.05;
+        } else if (pl.knifeSwing <= 0 && pl.equipAnim <= 0) {
+          const iw = timeSec;
+          bRx += Math.sin(iw * 1.7) * 0.045;
+          bRz += Math.sin(iw * 2.3 + 1.2) * 0.055;
+          bRy += Math.sin(iw * 1.3 + 0.5) * 0.04;
+          offHY += Math.sin(iw * 2.0) * 0.006;
+          let mvX = joy.active ? joy.dx : 0, mvY = joy.active ? joy.dy : 0;
+          if (keys.KeyW || keys.ArrowUp) mvY -= 1;
+          if (keys.KeyS || keys.ArrowDown) mvY += 1;
+          if (keys.KeyA || keys.ArrowLeft) mvX -= 1;
+          if (keys.KeyD || keys.ArrowRight) mvX += 1;
+          const mvMag = Math.min(1, Math.hypot(mvX, mvY));
+          if (mvMag > 0.25 && pl.onGround) {
+            const sk = (mvMag - 0.25) / 0.75;
+            rotX -= sk * 0.42;
+            offY -= sk * 0.05;
+            offZ -= sk * 0.05;
+            bRx -= sk * 0.3;
+          }
+        }
+
         // 1. Draw extended gloved Left Off-Hand
         Mat4.fromTRS(matChild, offHX, offHY, offHZ, offHRx, offHRy, offHRz, 1, 1, 1);
         Mat4.multiply(matOff, matFp, matChild);
@@ -2083,6 +2124,19 @@ window.AceStrikeGame = (function () {
           Mat4.fromTRS(matChild, pv[0], pv[1], pv[2], h2Rx, h2Ry, h2Rz, 1, 1, 1);
           Mat4.multiply(matPart, matTemp, matChild);
           renderer.drawMesh(fp.handle2Mesh, matPart, fp.rainbow ? 2 : 0, fp.accent);
+        }
+
+        // 5. Blade swoosh trail — glowing arc lagging behind the slash
+        if (fp.trailMesh && pl.knifeSwing > 0) {
+          const tu = 1 - pl.knifeSwing / (pl.knifeSwingTotal || 0.38);
+          const tp = Math.sin(tu * Math.PI);
+          if (tp > 0.05) {
+            const tdir = knifeCombo === 1 ? -1 : 1;
+            const ts = 0.35 + tp * 0.85;
+            Mat4.fromTRS(matChild, pv[0], pv[1], pv[2], bRx * 0.35, bRy * 0.35, bRz + tdir * (1 - tu) * 1.15, ts, ts, 1);
+            Mat4.multiply(matPart, matTemp, matChild);
+            renderer.drawMesh(fp.trailMesh, matPart, 1, fp.accent);
+          }
         }
       } else {
         // Weapons & 4 CS2 Grenades viewmodel
@@ -3225,24 +3279,32 @@ window.AceStrikeGame = (function () {
       });
     }
 
-    $('btnAsPause').addEventListener('click', () => { window.GameAudio.playClick(); openSubModal('pause'); });
-    $('btnAsSlot1').addEventListener('click', () => switchSlot('primary'));
-    $('btnAsSlot2').addEventListener('click', () => switchSlot('secondary'));
-    $('btnAsSlot3').addEventListener('click', () => switchSlot('knife'));
-    if ($('btnAsSlot4')) $('btnAsSlot4').addEventListener('click', () => switchSlot('grenade'));
-    if ($('btnAsInspect')) $('btnAsInspect').addEventListener('click', () => triggerInspect());
-    $('btnAsReload').addEventListener('click', () => startReload());
-    $('btnAsScope').addEventListener('click', () => {
+    const bindTap = (id, fn) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(e); });
+    };
+    bindTap('btnAsPause', () => { window.GameAudio.playClick(); openSubModal('pause'); });
+    bindTap('btnAsSlot1', () => switchSlot('primary'));
+    bindTap('btnAsSlot2', () => switchSlot('secondary'));
+    bindTap('btnAsSlot3', () => switchSlot('knife'));
+    bindTap('btnAsSlot4', () => switchSlot('grenade'));
+    bindTap('btnAsInspect', () => triggerInspect());
+    bindTap('btnAsReload', () => startReload());
+    bindTap('btnAsScope', () => {
       if (pl.slot === 'knife' || pl.slot === 'grenade') return;
       pl.ads = !pl.ads;
       window.GameAudio.playClick();
       updateMatchHudValues();
     });
-    $('btnAsCrouch').addEventListener('click', () => {
+    bindTap('btnAsCrouch', () => {
       pl.crouch = !pl.crouch;
       window.GameAudio.playClick();
       updateMatchHudValues();
     });
+    bindTap('btnAsBuyMenu', () => { window.GameAudio.playClick(); openBuyMenu(); });
+    bindTap('btnAsBombAction', () => { togglePlayerBombAction(); });
+    bindTap('btnAsSkipRound', () => { skipDefuseRoundSpectate(); });
     $('btnAsJump').addEventListener('pointerdown', e => {
       e.preventDefault();
       if (pl.onGround && pl.alive) { pl.vy = 8.8; pl.onGround = false; pl.crouch = false; }
@@ -3254,6 +3316,7 @@ window.AceStrikeGame = (function () {
         e.preventDefault(); e.stopPropagation();
         fireHold.active = true; fireHold.id = e.pointerId;
         fireHold.lastX = e.clientX; fireHold.lastY = e.clientY;
+        try { btnFire.setPointerCapture(e.pointerId); } catch (_) {}
         firePlayerWeapon();
       });
     }
@@ -3273,6 +3336,7 @@ window.AceStrikeGame = (function () {
     if (joyZone) {
       joyZone.addEventListener('pointerdown', e => {
         e.preventDefault(); joy.active = true; joy.id = e.pointerId;
+        try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
         setJoyFromPoint(e.clientX, e.clientY);
       });
     }
@@ -3281,8 +3345,10 @@ window.AceStrikeGame = (function () {
     if (lookLayer) {
       lookLayer.addEventListener('pointerdown', e => {
         if (subMode !== 'match' || activeModal) return;
+        e.preventDefault();
         lookDrag.active = true; lookDrag.id = e.pointerId;
         lookDrag.lastX = e.clientX; lookDrag.lastY = e.clientY;
+        try { lookLayer.setPointerCapture(e.pointerId); } catch (_) {}
       });
     }
 
@@ -3318,6 +3384,7 @@ window.AceStrikeGame = (function () {
     };
     window.addEventListener('pointerup', endPtr);
     window.addEventListener('pointercancel', endPtr);
+    window.addEventListener('lostpointercapture', endPtr);
 
     window.addEventListener('keydown', e => {
       if (!active || subMode !== 'match') return;

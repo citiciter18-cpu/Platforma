@@ -30,7 +30,7 @@ window.AceStrikeMarket = (function () {
   }
 
   function isOnlineReady() {
-    return !!(window.SupabaseOnline && window.SupabaseOnline.isConfigured && window.SupabaseOnline.isConfigured());
+    return !!(window.SupabaseOnline && ((window.SupabaseOnline.isConfigured && window.SupabaseOnline.isConfigured()) || (window.SupabaseOnline.isMarketLocal && window.SupabaseOnline.isMarketLocal())));
   }
 
   function fmtNum(n) {

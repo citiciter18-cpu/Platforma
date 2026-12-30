@@ -743,6 +743,25 @@ window.AceStrikeWorld3D = (function () {
     }
 
     return {
+      // Swoosh trail arc (blade-local): crescent ribbon lagging behind the swing
+      trailMesh: (() => {
+        const trailMb = new MeshBuilder();
+        const tsegs = 9;
+        let tprev = null;
+        for (let ti = 0; ti <= tsegs; ti++) {
+          const ta = -1.5 + (2.4 * ti) / tsegs;
+          const tR = 0.20 + 0.12 * Math.sin((ti / tsegs) * Math.PI);
+          const tpx = -Math.sin(ta) * tR, tpy = Math.cos(ta) * tR;
+          if (tprev) {
+            const tf = ti / tsegs;
+            const tr1 = 0.004 + 0.014 * Math.sin(Math.min(1, tf * 1.15) * Math.PI);
+            const tr0 = 0.004 + 0.014 * Math.sin(Math.min(1, (tf - 1 / tsegs) * 1.15) * Math.PI);
+            trailMb.addCapsule(tprev[0], tprev[1], -0.006, tpx, tpy, -0.006, tr0, tr1, 5, fin.edge, 1.3, 1);
+          }
+          tprev = [tpx, tpy];
+        }
+        return trailMb.build(renderer);
+      })(),
       isArticulatedKnife: true,
       handMesh: handMb.build(renderer),
       offHandMesh: offHandMb.build(renderer),
