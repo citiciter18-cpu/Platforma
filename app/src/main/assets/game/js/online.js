@@ -377,6 +377,11 @@ window.SupabaseOnline = (function () {
     } else if (eventType === 'dmSent') {
       emit('dmSent', data);
     } else if (eventType === 'marketListings') {
+      if (!data.ok) {
+        // Бэкенд недоступен (нет таблицы / ключа / сети) — локальный рынок, чтобы вкладка всегда открывалась
+        localMktEmitListings(lastMarketPid || '');
+        return;
+      }
       emit('marketListings', {
         ok: !!data.ok,
         configured: !!data.configured,
@@ -948,7 +953,7 @@ window.SupabaseOnline = (function () {
     const cfg = readBrowserConfig();
     const pid = sanitizeId(playerId);
     if (!cfg.url || !cfg.key || typeof fetch !== 'function') {
-      _onNativeEvent('marketListings', { configured: false, ok: false, listings: [], myListings: [], history: [] });
+      localMktEmitListings(playerId);
       return;
     }
     const cols = 'id,seller_id,seller_nick,item_kind,item_id,extra_id,price_aisiki,status,buyer_id,buyer_nick,seller_claimed,created_at,sold_at';
@@ -982,7 +987,7 @@ window.SupabaseOnline = (function () {
         });
       })
       .catch(err => {
-        _onNativeEvent('marketListings', { configured: true, ok: false, listings: [], myListings: [], history: [], error: (err && err.message) || 'network_error' });
+        localMktEmitListings(playerId);
       });
   }
 
@@ -990,7 +995,7 @@ window.SupabaseOnline = (function () {
     const cfg = readBrowserConfig();
     const sid = sanitizeId(sellerId);
     if (!cfg.url || !cfg.key || !sid || typeof fetch !== 'function') {
-      _onNativeEvent('marketAction', { configured: !!cfg.url, ok: false, action: 'list', error: 'not_configured' });
+      localMktCreate(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki);
       return;
     }
     const price = Math.max(1, Math.min(1000000, Math.floor(Number(priceAisiki) || 1)));
@@ -1019,7 +1024,7 @@ window.SupabaseOnline = (function () {
         browserFetchMarket(sid);
       })
       .catch(err => {
-        _onNativeEvent('marketAction', { configured: true, ok: false, action: 'list', error: (err && err.message) || 'network_error' });
+        localMktCreate(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki);
       });
   }
 
@@ -1028,7 +1033,7 @@ window.SupabaseOnline = (function () {
     const bid = sanitizeId(buyerId);
     const lid = Number(listingId);
     if (!cfg.url || !cfg.key || !bid || !lid || typeof fetch !== 'function') {
-      _onNativeEvent('marketAction', { configured: !!cfg.url, ok: false, action: 'buy', listingId: lid, error: 'not_configured' });
+      localMktBuy(listingId, buyerId, buyerNick);
       return;
     }
     const url = cfg.url + '/rest/v1/acestrike_market?id=eq.' + encodeURIComponent(String(lid)) +
@@ -1056,7 +1061,7 @@ window.SupabaseOnline = (function () {
         browserFetchMarket(bid);
       })
       .catch(err => {
-        _onNativeEvent('marketAction', { configured: true, ok: false, action: 'buy', listingId: lid, error: (err && err.message) || 'network_error' });
+        localMktBuy(listingId, buyerId, buyerNick);
       });
   }
 
@@ -1065,7 +1070,7 @@ window.SupabaseOnline = (function () {
     const sid = sanitizeId(sellerId);
     const lid = Number(listingId);
     if (!cfg.url || !cfg.key || !sid || !lid || typeof fetch !== 'function') {
-      _onNativeEvent('marketAction', { configured: !!cfg.url, ok: false, action: 'cancel', listingId: lid, error: 'not_configured' });
+      localMktCancel(listingId, sellerId);
       return;
     }
     const url = cfg.url + '/rest/v1/acestrike_market?id=eq.' + encodeURIComponent(String(lid)) +
@@ -1088,7 +1093,7 @@ window.SupabaseOnline = (function () {
         browserFetchMarket(sid);
       })
       .catch(err => {
-        _onNativeEvent('marketAction', { configured: true, ok: false, action: 'cancel', listingId: lid, error: (err && err.message) || 'network_error' });
+        localMktCancel(listingId, sellerId);
       });
   }
 
@@ -1384,6 +1389,7 @@ window.SupabaseOnline = (function () {
 
   /* ==================== LOCAL MARKET FALLBACK (без Supabase) ==================== */
   const LOCAL_MKT_KEY = 'acestrike_market_local_v1';
+  let lastMarketPid = '';
   function localMktLoad() {
     try {
       const raw = JSON.parse(localStorage.getItem(LOCAL_MKT_KEY) || 'null');
@@ -1511,6 +1517,7 @@ window.SupabaseOnline = (function () {
   function isMarketLocal() { return true; }
 
   function fetchMarketListings(playerId) {
+    lastMarketPid = sanitizeId(playerId);
     if (!isConfigured()) {
       localMktEmitListings(playerId);
       return;

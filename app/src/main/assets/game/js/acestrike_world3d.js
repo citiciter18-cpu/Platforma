@@ -647,37 +647,83 @@ window.AceStrikeWorld3D = (function () {
       bladeMb.addSphere(-0.014, 0.048, -0.006, 0.0075, 0.0075, 0.0075, 6, 6, '#F8FAFC', 0.6);
       bladeMb.addCapsule(-0.006, 0.018, 0.004, -0.062, 0.256, -0.044, 0.0035, 0.002, 6, fin.edge, 1.0, ne);
     } else if (knf.id === 'knf_karambit') {
-      // --- 3. КЕРАМБИТ: Vertical XY finger ring around index finger + Volumetric sweeping tiger-claw crescent! ---
+      // --- 3. КЕРАМБИТ: Накатанное кольцо под палец + скульптурная рукоять + параметрический коготь-кристалл ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.022, pivot[1] - 0.036, pivot[2] + 0.026, 'karambit');
 
-      // Vertical XY finger ring centered at local [0,0,0] right around index finger!
-      addRingXY(bladeMb, 0, 0, 0, 0.028, 0.0075, 16, fin.handle);
-      addRingXY(bladeMb, 0, 0, -0.004, 0.028, 0.0042, 16, fin.edge, em, ne);
-      // Curved 3-finger handle sweeping cleanly up-left from ring
-      bladeMb.addCapsule(-0.020, 0.020, -0.004, -0.068, 0.044, -0.016, 0.015, 0.017, 8, fin.handle);
-      bladeMb.addCapsule(-0.068, 0.044, -0.016, -0.114, 0.036, -0.026, 0.017, 0.016, 8, fin.handle);
-      bladeMb.addSphere(-0.054, 0.044, -0.014, 0.009, 0.009, 0.009, 6, 6, fin.edge, em, ne);
-      // Iconic sweeping crescent sickle claw (true-normal Z-thickness bevels!)
-      const sPts = [
-        [-0.110, 0.050, -0.026],
-        [-0.160, 0.036, -0.034],
-        [-0.200, -0.002, -0.040],
-        [-0.222, -0.054, -0.044],
-        [-0.218, -0.106, -0.048]
-      ];
-      const ePts = [
-        [-0.106, 0.016, -0.026],
-        [-0.144, 0.004, -0.034],
-        [-0.174, -0.024, -0.040],
-        [-0.196, -0.062, -0.044],
-        [-0.218, -0.106, -0.048]
-      ];
-      for (let i = 0; i < 4; i++) {
-        const t0 = 0.0095 * (1 - i * 0.18);
-        const t1 = 0.0095 * (1 - (i + 1) * 0.21);
-        addBladeSegment(bladeMb, sPts[i], ePts[i], sPts[i + 1], ePts[i + 1], t0, Math.max(0.002, t1), fin.blade, fin.blade2, fin.edge, em, ne);
-        bladeMb.addCapsule(sPts[i][0], sPts[i][1], sPts[i][2], sPts[i + 1][0], sPts[i + 1][1], sPts[i + 1][2], 0.0045, 0.0032, 6, fin.edge, Math.max(0.85, em), ne);
+      // Кольцо под указательный палец: стальная шина + яркая фаска + тёмный вкладыш + насечки-бугорки
+      addRingXY(bladeMb, 0, 0, -0.002, 0.030, 0.0082, 18, fin.handle);
+      addRingXY(bladeMb, 0, 0, -0.006, 0.0285, 0.0042, 18, fin.edge, em, ne);
+      addRingXY(bladeMb, 0, 0, -0.001, 0.024, 0.0032, 16, '#0B0F16');
+      for (let kn = 0; kn < 14; kn++) {
+        const ka = (kn / 14) * Math.PI * 2;
+        bladeMb.addSphere(Math.cos(ka) * 0.0315, Math.sin(ka) * 0.0315, -0.002, 0.0034, 0.0034, 0.0034, 4, 5, '#1F2937');
       }
+      // Палец-стопор кольца у основания рукояти
+      bladeMb.addSphere(-0.018, 0.014, -0.004, 0.0075, 0.0075, 0.0075, 6, 8, fin.edge, em, ne);
+
+      // Скульптурная трёхпальцевая рукоять: цепочка сужающихся капсул + стальная инкрустация
+      const gPts = [
+        [0.002, 0.004, -0.002], [-0.030, 0.022, -0.007], [-0.062, 0.034, -0.013],
+        [-0.094, 0.039, -0.019], [-0.118, 0.038, -0.023]
+      ];
+      for (let gi = 0; gi < gPts.length - 1; gi++) {
+        const gr0 = 0.0175 - gi * 0.0012, gr1 = 0.0175 - (gi + 1) * 0.0012;
+        bladeMb.addCapsule(gPts[gi][0], gPts[gi][1], gPts[gi][2], gPts[gi + 1][0], gPts[gi + 1][1], gPts[gi + 1][2], gr0, gr1, 8, fin.handle);
+        bladeMb.addCapsule(gPts[gi][0], gPts[gi][1] + 0.004, gPts[gi][2] + 0.011, gPts[gi + 1][0], gPts[gi + 1][1] + 0.004, gPts[gi + 1][2] + 0.011, gr0 * 0.42, gr1 * 0.42, 6, fin.edge, em * 0.55, ne);
+      }
+      // Пальцевые выемки-разделители
+      for (const [gx, gy, gz] of [[-0.040, 0.027, -0.010], [-0.070, 0.036, -0.015], [-0.098, 0.039, -0.020]]) {
+        bladeMb.addSphere(gx, gy, gz, 0.006, 0.0175, 0.0175, 7, 9, '#0B0F16');
+      }
+      // Винты рукояти со шлицами
+      for (const [scx, scy, scz] of [[-0.046, 0.030, 0.006], [-0.086, 0.039, -0.002]]) {
+        bladeMb.addSphere(scx, scy, scz, 0.0052, 0.0052, 0.0032, 6, 8, fin.edge, Math.max(0.6, em), ne);
+        bladeMb.addBox(scx, scy, scz + 0.0032, 0.0068, 0.0016, 0.0012, '#0B0F16');
+      }
+      // Карманная клипса вдоль спинки рукояти
+      bladeMb.addCapsule(-0.028, 0.014, -0.020, -0.092, 0.028, -0.030, 0.0032, 0.0032, 6, fin.edge, Math.max(0.55, em), ne);
+      bladeMb.addCapsule(-0.092, 0.028, -0.030, -0.114, 0.036, -0.024, 0.0032, 0.0024, 6, fin.edge, Math.max(0.55, em), ne);
+      bladeMb.addSphere(-0.030, 0.015, -0.019, 0.0048, 0.0048, 0.0048, 5, 7, fin.edge, em, ne);
+
+      // Коготь-кристалл: 8 сегментов с плавной дугой, брюшком у основания и игольным остриём
+      const S = [
+        [-0.108, 0.052, -0.026], [-0.138, 0.048, -0.030], [-0.166, 0.036, -0.034],
+        [-0.188, 0.016, -0.038], [-0.202, -0.012, -0.042], [-0.210, -0.044, -0.045],
+        [-0.212, -0.076, -0.048], [-0.206, -0.104, -0.050], [-0.193, -0.121, -0.051]
+      ];
+      const E = [
+        [-0.104, 0.020, -0.026], [-0.124, 0.013, -0.030], [-0.146, -0.001, -0.034],
+        [-0.164, -0.021, -0.038], [-0.176, -0.045, -0.042], [-0.182, -0.069, -0.045],
+        [-0.181, -0.093, -0.048], [-0.177, -0.111, -0.050], [-0.193, -0.121, -0.051]
+      ];
+      for (let i = 0; i < S.length - 1; i++) {
+        const t0 = Math.max(0.0016, 0.0105 * (1 - i * 0.11));
+        const t1 = Math.max(0.0016, 0.0105 * (1 - (i + 1) * 0.11));
+        const even = i % 2 === 0;
+        addBladeSegment(bladeMb, S[i], E[i], S[i + 1], E[i + 1], t0, t1, even ? fin.blade : fin.blade2, even ? fin.blade2 : fin.blade, fin.edge, em, ne);
+        // Светящаяся кромка спинки по дуге
+        bladeMb.addCapsule(S[i][0], S[i][1], S[i][2], S[i + 1][0], S[i + 1][1], S[i + 1][2], Math.max(0.0018, 0.0042 - i * 0.0003), Math.max(0.0018, 0.0042 - (i + 1) * 0.0003), 6, fin.edge, Math.max(0.9, em), ne);
+        // Тёмный дол (fuller) вдоль полотна
+        const fAx = S[i][0] + (E[i][0] - S[i][0]) * 0.38, fAy = S[i][1] + (E[i][1] - S[i][1]) * 0.38;
+        const fBx = S[i + 1][0] + (E[i + 1][0] - S[i + 1][0]) * 0.38, fBy = S[i + 1][1] + (E[i + 1][1] - S[i + 1][1]) * 0.38;
+        bladeMb.addCapsule(fAx, fAy, S[i][2] + t0 * 0.9, fBx, fBy, S[i + 1][2] + t1 * 0.9, 0.0021, 0.0021, 5, '#111827', em * 0.12, ne);
+      }
+      // Кованые вмятины на плоской стороне клинка
+      for (const [hx2, hy2, hz2] of [[-0.150, 0.018, -0.023], [-0.172, -0.004, -0.030], [-0.188, -0.030, -0.034], [-0.196, -0.056, -0.037]]) {
+        bladeMb.addSphere(hx2, hy2, hz2, 0.0095, 0.0065, 0.0022, 6, 8, fin.blade2, em * 0.35, ne);
+      }
+      // Насечки на спинке у рукояти (шимка под большой палец)
+      for (let ji = 0; ji < 5; ji++) {
+        const jt = ji / 4;
+        bladeMb.addBox(-0.110 - jt * 0.026, 0.052 - jt * 0.005, -0.026, 0.0035, 0.005, 0.011, fin.edge, Math.max(0.5, em), ne);
+      }
+      // Серрейтор у основания режущей кромки
+      for (let si2 = 0; si2 < 4; si2++) {
+        const st2 = si2 / 3;
+        bladeMb.addBox(-0.108 - st2 * 0.034, 0.014 - st2 * 0.030, -0.031, 0.0042, 0.0042, 0.005, fin.edge, Math.max(0.7, em), ne);
+      }
+      // Воротник-гарда на стыке клинка и рукояти
+      bladeMb.addBox(-0.110, 0.034, -0.026, 0.016, 0.040, 0.014, fin.edge, em * 0.7, ne);
     } else if (knf.id === 'knf_kitchen') {
       // --- 4. КУХОННЫЙ: Straight full-tang grip + Broad gleaming steel chef/tactical blade ---
       addExtendedRightArm(handMb, glv, glvEm, glvNe, pivot[0] + 0.018, pivot[1] - 0.056, pivot[2] + 0.012, 'knife');
