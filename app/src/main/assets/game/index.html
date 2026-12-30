@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Майнкрафт 3D, AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=43" />
+  <link rel="stylesheet" href="css/style.css?v=44" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -59,7 +59,7 @@
           <div class="hub-brand-txt">
             <div class="hub-brand-row">
               <strong>ИГРОВОЙ ПОРТАЛ</strong>
-              <span class="hub-ver-pill">8 ИГР 3D</span>
+              <span class="hub-ver-pill">9 ИГР 3D</span>
             </div>
             <small id="hubNickLabel">Игрок</small>
           </div>
@@ -95,7 +95,7 @@
             <span>ЖИВЫЕ 3D МИРЫ • ОБЛАЧНОЕ СОХРАНЕНИЕ • ОНЛАЙН</span>
           </div>
           <h1 class="hub-title">ВЫБЕРИ СВОЮ АРЕНУ</h1>
-          <p class="hub-subtitle">Единый профиль, общие Айсики, друзья и 8 полноценных 3D-игр в одном приложении</p>
+          <p class="hub-subtitle">Единый профиль, общие Айсики, друзья и 9 полноценных 3D-игр в одном приложении</p>
         </div>
 
         <div class="hub-grid hub-grid-six">
@@ -273,6 +273,28 @@
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
               <span>На рыбалку</span>
+            </div>
+          </button>
+
+          <button id="btnLaunchWizard" class="hub-card hub-card-wizard">
+            <span class="btn-shine"></span>
+            <div class="hub-card-glow" aria-hidden="true"></div>
+            <div class="hub-card-top">
+              <div class="hub-card-badge">НОВИНКА • МАГИЯ 3D</div>
+              <div class="hub-card-icon-wrap hub-ic-wizard">
+                <svg viewBox="0 0 32 32" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 3 21.5 19h-11Z" fill="#8B5CF6" stroke="#DDD6FE" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 21h22l-1.5 4.5h-19Z" fill="#6D28D9" stroke="#DDD6FE" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 9.5l1 2 2.2.3-1.6 1.55.4 2.15-2-1.05-2 1.05.4-2.15-1.6-1.55 2.2-.3Z" fill="#FACC15"/><path d="M22.5 14c2.2 2 3 4.5 2.2 7" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+            <div class="hub-card-info">
+              <h2>Чародеи 3D</h2>
+              <p>Школа волшебства в опасности! Отбивайся от тёмных чародеев заклинаниями луча, льда и огня и победи Тёмного Лорда Морвана!</p>
+              <div class="hub-tags">
+                <span>3 Главы</span><span>3 Заклинания</span><span>Босс</span>
+              </div>
+            </div>
+            <div class="hub-card-cta">
+              <span class="svg-ic ic-sm" data-icon="play"></span>
+              <span>К заклинаниям</span>
             </div>
           </button>
         </div>
@@ -2110,6 +2132,69 @@
       </div>
     </div>
 
+    <!-- ==================== ЧАРОДЕИ 3D: школа волшебства, дуэли с тёмными чародеями ==================== -->
+    <div id="wizardScreen" class="hidden">
+      <div id="wzTouchLayer"></div>
+      <div id="wzHudTop">
+        <button id="btnWzBack" class="hud-btn">← Портал</button>
+        <div id="wzCoinsBadge">🪙 <span id="wzCoins">0</span></div>
+        <div id="wzChapterBadge"><span id="wzChapter">Глава 1</span></div>
+        <div id="wzLeftBadge">👥 <span id="wzLeft">0</span></div>
+      </div>
+      <div id="wzHurt" aria-hidden="true"></div>
+      <div id="wzPrompt" class="hidden"></div>
+      <div id="wzBanner" class="hidden"><div id="wzBannerTitle"></div><div id="wzBannerSub"></div></div>
+
+      <div id="wzBars">
+        <div class="wz-bar-row"><span class="wz-bar-label">❤️</span><div class="wz-bar"><div id="wzHpFill"></div></div><span id="wzHpText">100/100</span></div>
+        <div class="wz-bar-row"><span class="wz-bar-label">🔮</span><div class="wz-bar"><div id="wzManaFill"></div></div></div>
+      </div>
+
+      <div id="wzSpells">
+        <button id="wzSpell0" class="wz-spell-chip active"><span class="wz-spell-ic">🪄</span>Луч</button>
+        <button id="wzSpell1" class="wz-spell-chip"><span class="wz-spell-ic">❄️</span>Лёд</button>
+        <button id="wzSpell2" class="wz-spell-chip"><span class="wz-spell-ic">🔥</span>Огонь</button>
+      </div>
+
+      <button id="btnWzPotion" class="wz-side-btn">🧪 Зелье <span id="wzPotions">×2</span></button>
+      <button id="btnWzCast">🪄 ЗАКЛИНАНИЕ</button>
+      <div id="wzJoyZone"><div id="wzJoyBase"><div id="wzJoyKnob"></div></div></div>
+
+      <div id="wzStoryCard" class="hidden">
+        <div class="wz-card-inner">
+          <div class="wz-card-title" id="wzStoryTitle">Глава 1</div>
+          <p id="wzStoryText" class="wz-card-text"></p>
+          <div id="wzStoryMeta" class="wz-card-meta"></div>
+          <div class="wz-card-row">
+            <button id="btnWzChapterCycle" class="wz-ghost-btn">Глава 1 🔄</button>
+            <button id="btnWzStartChapter" class="wz-big-btn">⚔️ В бой!</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="wzDead" class="hidden">
+        <div class="wz-card-inner">
+          <div class="wz-card-title red">Тебя победили! 😵</div>
+          <p class="wz-card-text">Тёмные чародеи оказались сильнее… но у тебя получится в следующий раз!</p>
+          <div class="wz-card-row">
+            <button id="btnWzDeadHub" class="wz-ghost-btn">← Портал</button>
+            <button id="btnWzRetry" class="wz-big-btn">🔁 Ещё раз</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="wzWin" class="hidden">
+        <div class="wz-card-inner">
+          <div class="wz-card-title gold">Школа спасена! 🏆</div>
+          <p id="wzWinText" class="wz-card-text"></p>
+          <div class="wz-card-row">
+            <button id="btnWzWinHub" class="wz-ghost-btn">← Портал</button>
+            <button id="btnWzAgain" class="wz-big-btn">✨ Играть сначала</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
   <script src="js/data.js?v=27"></script>
   <script src="js/audio.js?v=28"></script>
   <script src="js/engine3d.js?v=35"></script>
@@ -2120,8 +2205,10 @@
   <script src="js/ps99.js?v=28"></script>
   <script src="js/gorilla_world3d.js?v=29"></script>
   <script src="js/gorilla.js?v=28"></script>
-  <script src="js/fishing_world3d.js?v=1"></script>
-  <script src="js/fishing.js?v=1"></script>
+  <script src="js/fishing_world3d.js?v=2"></script>
+  <script src="js/fishing.js?v=2"></script>
+  <script src="js/wizard_world3d.js?v=1"></script>
+  <script src="js/wizard.js?v=1"></script>
   <script src="js/drive_world3d.js?v=31"></script>
   <script src="js/drive.js?v=29"></script>
   <script src="js/mmorpg_data.js?v=28"></script>
@@ -2135,7 +2222,7 @@
   <script src="js/minecraft_world3d.js?v=36"></script>
   <script src="js/minecraft.js?v=36"></script>
   <script src="js/hud_editor.js?v=29"></script>
-  <script src="js/ui.js?v=39"></script>
-  <script src="js/game.js?v=38"></script>
+  <script src="js/ui.js?v=40"></script>
+  <script src="js/game.js?v=39"></script>
 </body>
 </html>
