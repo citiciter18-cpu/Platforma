@@ -6868,3 +6868,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .hub-card-fishing .hub-card-glow{background:#38BDF8}
 .hub-card-fishing .hub-card-cta{background:linear-gradient(180deg,#38BDF8,#0369A1);color:#FFFFFF}
 .hub-ic-fishing{background:linear-gradient(135deg,#38BDF8,#0369A1)}
+
+/* AceStrike touch: simultaneous joystick + look + buttons (multi-touch) */
+.as-match-hud, .as-match-hud button, .as-match-hud .joystick-zone, .joystick-zone { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.as-match-bottom, .as-match-top, .as-bottom-left, .as-combat-pad, .as-weapon-slots, .as-vitals-panel { pointer-events: none; }
+.as-joy-zone, .as-combat-pad button, .as-weapon-slots button, .as-match-top button { pointer-events: auto; }
+.as-act-circle:active, .as-slot-btn:active, .as-pause-btn:active { transform: scale(0.92); }

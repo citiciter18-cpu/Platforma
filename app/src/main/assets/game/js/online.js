@@ -1381,9 +1381,138 @@ window.SupabaseOnline = (function () {
     }
   }
 
+
+  /* ==================== LOCAL MARKET FALLBACK (без Supabase) ==================== */
+  const LOCAL_MKT_KEY = 'acestrike_market_local_v1';
+  function localMktLoad() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOCAL_MKT_KEY) || 'null');
+      if (raw && Array.isArray(raw.listings)) return raw;
+    } catch (e) {}
+    return null;
+  }
+  function localMktSave(data) { try { localStorage.setItem(LOCAL_MKT_KEY, JSON.stringify(data)); } catch (e) {} }
+  function localMktSeeds() {
+    const D = window.AceStrikeData;
+    const out = [];
+    const now = Date.now();
+    const sellers = [['bot_seller_1', 'ShadowFox'], ['bot_seller_2', 'NoScope_Nik'], ['bot_seller_3', 'LadyViper'], ['bot_seller_4', 'xX_Sniper_Xx'], ['bot_seller_5', 'DarkWolf']];
+    const push = (kind, itemId, extraId, price, si, daysAgo) => {
+      if (!itemId) return;
+      const s = sellers[si % sellers.length];
+      out.push({
+        id: 'seed_' + out.length, seller_id: s[0], seller_nick: s[1],
+        item_kind: kind, item_id: itemId, extra_id: extraId || '',
+        price_aisiki: price, status: 'active', buyer_id: '', buyer_nick: '',
+        seller_claimed: false, created_at: new Date(now - daysAgo * 86400000).toISOString(), sold_at: null
+      });
+    };
+    try {
+      if (D) {
+        const pick = (arr, i) => (Array.isArray(arr) && arr.length) ? arr[Math.min(i, arr.length - 1)] : null;
+        const kKukri = pick(D.KNIVES, 2), kKara = pick(D.KNIVES, 4), kFly = pick(D.KNIVES, 5);
+        if (kKukri) push('knife', kKukri.id, kKukri.defaultFinish, 650, 0, 2);
+        if (kKara) push('knife', kKara.id, kKara.defaultFinish, 1400, 2, 5);
+        if (kFly) push('knife', kFly.id, kFly.defaultFinish, 2200, 4, 1);
+        const skA = pick(D.WEAPON_SKINS, 2), skB = pick(D.WEAPON_SKINS, 5), skC = pick(D.WEAPON_SKINS, 8);
+        if (skA) push('weaponSkin', skA.id, 'ak47', 420, 1, 3);
+        if (skB) push('weaponSkin', skB.id, 'awp', 890, 3, 6);
+        if (skC) push('weaponSkin', skC.id, 'deagle', 260, 0, 8);
+        const glA = pick(D.GLOVE_SKINS, 1), glB = pick(D.GLOVE_SKINS, 99);
+        if (glA) push('glove', glA.id, '', 1750, 2, 4);
+        if (glB && glB !== glA) push('glove', glB.id, '', 980, 4, 7);
+        const gsA = pick(D.GRENADE_SKINS, 1);
+        if (gsA) push('grenadeSkin', gsA.id, '', 340, 1, 2);
+        const chA = pick(D.CHARACTER_SKINS, 1), chB = pick(D.CHARACTER_SKINS, 99);
+        if (chA) push('char', chA.id, '', 560, 3, 3);
+        if (chB && chB !== chA) push('char', chB.id, '', 760, 0, 9);
+      }
+    } catch (e) {}
+    if (!out.length) {
+      push('knife', 'knf_flip', 'violet_crystal', 900, 0, 2);
+      push('knife', 'knf_karambit', 'crimson_fade', 1800, 1, 4);
+    }
+    return out;
+  }
+  function localMktData() {
+    let d = localMktLoad();
+    if (!d || !Array.isArray(d.listings) || !d.listings.length) {
+      d = { listings: localMktSeeds() };
+      localMktSave(d);
+    }
+    return d;
+  }
+  function localMktEmitListings(pid) {
+    const d = localMktData();
+    const sid = sanitizeId(pid);
+    const active = d.listings.filter(r => r.status === 'active');
+    const myListings = [];
+    const history = [];
+    if (sid) {
+      d.listings.forEach(r => {
+        if (String(r.seller_id) === String(sid) && r.status === 'active') myListings.push(r);
+        else if ((String(r.seller_id) === String(sid) || String(r.buyer_id) === String(sid)) && (r.status === 'sold' || r.status === 'cancelled')) history.push(r);
+      });
+    }
+    emit('marketListings', { configured: false, local: true, ok: true, listings: active, myListings, history });
+  }
+  function localMktCreate(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki) {
+    const sid = sanitizeId(sellerId);
+    if (!sid || !itemKind || !itemId) { emit('marketAction', { ok: false, action: 'list', error: 'Некорректный лот.' }); return; }
+    const d = localMktData();
+    const row = {
+      id: 'local_' + Date.now() + '_' + Math.floor(Math.random() * 1000000),
+      seller_id: sid, seller_nick: sanitizeText(sellerNick, 20, 'Игрок'),
+      item_kind: itemKind, item_id: itemId, extra_id: extraId || '',
+      price_aisiki: Math.max(1, Math.min(1000000, Math.floor(Number(priceAisiki) || 1))),
+      status: 'active', buyer_id: '', buyer_nick: '', seller_claimed: false,
+      created_at: new Date().toISOString(), sold_at: null
+    };
+    d.listings.unshift(row);
+    localMktSave(d);
+    emit('marketAction', { configured: false, local: true, ok: true, action: 'listed', listing: row });
+  }
+  function localMktBuy(listingId, buyerId, buyerNick) {
+    const bid = sanitizeId(buyerId);
+    const d = localMktData();
+    const row = d.listings.find(r => String(r.id) === String(listingId) && r.status === 'active');
+    if (!row || !bid) { emit('marketAction', { ok: false, action: 'buy', error: 'Лот уже продан или недоступен.' }); return; }
+    if (String(row.seller_id) === String(bid)) { emit('marketAction', { ok: false, action: 'buy', error: 'Нельзя купить собственный лот.' }); return; }
+    row.status = 'sold'; row.buyer_id = bid; row.buyer_nick = sanitizeText(buyerNick, 20, 'Игрок');
+    row.sold_at = new Date().toISOString(); row.seller_claimed = false;
+    localMktSave(d);
+    emit('marketAction', { configured: false, local: true, ok: true, action: 'bought', listing: row });
+  }
+  function localMktCancel(listingId, sellerId) {
+    const sid = sanitizeId(sellerId);
+    const d = localMktData();
+    const row = d.listings.find(r => String(r.id) === String(listingId) && r.status === 'active' && String(r.seller_id) === String(sid));
+    if (!row) { emit('marketAction', { ok: false, action: 'cancel', error: 'Лот не найден.' }); return; }
+    row.status = 'cancelled';
+    localMktSave(d);
+    emit('marketAction', { configured: false, local: true, ok: true, action: 'cancelled', listing: row });
+  }
+  function localMktClaim(sellerId) {
+    const sid = sanitizeId(sellerId);
+    if (!sid) return;
+    const d = localMktData();
+    const payouts = [];
+    d.listings.forEach(r => {
+      if (r.status === 'sold' && String(r.seller_id) === String(sid) && !r.seller_claimed) {
+        payouts.push({ id: r.id, price_aisiki: r.price_aisiki });
+        r.seller_claimed = true;
+      }
+    });
+    if (payouts.length) {
+      localMktSave(d);
+      emit('marketPayouts', { configured: false, local: true, ok: true, payouts });
+    }
+  }
+  function isMarketLocal() { return true; }
+
   function fetchMarketListings(playerId) {
     if (!isConfigured()) {
-      emit('marketListings', { ok: false, configured: false, listings: [], myListings: [], history: [] });
+      localMktEmitListings(playerId);
       return;
     }
     try {
@@ -1396,7 +1525,7 @@ window.SupabaseOnline = (function () {
   }
 
   function createMarketListing(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki) {
-    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    if (!isConfigured()) { localMktCreate(sellerId, sellerNick, itemKind, itemId, extraId, priceAisiki); return { ok: true }; }
     const price = Math.max(1, Math.min(1000000, Math.floor(Number(priceAisiki) || 0)));
     if (!price || price < 1) return { ok: false, msg: 'Укажи цену в Айсиках!' };
     try {
@@ -1419,7 +1548,7 @@ window.SupabaseOnline = (function () {
   }
 
   function buyMarketListing(listingId, buyerId, buyerNick) {
-    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    if (!isConfigured()) { localMktBuy(listingId, buyerId, buyerNick); return { ok: true }; }
     try {
       if (useBridge() && typeof window.AndroidBridge.supabaseBuyMarketListing === 'function') {
         window.AndroidBridge.supabaseBuyMarketListing(Number(listingId), String(buyerId || ''), String(buyerNick || 'Игрок'));
@@ -1433,7 +1562,7 @@ window.SupabaseOnline = (function () {
   }
 
   function cancelMarketListing(listingId, sellerId) {
-    if (!isConfigured()) return { ok: false, msg: 'Сначала подключи Supabase!' };
+    if (!isConfigured()) { localMktCancel(listingId, sellerId); return { ok: true }; }
     try {
       if (useBridge() && typeof window.AndroidBridge.supabaseCancelMarketListing === 'function') {
         window.AndroidBridge.supabaseCancelMarketListing(Number(listingId), String(sellerId || ''));
@@ -1447,7 +1576,8 @@ window.SupabaseOnline = (function () {
   }
 
   function claimMarketPayouts(sellerId) {
-    if (!isConfigured() || !sellerId) return;
+    if (!sellerId) return;
+    if (!isConfigured()) { localMktClaim(sellerId); return; }
     try {
       if (useBridge() && typeof window.AndroidBridge.supabaseClaimMarketPayouts === 'function') {
         window.AndroidBridge.supabaseClaimMarketPayouts(String(sellerId));
@@ -1632,6 +1762,7 @@ window.SupabaseOnline = (function () {
 
   return {
     isConfigured,
+    isMarketLocal,
     isNativeBridge,
     getBrowserConfig,
     setBrowserConfig,
