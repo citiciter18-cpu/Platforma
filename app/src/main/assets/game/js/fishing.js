@@ -124,6 +124,23 @@ window.FishingGame = (function () {
     } catch (e) {}
     if (!Array.isArray(save.discovered)) save.discovered = [];
     if (!save.speciesBest || typeof save.speciesBest !== 'object') save.speciesBest = {};
+    // --- санитизация: битый/устаревший сейв не должен ломать игру ---
+    if (!Number.isFinite(save.coins) || save.coins < 0) save.coins = 600;
+    save.rod = clamp(Math.floor(save.rod) || 1, 1, 100);
+    if (!Array.isArray(save.rods) || !save.rods.length) save.rods = [1];
+    if (!save.rods.includes(1)) save.rods.unshift(1);
+    if (!save.rods.includes(save.rod)) save.rod = save.rods[0];
+    if (!BAITS.some(b => b.id === save.baitId)) save.baitId = 'worm';
+    if (!save.baits || typeof save.baits !== 'object') save.baits = {};
+    BAITS.forEach(b => { const v = Math.floor(save.baits[b.id]); save.baits[b.id] = Number.isFinite(v) && v > 0 ? v : 0; });
+    save.lineLvl = clamp(Math.floor(save.lineLvl) || 0, 0, 10);
+    save.hookLvl = clamp(Math.floor(save.hookLvl) || 0, 0, 10);
+    save.boatsOwned = clamp(Math.floor(save.boatsOwned) || 1, 1, BOATS.length);
+    save.boatTier = clamp(Math.floor(save.boatTier) || 0, 0, save.boatsOwned - 1);
+    save.caught = Math.max(0, Math.floor(save.caught) || 0);
+    save.biggest = Number.isFinite(save.biggest) && save.biggest > 0 ? save.biggest : 0;
+    save.discovered = save.discovered.filter((v, i, a) => Number.isInteger(v) && v >= 0 && v < 3000 && a.indexOf(v) === i);
+    Object.keys(save.speciesBest).forEach(k => { if (!Number.isFinite(save.speciesBest[k])) delete save.speciesBest[k]; });
   }
   function persist() { try { localStorage.setItem('fishing_save_v1', JSON.stringify(save)); } catch (e) {} }
 
@@ -131,7 +148,7 @@ window.FishingGame = (function () {
   let hostApi = null, renderer = null, lake = null, active = false;
   const GROUND = { WATER_Y: 0.32, LAND_Y: 0.12, DOCK_Y: 0.62, WATER_R: 100, DEEP_R: 45 };
   const player = { x: 0, z: 66, yaw: Math.PI, pitch: 0.02, vx: 0, vz: 0, phase: 0, walkBlend: 0 };
-  const boat = { x: 5.5, z: 50, yaw: Math.PI, vx: 0, vz: 0 };
+  const boat = { x: 3.4, z: 58, yaw: Math.PI, vx: 0, vz: 0 }; // у причала: в радиусе посадки с настила
   let inBoat = false;
   let mode = 'idle'; // idle | charging | casting | waiting | fight | caught
   let castPower = 0, castT = 0, castDur = 0.85;
@@ -220,10 +237,12 @@ window.FishingGame = (function () {
     dynMeshes.deepDisc = dd.build(renderer);
   }
   function fishMeshFor(sp, weight) {
-    const bucket = sp.cls;
-    const key = sp.idx + '_' + bucket;
+    // Геометрия единичного размера, масштаб по весу — при отрисовке.
+    // (Раньше меш кэшировался с весом первой поимки: все рыбы вида были одного размера.)
+    const key = sp.idx;
     if (fishMeshCache[key]) return fishMeshCache[key];
-    const s = clamp(Math.cbrt(weight) * 0.55, 0.35, 4.4);
+    const s = 1;
+    void weight;
     const bodyCol = hslHex(sp.hue, 55, 44);
     const bellyCol = hslHex(sp.hue, 45, 68);
     const accCol = hslHex(sp.hue + 55, 72, 58);
@@ -355,10 +374,7 @@ window.FishingGame = (function () {
     bobber.fromX = eye[0] + fx * 1.2; bobber.fromY = eye[1] + 0.3; bobber.fromZ = eye[2] + fz * 1.2;
     bobber.toX = tx; bobber.toZ = tz;
     bobber.dist = Math.hypot(tx - (inBoat ? boat.x : player.x), tz - (inBoat ? boat.z : player.z));
-    save.baits[save.baitId] = Math.max(0, baitCount() - 1);
-    baitUsed = curBait();
-    persist();
-    updateHudTick(true);
+    // Наживка спишется позже — только если поплавок ляжет в воду (промах на берег её не тратит)
   }
   function scheduleBite() {
     const bait = baitUsed || curBait();
@@ -470,7 +486,7 @@ window.FishingGame = (function () {
     el.addEventListener('lostpointercapture', up);
   }
   function tryBoatAction() {
-    if (mode === 'fight' || mode === 'charging' || mode === 'casting') { toast('Сначала закончи рыбалку!'); return; }
+    if (mode === 'fight' || mode === 'charging' || mode === 'casting' || mode === 'waiting') { toast('Сначала закончи рыбалку!'); return; }
     if (!inBoat) {
       if (Math.hypot(player.x - boat.x, player.z - boat.z) < 3.4) {
         inBoat = true;
@@ -609,12 +625,14 @@ window.FishingGame = (function () {
     sfx('playClick');
   }
   function openShop() {
+    if (mode === 'fight') { toast('Сначала закончи вываживание! 🎣'); return; }
     const m = $('fishShopModal');
     if (!m) return;
     m.classList.remove('hidden');
     renderShop();
   }
   function openCollection() {
+    if (mode === 'fight') { toast('Сначала закончи вываживание! 🎣'); return; }
     const m = $('fishCollModal');
     if (!m) return;
     m.classList.remove('hidden');
@@ -899,6 +917,9 @@ window.FishingGame = (function () {
         bobber.y = GROUND.WATER_Y;
         const onWater = Math.hypot(bobber.x, bobber.z) < WATER_R_SAFE();
         if (onWater) {
+          baitUsed = curBait();
+          save.baits[save.baitId] = Math.max(0, baitCount() - 1);
+          persist(); updateHudTick(true);
           splash(bobber.x, bobber.z, false);
           mode = 'waiting';
           scheduleBite();
@@ -949,8 +970,8 @@ window.FishingGame = (function () {
       }
       // Рыба уходит вбок — следи камерой за поплавком
       const px = inBoat ? boat.x : player.x, pz = inBoat ? boat.z : player.z;
-      const wantAng = Math.atan2(bobber.x - px, bobber.z - pz);
-      let ad = Math.abs(((f.angle - wantAng + Math.PI * 3) % TAU) - Math.PI);
+      // Натяжение растёт, если взгляд/удочка не направлены на рыбу
+      let ad = Math.abs((((f.angle - player.yaw) % TAU) + TAU * 1.5) % TAU - Math.PI);
       f.tension += dt * Math.max(0, ad - 0.6) * 0.35 * lineK;
       f.angle += Math.sin(timeNow * 0.5 + f.weight) * dt * 0.06 * (surge ? 2 : 1);
       f.dist = clamp(f.dist, 0.8, (bobber.dist || 30) * 1.35);
@@ -1093,7 +1114,7 @@ window.FishingGame = (function () {
       const mesh = fishMeshFor(fight.sp, fight.weight);
       const s = clamp(Math.cbrt(fight.weight) * 0.55, 0.35, 4.4);
       const thr = Math.sin(timeSec * 11) * 0.45 * fight.thrash;
-      Mat4.fromTRS(matTemp, fpx, GROUND.WATER_Y - s * 0.16 + Math.abs(Math.sin(timeSec * 6)) * 0.1, fpz, thr, fight.angle, thr * 0.7, 1, 1, 1);
+      Mat4.fromTRS(matTemp, fpx, GROUND.WATER_Y - s * 0.16 + Math.abs(Math.sin(timeSec * 6)) * 0.1, fpz, thr, fight.angle, thr * 0.7, s, s, s);
       renderer.drawMesh(mesh, matTemp);
     }
 
@@ -1120,7 +1141,7 @@ window.FishingGame = (function () {
         yaw2 = player.yaw + Math.PI + Math.sin(timeSec * 0.7) * 0.5;
       }
       const sc = clamp(1.5 / Math.max(0.4, s), 0.6, 2.2);
-      Mat4.fromTRS(matTemp, fx2, fy2, fz2, rx2, yaw2, Math.sin(timeSec * 9) * 0.2, sc, sc, sc);
+      Mat4.fromTRS(matTemp, fx2, fy2, fz2, rx2, yaw2, Math.sin(timeSec * 9) * 0.2, s * sc, s * sc, s * sc);
       renderer.drawMesh(mesh, matTemp);
     }
 
@@ -1158,6 +1179,8 @@ window.FishingGame = (function () {
     if (scr) scr.classList.add('hidden');
     const sm = $('fishShopModal'); if (sm) sm.classList.add('hidden');
     const cm = $('fishCollModal'); if (cm) cm.classList.add('hidden');
+    const cc = $('fishCatchCard'); if (cc) cc.classList.add('hidden');
+    mode = 'idle'; fight = null; castPower = 0;
     touch.cast = false; castHeld = false;
     joy.id = null; joy.dx = 0; joy.dy = 0;
     drag.id = null;

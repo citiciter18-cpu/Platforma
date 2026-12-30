@@ -148,7 +148,7 @@ window.FishingWorld3D = (function () {
       colliders,
       WATER_Y, LAND_Y, DOCK_Y, WATER_R, DEEP_R,
       dockEnd: { x: 0, z: 60 },
-      boatSpawn: { x: 5.5, z: 50, yaw: Math.PI }
+      boatSpawn: { x: 3.4, z: 58, yaw: Math.PI }
     };
   }
 
