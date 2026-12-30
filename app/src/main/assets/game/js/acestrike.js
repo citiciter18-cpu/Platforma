@@ -911,6 +911,7 @@ window.AceStrikeGame = (function () {
     body.innerHTML = `<div class="as-buy-layout">
       <div class="as-buy-cats">
         ${cats.map(c => `<button class="as-side-tab ${buyCategory === c.id ? 'active' : ''}" data-buy-cat="${c.id}">${c.label}</button>`).join('')}
+        <button class="as-side-tab as-buy-market-btn" data-buy-market="1"><span class="svg-ic ic-xs">${window.GameIcons.get('shop')}</span><span>Рынок игроков</span></button>
       </div>
       <div class="as-buy-grid">${gridHtml}</div>
     </div>`;
@@ -927,6 +928,13 @@ window.AceStrikeGame = (function () {
     });
     body.querySelectorAll('[data-buy-gear]').forEach(btn => {
       btn.addEventListener('click', () => buyMatchGear(btn.dataset.buyGear));
+    });
+    const buyMktBtn = body.querySelector('[data-buy-market]');
+    if (buyMktBtn) buyMktBtn.addEventListener('click', () => {
+      window.GameAudio.playClick();
+      closeBuyMenu();
+      shopTab = 'market';
+      openSubModal('shop');
     });
   }
 
@@ -3120,7 +3128,7 @@ window.AceStrikeGame = (function () {
       <div class="as-side-tabs">${tabs.map(t => `
         <button class="as-side-tab ${shopTab === t.id ? 'active' : ''}" data-shop-tab="${t.id}">
           <span class="svg-ic ic-xs">${window.GameIcons.get(t.icon)}</span>
-          <span>${t.label}</span>
+          <span>${t.label}</span>${t.id === 'market' ? '<span class="as-tab-new">NEW</span>' : ''}
         </button>`).join('')}
       </div>
       <div class="as-shop-main">${contentHtml}</div>
@@ -3129,7 +3137,13 @@ window.AceStrikeGame = (function () {
     body.querySelectorAll('[data-shop-tab]').forEach(btn => btn.addEventListener('click', () => { window.GameAudio.playClick(); shopTab = btn.dataset.shopTab; renderSubModal(); if (shopTab === 'market' && window.AceStrikeMarket) window.AceStrikeMarket.refresh(); }));
     if (shopTab === 'market' && window.AceStrikeMarket) {
       const mBody = $('asMarketBody');
-      if (mBody) window.AceStrikeMarket.render(mBody);
+      if (mBody) {
+        try { window.AceStrikeMarket.render(mBody); }
+        catch (e) { mBody.innerHTML = '<div class="as-market-error">Рынок временно недоступен. Закрой и открой магазин снова.</div>'; }
+        if (!mBody.innerHTML || !mBody.innerHTML.trim()) {
+          mBody.innerHTML = '<div class="as-market-error">Открываем рынок… Если список пуст — переключи вкладку ещё раз.</div>';
+        }
+      }
     }
     const dailyBtn = $('btnAsClaimDaily');
     if (dailyBtn) {
