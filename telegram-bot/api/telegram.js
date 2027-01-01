@@ -27,7 +27,8 @@ function isAdmin(id) { return !!ADMIN && String(id) === ADMIN; }
 function menuKeyboard() {
   return { inline_keyboard: [
     [{ text: '🎮 Играть — открыть игру', web_app: { url: GAME } }],
-    [{ text: '🎲 Все 8 игр', callback_data: 'games' }, { text: '📊 Онлайн', callback_data: 'online' }],
+    [{ text: '🎲 Все 9 игр', callback_data: 'games' }, { text: '📊 Онлайн', callback_data: 'online' }],
+    [{ text: '🆕 Что нового', callback_data: 'news' }, { text: '🛠️ Мастерская', callback_data: 'workshop' }],
     [{ text: '🎁 Промокод', callback_data: 'promo' }, { text: '🌐 Рекламный сайт', url: SITE }]
   ] };
 }
@@ -37,18 +38,39 @@ function gamesKeyboard() {
     [{ text: '◀️ В меню', callback_data: 'start' }]
   ] };
 }
-const WELCOME = '🎮 PLATFORMA — 8 3D-игр в одном портале!\n\n🔫 AceStrike, 🐉 Драконий Край, 💎 PS99, 🎣 Рыбалка, 🏎️ Мега Драйв, ⚔️ Albion MMO, 🦍 Горилла и ⛏️ Майнкрафт 3D.\n\nЖми «Играть» — игра откроется прямо здесь, в Telegram. Без скачивания!';
+const WELCOME = '🎮 PLATFORMA — 9 3D-игр в одном портале!\n\n🔫 AceStrike, 🐉 Драконий Край, 💎 PS99, 🎣 Рыбалка, 🪄 Чародеи, 🏎️ Мега Драйв, ⚔️ Albion MMO, 🦍 Горилла и ⛏️ Майнкрафт 3D.\n\n🆕 Новое уже внутри: игра «Чародеи 3D» и Мастерская с готовыми 3D-моделями! Команда /news расскажет всё.\n\nЖми «Играть» — игра откроется прямо здесь, в Telegram. Без скачивания!';
 const GAMES_TEXT = [
-  '🎲 Все 8 игр PLATFORMA:',
+  '🎲 Все 9 игр PLATFORMA:',
   '🔫 AceStrike — шутер: 23 пушки, ножи с трюками, рынок игроков',
   '🐉 Драконий Край — 35 питомцев и полёты на драконах',
   '💎 PS99 — 50 зон, ховерборды, HUGE и TITANIC',
   '🎣 Рыбалка 3D — 100 удочек, 3000 видов рыб, лодки',
+  '🪄 Чародеи 3D — школа волшебства: дуэли с тёмными чародеями, босс Тёмный Лорд',
   '🏎️ Мега Драйв — мегаполис, дрифт и нитро',
   '⚔️ Albion 3D — MMORPG: данжи, PvP, 15 маунтов',
   '🦍 Горилла 3D — 4 карты и 4 режима паркура',
-  '⛏️ Майнкрафт 3D — воксель-песочница'
+  '⛏️ Майнкрафт 3D — воксель-песочница',
+  '',
+  '🛠️ И кнопка «Мастерская» в хабе: готовые 3D-модели — мультяшный робот, Дед Мороз, Смерть с косой, дракон, сани и другие!'
 ].join('\n');
+
+const NEWS_TEXT = [
+  '🆕 Что нового в PLATFORMA:',
+  '',
+  '🪄 Новая игра «Чародеи 3D»!',
+  'Школа волшебства в опасности: 3 сюжетные главы, заклинания луча, льда и огня, а в финале — босс Тёмный Лорд Морван. Полное мобильное управление.',
+  '',
+  '🎣 Рыбалка исправлена:',
+  'лодку теперь можно найти у причала, рыбы стали разных размеров, натяжение лески работает честно, а чёрный экран убран.',
+  '',
+  '🛠️ Мастерская в хабе (кнопка вверху):',
+  '10 готовых 3D-заготовок для других игр — мультяшный робот, Дед Мороз, сани, коса смерти, Смерть с косой, дракончик, машинка, сундук, ракета и ёлка. Любую можно покрутить и скачать её меш.',
+  '',
+  '🎮 Итого в портале: 9 полноценных 3D-игр!',
+  'Жми «Играть» и заходи — обновление уже на сайте.'
+].join('\n');
+
+const WORKSHOP_TEXT = '🛠️ Мастерская PLATFORMA — кнопка вверху хаба в игре.\n\nТам лежат готовые 3D-модели для других игр: 🤖 мультяшный робот, 🎅 Дед Мороз, 💀 Смерть с косой, 🌙 коса смерти, 🛷 сани, 🐉 дракончик, 🚗 машинка, 💰 сундук, 🚀 ракета и 🌲 ёлка.\n\nКаждую можно вращать пальцем и скачать её меш JSON-кнопкой.\n\nЗаходи в игру — кнопка «Играть» ниже!';
 
 async function sbCount(path) {
   if (!SB_KEY) return null;
@@ -107,6 +129,8 @@ async function handleMessage(msg) {
     });
   } else if (cmd === 'games') {
     await send(chatId, GAMES_TEXT, { reply_markup: gamesKeyboard() });
+  } else if (cmd === 'news') {
+    await send(chatId, NEWS_TEXT, { reply_markup: gamesKeyboard() });
   } else if (cmd === 'online') {
     await send(chatId, await statsText(false));
   } else if (cmd === 'promo') {
@@ -138,7 +162,7 @@ async function handleMessage(msg) {
     for (const t of targets) { const r = await tg('sendMessage', { chat_id: t, text: args, disable_web_page_preview: true }); if (r && r.ok) ok++; }
     await send(chatId, '📣 Рассылка готова: ' + ok + '/' + targets.length);
   } else if (cmd === 'help') {
-    let h = '🤖 PLATFORMA-бот умеет:\n🎮 /play — играть\n🎲 /games — все 8 игр\n📊 /online — статистика\n🎁 /promo КОД — проверить промокод\n🆔 /id — твой Telegram ID';
+    let h = '🤖 PLATFORMA-бот умеет:\n🎮 /play — играть\n🎲 /games — все 9 игр\n🆕 /news — что нового\n📊 /online — статистика\n🎁 /promo КОД — проверить промокод\n🆔 /id — твой Telegram ID';
     if (isAdmin(fromId)) h += '\n\n🔐 Админ: /admin — полная статистика, /broadcast ТЕКСТ — рассылка';
     await send(chatId, h);
   } else {
@@ -158,6 +182,10 @@ async function handleCallback(cq) {
   await tg('answerCallbackQuery', { callback_query_id: cq.id });
   if (data === 'games') {
     await tg('editMessageText', { chat_id: chatId, message_id: mid, text: GAMES_TEXT, disable_web_page_preview: true, reply_markup: gamesKeyboard() });
+  } else if (data === 'news') {
+    await tg('editMessageText', { chat_id: chatId, message_id: mid, text: NEWS_TEXT, disable_web_page_preview: true, reply_markup: gamesKeyboard() });
+  } else if (data === 'workshop') {
+    await tg('editMessageText', { chat_id: chatId, message_id: mid, text: WORKSHOP_TEXT, disable_web_page_preview: true, reply_markup: gamesKeyboard() });
   } else if (data === 'online') {
     await tg('editMessageText', { chat_id: chatId, message_id: mid, text: await statsText(false), disable_web_page_preview: true, reply_markup: gamesKeyboard() });
   } else {
