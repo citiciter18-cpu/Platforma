@@ -1159,6 +1159,11 @@ window.FishingGame = (function () {
   }
   function start() {
     active = true;
+    // Всегда начинаем на причале с видом на озеро (не остаёмся в лодке/воде с прошлой сессии)
+    player.x = 0; player.z = 66; player.yaw = Math.PI; player.pitch = 0.02;
+    player.vx = 0; player.vz = 0; player.phase = 0; player.walkBlend = 0;
+    boat.x = 3.4; boat.z = 58; boat.yaw = Math.PI; boat.vx = 0; boat.vz = 0;
+    inBoat = false; mode = 'idle'; fight = null; castPower = 0;
     const scr = $('fishingScreen');
     if (scr) scr.classList.remove('hidden');
     if (!lake) {
