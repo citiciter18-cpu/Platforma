@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Майнкрафт 3D, AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=45" />
+  <link rel="stylesheet" href="css/style.css?v=46" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -73,6 +73,10 @@
             <span class="svg-ic ic-sm" data-icon="friends"></span>
             <span>Друзья</span>
             <span id="hubFriendsBadge" class="hub-friends-badge hidden">0</span>
+          </button>
+          <button id="btnWorkshop" class="curr-pill curr-workshop" aria-label="Мастерская заготовок для игр">
+            <span>🛠️</span>
+            <span>Мастерская</span>
           </button>
           <button id="btnHubOnline" class="curr-pill curr-online" aria-label="Онлайн Supabase">
             <span class="svg-ic ic-sm" data-icon="globe"></span>
@@ -2195,6 +2199,26 @@
       </div>
     </div>
 
+    <!-- ==================== МАСТЕРСКАЯ: готовые 3D-заготовки для других игр ==================== -->
+    <div id="workshopScreen" class="hidden">
+      <div id="wsTouchLayer"></div>
+      <div id="wsHudTop">
+        <button id="btnWsBack" class="hud-btn">← Портал</button>
+        <div id="wsTitleBadge">🛠️ МАСТЕРСКАЯ</div>
+      </div>
+      <div id="wsInfoCard">
+        <div id="wsName">Заготовка</div>
+        <p id="wsDesc"></p>
+        <div id="wsMeta"></div>
+        <div class="ws-info-row">
+          <button id="btnWsSpin" class="ws-btn active">🔄 Вращение</button>
+          <button id="btnWsDownload" class="ws-btn">⬇️ Меш JSON</button>
+        </div>
+      </div>
+      <div id="wsHint">Тяни по экрану, чтобы вращать модель 👆</div>
+      <div id="wsList"></div>
+    </div>
+
   <script src="js/data.js?v=27"></script>
   <script src="js/audio.js?v=28"></script>
   <script src="js/engine3d.js?v=35"></script>
@@ -2209,6 +2233,8 @@
   <script src="js/fishing.js?v=3"></script>
   <script src="js/wizard_world3d.js?v=1"></script>
   <script src="js/wizard.js?v=1"></script>
+  <script src="js/workshop_models.js?v=1"></script>
+  <script src="js/workshop.js?v=1"></script>
   <script src="js/drive_world3d.js?v=31"></script>
   <script src="js/drive.js?v=29"></script>
   <script src="js/mmorpg_data.js?v=28"></script>
@@ -2222,7 +2248,7 @@
   <script src="js/minecraft_world3d.js?v=36"></script>
   <script src="js/minecraft.js?v=36"></script>
   <script src="js/hud_editor.js?v=29"></script>
-  <script src="js/ui.js?v=40"></script>
-  <script src="js/game.js?v=39"></script>
+  <script src="js/ui.js?v=41"></script>
+  <script src="js/game.js?v=40"></script>
 </body>
 </html>
