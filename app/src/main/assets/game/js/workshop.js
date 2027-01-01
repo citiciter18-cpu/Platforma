@@ -99,8 +99,8 @@
     const cw = (renderer.canvas && renderer.canvas.clientWidth) || root.innerWidth || 800;
     const chh = (renderer.canvas && renderer.canvas.clientHeight) || root.innerHeight || 600;
     const aspect = cw / Math.max(1, chh);
-    const dist = cam.dist * clamp(1.30 / aspect, 1.0, 1.9);
-    const ty = b.asset.targetY + 0.25 + (aspect < 0.85 ? 0.45 : 0.15);
+    const dist = cam.dist * clamp(1.45 / aspect, 1.0, 2.3);
+    const ty = b.asset.targetY + 0.25 + (aspect < 0.85 ? 0.75 : 0.15);
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const eye = [
       Math.sin(cam.yaw) * cp * dist,
