@@ -29,11 +29,13 @@
     if (!built) {
       built = Models.ASSETS.map(a => {
         // FP-ножи (кунай/керамбит/бабочка): руки + нож собираются AceStrike-вьюмоделями
-        if (a.fpKnife && root.AceStrikeWorld3D && root.AceStrikeWorld3D.buildFirstPersonViewmodel) {
+        if ((a.fpKnife || a.fpWeapon) && root.AceStrikeWorld3D && root.AceStrikeWorld3D.buildFirstPersonViewmodel) {
           try {
-            const fp = root.AceStrikeWorld3D.buildFirstPersonViewmodel(renderer, 'knife', null, null, a.fpGlove || 'glv_tactical', a.fpKnife, a.fpFinish, null, null);
+            const fp = a.fpWeapon
+              ? root.AceStrikeWorld3D.buildFirstPersonViewmodel(renderer, 'primary', a.fpWeapon, a.fpSkin, a.fpGlove || 'glv_tactical', null, null, null, null)
+              : root.AceStrikeWorld3D.buildFirstPersonViewmodel(renderer, 'knife', null, null, a.fpGlove || 'glv_tactical', a.fpKnife, a.fpFinish, null, null);
             let vc = 0;
-            for (const mm of [fp.handMesh, fp.offHandMesh, fp.bladeMesh, fp.handle2Mesh]) {
+            for (const mm of [fp.handMesh, fp.offHandMesh, fp.bladeMesh, fp.handle2Mesh, fp.mesh]) {
               if (!mm) continue;
               vc += mm.count || (mm.tris && typeof mm.tris !== 'number' ? mm.tris.length * 3 : 0);
             }
@@ -68,7 +70,7 @@
     cam.yaw = 0.6; cam.pitch = 0.20;
     if (EL.name) EL.name.textContent = b.asset.icon + ' ' + b.asset.name;
     if (EL.desc) EL.desc.textContent = b.asset.desc;
-    if (b.asset.fpKnife) { fpLook.yaw = 0; fpLook.pitch = 0; fpAnimT0 = curT; fpSfxPhase = 0; }
+    if (b.asset.fpKnife || b.asset.fpWeapon) { fpLook.yaw = 0; fpLook.pitch = 0; fpAnimT0 = curT; fpSfxPhase = 0; }
     if (EL.meta) EL.meta.textContent = b.fp
       ? '🗡️ От первого лица • осмотр: ' + String(b.asset.fpDur).replace('.', ',') + ' сек • вершин: ' + Math.round(b.fpVertCount || 0)
       : '📐 Треугольников: ' + Math.round(b.tris.length) + ' • Вершин: ' + Math.round(b.verts.length / 11);
@@ -139,6 +141,32 @@
     let rotX = 0, rotY = 0, rotZ = 0;
     let offHX = 0, offHY = Math.sin(t * 2.0) * 0.004, offHZ = 0, offHRz = 0;
     let bOffX = 0, bOffY = 0, bOffZ = 0, bRx = 0, bRy = 0, bRz = 0, h2Rx = 0, h2Ry = 0, h2Rz = 0;
+
+    if (!fp.isArticulatedKnife) {
+      // Оружие от первого лица (AWP Dragon Lore): один меш, осмотр медленным разворотом
+      if (inspecting) {
+        const ssW = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+        const segW = (a2, b2) => ssW((tt - a2) / (b2 - a2));
+        const pulseW = (a2, b2) => Math.sin(clamp((tt - a2) / (b2 - a2), 0, 1) * Math.PI);
+        const envW = Math.sin(tt * Math.PI);
+        rotY = 1.30 * segW(0.02, 0.25) * (1 - segW(0.62, 0.85)) - 0.55 * segW(0.62, 0.85) * (1 - segW(0.88, 1.0));
+        rotY += Math.sin(tt * Math.PI * 2) * 0.10 * envW;
+        rotZ = 0.28 * envW - 0.35 * pulseW(0.60, 0.88);
+        rotX = 0.16 * envW - 0.18 * pulseW(0.58, 0.86);
+        offY += envW * 0.055; offZ += envW * 0.10; offX -= envW * 0.04;
+      } else {
+        rotY += Math.sin(t * 0.9) * 0.035;
+        rotX += Math.sin(t * 1.3) * 0.015;
+      }
+      Mat4.fromTRS(matFp, 0, 0, 0, 0, fpLook.yaw, 0, 1, 1, 1);
+      Mat4.fromTRS(matFpRot, 0, 0, 0, fpLook.pitch, 0, 0, 1, 1, 1);
+      Mat4.multiply(matFp, matFp, matFpRot);
+      Mat4.fromTRS(matChild, offX, offY, offZ, rotX, rotY, rotZ, 1, 1, 1);
+      Mat4.multiply(matTemp, matFp, matChild);
+      if (fp.mesh) renderer.drawMesh(fp.mesh, matTemp, fp.rainbow ? 2 : 0, fp.accent);
+      renderer.endFrame();
+      return;
+    }
 
     if (inspecting) {
       const ss = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };

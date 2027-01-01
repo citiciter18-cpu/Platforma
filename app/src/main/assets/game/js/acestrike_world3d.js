@@ -1438,6 +1438,36 @@ window.AceStrikeWorld3D = (function () {
       mb.addBox(0.20, -0.165, -1.00 - barLen * 0.45 - barLen * 0.30, barRad * 2 + 0.012, 0.03, 0.035, '#0F172A');
     }
 
+    // 🐉 DRAGON LORE: золотой дракон гравировкой вдоль левой стороны ствольной коробки AWP
+    if (sk.id === 'awp_dragon_lore' && w.id === 'awp') {
+      const BRONZE = '#4A3517', GOLDL = '#E8C86A', VERD = '#2F6B5E';
+      const dPts = [[0.156, -0.185, -0.38], [0.154, -0.165, -0.50], [0.156, -0.195, -0.62], [0.154, -0.160, -0.74], [0.156, -0.180, -0.86]];
+      for (let di = 0; di < dPts.length - 1; di++) {
+        const A = dPts[di], B = dPts[di + 1];
+        mb.addCapsule(A[0], A[1], A[2], B[0], B[1], B[2], 0.011, 0.011, 6, BRONZE, 0.18);
+        mb.addCapsule(A[0], A[1] + 0.007, A[2], B[0], B[1] + 0.007, B[2], 0.0045, 0.0045, 5, GOLDL, Math.max(0.45, em), ne);
+        mb.addSphere((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 0.006, (A[2] + B[2]) / 2, 0.0075, 0.009, 0.0075, 5, 6, di % 2 ? GOLDL : BRONZE, Math.max(0.35, em), ne);
+      }
+      // Крыло дракона с патиной посредине
+      mb.addOctahedron(0.154, -0.150, -0.62, 0.007, 0.042, 0.085, VERD, 0.30);
+      mb.addOctahedron(0.152, -0.143, -0.60, 0.006, 0.030, 0.060, GOLDL, Math.max(0.45, em), ne);
+      // Голова дракона у переднего цевья: морда, рога, светящийся глаз
+      mb.addOctahedron(0.156, -0.175, -0.905, 0.007, 0.020, 0.032, GOLDL, Math.max(0.45, em), ne);
+      mb.addOctahedron(0.156, -0.172, -0.940, 0.005, 0.013, 0.022, BRONZE, 0.18);
+      mb.addCone(0.156, -0.148, -0.892, 0.006, 0.028, 6, GOLDL, Math.max(0.45, em), ne);
+      mb.addCone(0.156, -0.150, -0.918, 0.005, 0.022, 6, GOLDL, Math.max(0.45, em), ne);
+      mb.addSphere(0.150, -0.170, -0.908, 0.005, 0.005, 0.005, 5, 6, '#4ADE80', 1.2);
+      // Закрученный хвост с шипом у приклада
+      mb.addCapsule(0.156, -0.195, -0.40, 0.154, -0.222, -0.44, 0.010, 0.009, 6, BRONZE, 0.18);
+      mb.addCapsule(0.154, -0.222, -0.44, 0.156, -0.212, -0.48, 0.009, 0.007, 6, BRONZE, 0.18);
+      mb.addOctahedron(0.156, -0.198, -0.50, 0.006, 0.020, 0.014, GOLDL, Math.max(0.45, em), ne);
+      // Золотые кольца на стволе и заднее кольцо прицела
+      for (const bz of [-1.08, -1.22, -1.36]) mb.addBox(0.20, -0.165, bz, 0.050, 0.050, 0.018, GOLDL, Math.max(0.40, em), ne);
+      mb.addBox(0.20, -0.08, -0.45, 0.066, 0.066, 0.025, GOLDL, Math.max(0.40, em), ne);
+      // Накладка на приклад
+      mb.addBox(0.20, -0.122, -0.36, 0.080, 0.018, 0.16, BRONZE, 0.18);
+    }
+
     addFpWeaponDetails(mb, w, sk, em, ne); return { mesh: mb.build(renderer), rainbow: !!(sk.rainbow || glv.rainbow), accent: sk.accent };
   }
 
