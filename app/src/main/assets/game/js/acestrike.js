@@ -132,7 +132,7 @@ window.AceStrikeGame = (function () {
     hitmarkerTimer: 0,
     hitmarkerHead: false,
     knifeSwing: 0, knifeSwingTotal: 0.38,
-    inspectTimer: 0,
+    inspectTimer: 0, inspectTotal: 1.65, inspectSfxPhase: 0,
     equipAnim: 0,
     grenadeThrowAnim: 0,
     spawnProtect: 2.0,
@@ -755,10 +755,23 @@ window.AceStrikeGame = (function () {
 
   function triggerInspect() {
     if (!pl.alive || matchPaused || matchEnded) return;
-    pl.inspectTimer = pl.slot === 'knife' ? 1.65 : 1.15;
+    const wasInspecting = pl.inspectTimer > 0;
+    let dur = 1.15;
+    let knifeName = '';
+    if (pl.slot === 'knife') {
+      const knf = Data.getKnifeById(getAsState().equippedKnife);
+      knifeName = knf ? knf.name : '';
+      const at = knf ? knf.animType : '';
+      // Долгий кинематографичный осмотр: Бабочка — 6,5с, Керамбит — 6с, Кунай — 5,5с
+      dur = at === 'butterfly' ? 6.5 : at === 'karambit' ? 6.0 : at === 'kunai' ? 5.5 : 1.65;
+    }
+    pl.inspectTimer = dur;
+    pl.inspectTotal = dur;
+    pl.inspectSfxPhase = 0;
     pl.ads = false;
     if (pl.slot === 'knife') window.GameAudio.playKnifeTrick();
     else window.GameAudio.playClick();
+    if (!wasInspecting && dur >= 5 && hostApi) hostApi.showToast(`Осмотр: ${knifeName} — ${String(dur).replace('.', ',')} сек трюков!`, 'gold');
   }
 
   /* ==================== IN-MATCH WEAPON BUY MENU (ALL 23 WEAPONS + GEAR) ==================== */
@@ -1615,7 +1628,19 @@ window.AceStrikeGame = (function () {
     if (pl.hitmarkerTimer > 0) pl.hitmarkerTimer = Math.max(0, pl.hitmarkerTimer - dt);
     if (pl.knifeSwing > 0) pl.knifeSwing = Math.max(0, pl.knifeSwing - dt);
     if (knifeComboT > 0) { knifeComboT -= dt; if (knifeComboT <= 0) knifeCombo = 0; }
-    if (pl.inspectTimer > 0) pl.inspectTimer = Math.max(0, pl.inspectTimer - dt);
+    if (pl.inspectTimer > 0) {
+      pl.inspectTimer = Math.max(0, pl.inspectTimer - dt);
+      // Щелчки-акценты в середине длинного осмотра ножей (Бабочка/Керамбит/Кунай)
+      const iTot = pl.inspectTotal || 1.65;
+      if (iTot >= 5 && pl.inspectTimer > 0) {
+        const ph = 1 - pl.inspectTimer / iTot;
+        const mi = (ph >= 0.30 ? 1 : 0) + (ph >= 0.55 ? 1 : 0) + (ph >= 0.80 ? 1 : 0);
+        if (mi > (pl.inspectSfxPhase || 0)) {
+          pl.inspectSfxPhase = mi;
+          window.GameAudio.playKnifeTrick();
+        }
+      }
+    }
     // Weapon sway lag from look velocity + smooth ADS blend
     {
       const dYaw = ((pl.yaw - pl.lastYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -1953,7 +1978,7 @@ window.AceStrikeGame = (function () {
         const aType = fp.animType || 'kitchen';
         const pv = fp.pivot || [0.18, -0.17, -0.52];
         const equipP = pl.equipAnim > 0 ? Math.max(0, Math.min(1, 1 - pl.equipAnim / 0.55)) : 0;
-        const inspP = pl.inspectTimer > 0 ? Math.max(0, Math.min(1, 1 - pl.inspectTimer / 1.65)) : 0;
+        const inspP = pl.inspectTimer > 0 ? Math.max(0, Math.min(1, 1 - pl.inspectTimer / Math.max(0.1, pl.inspectTotal || 1.65))) : 0;
 
         let offX = bobX;
         let offY = -bobY + breathY - (pl.equipAnim > 0 ? Math.sin((1 - equipP) * Math.PI * 0.5) * 0.14 : 0);
@@ -2027,7 +2052,26 @@ window.AceStrikeGame = (function () {
             // БАБОЧКА: Genuine multi-part balisong aerial fan-out & reverse latch spin!
             offX -= s1 * 0.09; offY += s1 * 0.06; offZ -= s1 * 0.03;
             rotX += s2 * 0.22; rotY += s1 * 0.45; rotZ += Math.sin(t * Math.PI * 3) * 0.24;
-            if (isInspect) {
+            if (isInspect && (pl.inspectTotal || 0) >= 5) {
+              // === ДОЛГИЙ ОСМОТР 6.5с: веер -> подбросы -> ножницы рукоятей -> сборка ===
+              const ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+              const segB = (a, b) => ss((t - a) / (b - a));
+              const pulseB = (a, b) => Math.sin(Math.max(0, Math.min(1, (t - a) / (b - a))) * Math.PI);
+              const envP = pulseB(0.10, 0.90);
+              const fan = segB(0.02, 0.20) * (1 - segB(0.84, 0.99));
+              const toss = pulseB(0.24, 0.46) * 0.11 + pulseB(0.56, 0.78) * 0.09;
+              bOffY = toss; bOffZ = -toss * 0.35;
+              offY -= toss * 0.45;
+              h2Rz = -2.9 * fan + Math.sin(t * Math.PI * 6 + 1.3) * 0.55 * envP + Math.sin(t * Math.PI * 14) * 0.30 * pulseB(0.52, 0.82);
+              h2Ry = Math.sin(t * Math.PI * 4 + 0.7) * 0.60 * envP;
+              bRz = Math.sin(t * Math.PI * 6) * 1.15 * envP - Math.sin(t * Math.PI * 14 + 0.9) * 0.30 * pulseB(0.52, 0.82);
+              bRy = Math.sin(t * Math.PI * 4) * 0.70 * envP;
+              rotZ += Math.sin(t * Math.PI * 4) * 0.16 * envP;
+              rotY += Math.sin(t * Math.PI * 2) * 0.30 * Math.sin(t * Math.PI);
+              offHX += Math.sin(t * Math.PI * 2) * 0.02 * envP;
+              offHY -= pulseB(0.24, 0.78) * 0.045;
+              offHRz += Math.sin(t * Math.PI) * 0.22;
+            } else if (isInspect) {
               h2Rz = -Math.sin(t * Math.PI * 3) * 2.85;
               h2Ry = Math.sin(t * Math.PI * 2) * 0.55;
               bRz = Math.sin(t * Math.PI * 2) * Math.PI * 1.15;
@@ -2053,20 +2097,58 @@ window.AceStrikeGame = (function () {
               rotX -= (1 - t) * 0.45;
             }
           } else if (aType === 'karambit') {
-            // КЕРАМБИТ: Spins 720° right around the player's gloved index finger ring!
+            // КЕРАМБИТ: Spins right around the player's gloved index finger ring!
             offX -= s1 * 0.11; offY += s1 * 0.05; offZ -= s1 * 0.02;
             rotX -= s1 * 0.18; rotY += s1 * 0.48; rotZ += s2 * 0.18;
-            bRz = -(isInspect ? t * Math.PI * 4 : (1 - t) * Math.PI * 2);
-            bRy = s1 * 0.24;
+            if (isInspect && (pl.inspectTotal || 0) >= 5) {
+              // === ДОЛГИЙ ОСМОТР 6с: медленный оборот -> перекаты по пальцу -> флерри -> ловля ===
+              const ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+              const pulseK = (a, b) => Math.sin(Math.max(0, Math.min(1, (t - a) / (b - a))) * Math.PI);
+              const env = Math.sin(t * Math.PI);
+              const envP = pulseK(0.05, 0.95);
+              bRz = -ss(t) * Math.PI * 6; // 3 полных оборота вокруг кольца на пальце
+              bRy = Math.sin(t * Math.PI * 6) * 0.30 * envP;
+              bRx = Math.sin(t * Math.PI * 3) * 0.18 * envP;
+              offX += Math.cos(t * Math.PI * 6) * 0.013 * envP;
+              offY += Math.sin(t * Math.PI * 6) * 0.013 * envP;
+              rotY += Math.sin(t * Math.PI * 2) * 0.35 * env;
+              rotZ += pulseK(0.80, 1.0) * 0.35; // финальный щелчок-ловля
+              offHRz += env * 0.20;
+              offHY -= pulseK(0.15, 0.85) * 0.035;
+            } else {
+              bRz = -(isInspect ? t * Math.PI * 4 : (1 - t) * Math.PI * 2);
+              bRy = s1 * 0.24;
+            }
           } else if (aType === 'kunai') {
-            // КУНАЙ: Tosses cleanly into the air (+0.20Y), spins 720° mid-air & catches back in palm!
+            // КУНАЙ: Tosses into the air, spins mid-air & catches back in palm!
             offX -= s1 * 0.08; offY -= s1 * 0.04;
             rotX += s1 * 0.28; rotY += s1 * 0.36;
-            const arc = Math.sin(t * Math.PI);
-            bOffY = arc * (isInspect ? 0.21 : 0.13);
-            bOffZ = -arc * 0.06;
-            bRx = (isInspect ? t * Math.PI * 4 : t * Math.PI * 2);
-            bRz = arc * 0.32;
+            if (isInspect && (pl.inspectTotal || 0) >= 5) {
+              // === ДОЛГИЙ ОСМОТР 5.5с: два подброса с двойными сальто и ловлей ===
+              const ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+              const segU = (a, b) => ss((t - a) / (b - a));
+              const pulseU = (a, b) => Math.sin(Math.max(0, Math.min(1, (t - a) / (b - a))) * Math.PI);
+              const env = Math.sin(t * Math.PI);
+              const toss1 = pulseU(0.08, 0.42), toss2 = pulseU(0.52, 0.86);
+              const toss = toss1 + toss2;
+              bOffY = toss1 * 0.20 + toss2 * 0.25;
+              bOffZ = -toss * 0.05;
+              bRx = segU(0.08, 0.42) * Math.PI * 4 + segU(0.52, 0.86) * Math.PI * 4; // по 2 сальто за подброс
+              bRz = Math.sin(t * Math.PI * 4) * 0.30 * pulseU(0.05, 0.95);
+              bRy = Math.sin(t * Math.PI * 2) * 0.22 * env;
+              offY += toss * 0.03 - (pulseU(0.38, 0.50) + pulseU(0.82, 0.94)) * 0.035;
+              rotY += Math.sin(t * Math.PI * 2) * 0.28 * env;
+              rotX += pulseU(0.86, 1.0) * 0.30; // финальный поклон клинком
+              offHY += toss * 0.055;
+              offHX += toss * 0.04;
+              offHRz += env * 0.18;
+            } else {
+              const arc = Math.sin(t * Math.PI);
+              bOffY = arc * (isInspect ? 0.21 : 0.13);
+              bOffZ = -arc * 0.06;
+              bRx = (isInspect ? t * Math.PI * 4 : t * Math.PI * 2);
+              bRz = arc * 0.32;
+            }
           } else if (aType === 'mantis') {
             // МАНТИС: Lightning cyber scissor handle split + rapid glowing twin-prong whirl!
             offX -= s1 * 0.10; offY += s1 * 0.06;
@@ -2135,7 +2217,7 @@ window.AceStrikeGame = (function () {
 
         // 4. Draw articulated 2nd Handle (Butterfly / Mantis) around pivot
         if (fp.handle2Mesh) {
-          Mat4.fromTRS(matChild, pv[0], pv[1], pv[2], h2Rx, h2Ry, h2Rz, 1, 1, 1);
+          Mat4.fromTRS(matChild, pv[0] + bOffX, pv[1] + bOffY, pv[2] + bOffZ, h2Rx, h2Ry, h2Rz, 1, 1, 1);
           Mat4.multiply(matPart, matTemp, matChild);
           renderer.drawMesh(fp.handle2Mesh, matPart, fp.rainbow ? 2 : 0, fp.accent);
         }

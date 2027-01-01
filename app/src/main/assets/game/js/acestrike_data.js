@@ -251,19 +251,19 @@ window.AceStrikeData = (function () {
       id: 'knf_kunai', name: 'Кунай', animType: 'kunai',
       animLabel: 'Анимация: бросок и вращение', damage: 76, range: 3.5, speed: 0.38,
       rarity: 'epic', defaultFinish: 'azure_pulse', costCoins: 4200, costGems: 38,
-      desc: 'Стремительный кинжал ниндзя с кольцом для мгновенных вращений и выпадов.'
+      desc: 'Стремительный кинжал ниндзя с кольцом для мгновенных вращений и выпадов. Осмотр на F: два подброса с сальто и ловлей (5,5 сек).'
     },
     {
       id: 'knf_karambit', name: 'Керамбит', animType: 'karambit',
       animLabel: 'Анимация: хват и вращение', damage: 80, range: 3.45, speed: 0.39,
       rarity: 'legendary', defaultFinish: 'crimson_fade', costCoins: 4900, costGems: 48,
-      desc: 'Изогнутый коготь с кольцом под указательный палец и фирменным вращением.'
+      desc: 'Изогнутый коготь с кольцом под указательный палец и фирменным вращением. Осмотр на F: три оборота вокруг пальца (6 сек).'
     },
     {
       id: 'knf_butterfly', name: 'Бабочка', animType: 'butterfly',
       animLabel: 'Анимация: вращение и трюки', damage: 84, range: 3.5, speed: 0.37,
       rarity: 'legendary', defaultFinish: 'ice_crystal', costCoins: 5600, costGems: 55,
-      desc: 'Балисонг с двумя рукоятями — непрерывные трюки и кристальное лезвие.'
+      desc: 'Балисонг с двумя рукоятями — непрерывные трюки и кристальное лезвие. Осмотр на F: веер, подбросы и ножницы (6,5 сек).'
     },
     {
       id: 'knf_mantis', name: 'Мантис', animType: 'mantis',
