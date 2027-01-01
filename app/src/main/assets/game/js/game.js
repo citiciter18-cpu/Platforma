@@ -15,6 +15,7 @@
   const Minecraft = window.MinecraftGame;
   const Fishing = window.FishingGame;
   const Wizard = window.WizardGame;
+  const Workshop = window.WorkshopGame;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const LS_PERM_ID = 'dr_permanent_player_id_v1';
@@ -492,7 +493,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -511,7 +512,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
       if (Online) Online.syncNow();
@@ -531,7 +532,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
       UI.setMode('gorilla');
       Gorilla.start();
       if (Online) Online.syncNow();
@@ -551,7 +552,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
       UI.setMode('drive');
       Drive.start();
       if (Online) Online.syncNow();
@@ -571,7 +572,7 @@
       if (Drive) Drive.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
       UI.setMode('mmorpg');
       MMORPG.start();
       if (Online) Online.syncNow();
@@ -591,7 +592,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
       UI.setMode('acestrike');
       AceStrike.start();
       if (Online) Online.syncNow();
@@ -611,7 +612,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
       UI.setMode('minecraft');
       Minecraft.start();
       if (Online) Online.syncNow();
@@ -653,9 +654,31 @@
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
       if (Fishing) Fishing.stop();
+      if (Workshop) Workshop.stop();
       UI.setMode('wizard');
       Wizard.start();
       if (Online) Online.syncNow();
+      if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
+        window.AndroidBridge.onScreenChanged('PLAY');
+      }
+    },
+
+    enterWorkshop() {
+      if (!Workshop) {
+        UI.showToast('Модуль Мастерская не загрузился — обнови страницу!', 'violet');
+        return;
+      }
+      mode = 'workshop';
+      if (PS99) PS99.stop();
+      if (Gorilla) Gorilla.stop();
+      if (Drive) Drive.stop();
+      if (MMORPG) MMORPG.stop();
+      if (AceStrike) AceStrike.stop();
+      if (Minecraft) Minecraft.stop();
+      if (Fishing) Fishing.stop();
+      if (Wizard) Wizard.stop();
+      UI.setMode('workshop');
+      Workshop.start();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
       }
@@ -2390,6 +2413,8 @@
       Fishing.updateAndRender(dt, timeSec);
     } else if (mode === 'wizard' && Wizard) {
       Wizard.updateAndRender(dt, timeSec);
+    } else if (mode === 'workshop' && Workshop) {
+      Workshop.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(dt, timeSec);
@@ -2440,11 +2465,15 @@
         gameApi.returnToHub();
       } else if (mode === 'fishing') {
         if (Fishing && Fishing.handleBack()) return;
-        if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop();
+        if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop();
         gameApi.returnToHub();
       } else if (mode === 'wizard') {
         if (Wizard && Wizard.handleBack()) return;
         if (Wizard) Wizard.stop();
+        gameApi.returnToHub();
+      } else if (mode === 'workshop') {
+        if (Workshop && Workshop.handleBack()) return;
+        if (Workshop) Workshop.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -2588,6 +2617,14 @@
           showToast: UI.showToast,
           returnToHub: gameApi.returnToHub,
           openOnlineModal: gameApi.openOnlineModal
+        });
+      }
+      if (Workshop) {
+        Workshop.init({
+          getState: () => state,
+          getRenderer: () => renderer,
+          showToast: UI.showToast,
+          returnToHub: gameApi.returnToHub
         });
       }
       if (window.HudEditor) {
