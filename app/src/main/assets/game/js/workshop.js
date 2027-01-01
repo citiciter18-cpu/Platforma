@@ -11,7 +11,7 @@
   let hostApi = null, renderer = null, active = false;
   let built = null, podium = null; // built: [{asset, mesh, verts, tris}]
   let sel = 0, spin = true;
-  const cam = { yaw: 0.6, pitch: 0.32, dist: 5.4 };
+  const cam = { yaw: 0.6, pitch: 0.20, dist: 5.4 };
   const drag = { id: null, lx: 0, ly: 0 };
   const EL = {};
   const matI = Mat4.create(); if (Mat4.identity) Mat4.identity(matI);
@@ -48,7 +48,7 @@
     sel = clamp(i | 0, 0, built.length - 1);
     const b = built[sel];
     cam.dist = b.asset.dist;
-    cam.yaw = 0.6; cam.pitch = 0.32;
+    cam.yaw = 0.6; cam.pitch = 0.20;
     if (EL.name) EL.name.textContent = b.asset.icon + ' ' + b.asset.name;
     if (EL.desc) EL.desc.textContent = b.asset.desc;
     if (EL.meta) EL.meta.textContent = '📐 Треугольников: ' + Math.round(b.tris.length) + ' • Вершин: ' + Math.round(b.verts.length / 11);
@@ -95,12 +95,17 @@
   function renderScene(t) {
     if (!built || !podium) return;
     const b = built[sel];
-    const ty = b.asset.targetY + 0.25;
+    // Портретный экран телефона уже горизонтально — отъезжаем дальше, модель целиком в кадре и ниже карточки
+    const cw = (renderer.canvas && renderer.canvas.clientWidth) || root.innerWidth || 800;
+    const chh = (renderer.canvas && renderer.canvas.clientHeight) || root.innerHeight || 600;
+    const aspect = cw / Math.max(1, chh);
+    const dist = cam.dist * clamp(1.30 / aspect, 1.0, 1.9);
+    const ty = b.asset.targetY + 0.25 + (aspect < 0.85 ? 0.45 : 0.15);
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const eye = [
-      Math.sin(cam.yaw) * cp * cam.dist,
-      ty + sp * cam.dist,
-      Math.cos(cam.yaw) * cp * cam.dist
+      Math.sin(cam.yaw) * cp * dist,
+      ty + sp * dist,
+      Math.cos(cam.yaw) * cp * dist
     ];
     renderer.beginFrame(eye, [0, ty, 0], t);
     renderer.drawMesh(podium.mesh, matI);
