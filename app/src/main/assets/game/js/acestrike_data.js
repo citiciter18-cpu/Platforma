@@ -224,7 +224,8 @@ window.AceStrikeData = (function () {
     { id: 'hyper_plasma', name: 'Гипер Плазма', rarity: 'mythic', body: '#232A33', trim: '#33465C', accent: '#8A93A0', neon: false, rainbow: false, costCoins: 0, costGems: 85 },
     { id: 'urban_camo', name: 'Городской Камуфляж', rarity: 'epic', body: '#5A5E63', trim: '#23262A', accent: '#8A8F96', neon: false, rainbow: false, costCoins: 3200, costGems: 24 },
     { id: 'forest_hunter', name: 'Лесной Охотник', rarity: 'rare', body: '#4A5238', trim: '#2E3325', accent: '#8A7A52', neon: false, rainbow: false, costCoins: 1800, costGems: 0 },
-    { id: 'vintage_brass', name: 'Старая Латунь', rarity: 'legendary', body: '#8A6D3B', trim: '#5C4A28', accent: '#C9A45C', neon: false, rainbow: false, costCoins: 6500, costGems: 52 }
+    { id: 'vintage_brass', name: 'Старая Латунь', rarity: 'legendary', body: '#8A6D3B', trim: '#5C4A28', accent: '#C9A45C', neon: false, rainbow: false, costCoins: 6500, costGems: 52 },
+    { id: 'awp_dragon_lore', name: 'Dragon Lore', rarity: 'mythic', body: '#A67C2E', trim: '#5C4A28', accent: '#E8C86A', neon: false, rainbow: false, costCoins: 0, costGems: 150 }
   ];
 
   /* ==================== 7 KINDS OF KNIVES (MATCHING SCREENSHOTS 1 & 2) ==================== */
@@ -551,6 +552,7 @@ window.AceStrikeData = (function () {
         { type: 'skin', weaponId: 'awp', skinId: 'gold_dragon', weight: 13, rarity: 'legendary' },
         { type: 'skin', weaponId: 'glauncher', skinId: 'crimson_fury', weight: 12, rarity: 'legendary' },
         { type: 'skin', weaponId: 'm4a4', skinId: 'hyper_plasma', weight: 10, rarity: 'mythic' },
+        { type: 'skin', weaponId: 'awp', skinId: 'awp_dragon_lore', weight: 5, rarity: 'mythic' },
         { type: 'knife', knifeId: 'knf_butterfly', finishId: 'ice_crystal', weight: 11, rarity: 'legendary' },
         { type: 'knife', knifeId: 'knf_karambit', finishId: 'blood_ruby', weight: 10, rarity: 'legendary' },
         { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 8, rarity: 'mythic' },

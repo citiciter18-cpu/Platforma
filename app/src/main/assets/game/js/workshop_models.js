@@ -807,6 +807,11 @@ window.WorkshopModels = (function () {
       id: 'fp_butterfly', icon: '🗡️', name: 'Бабочка в руках',
       desc: 'Бабочка от первого лица: руки в радужных перчатках и балисонг с двумя рукоятями. Осмотр — веер, подбросы клинка и ножницы рукоятей (6,5 сек), — потом нож остаётся в руке. Кнопка «Осмотр» повторяет трюки, тяга по экрану осматривает вокруг.',
       targetY: 0, dist: 5.4, fpKnife: 'knf_butterfly', fpFinish: 'ice_crystal', fpGlove: 'glv_hyper_prism', fpDur: 6.5, build: buildPodium
+    },
+    {
+      id: 'fp_awp_dragon', icon: '🐉', name: 'АВМ Dragon Lore',
+      desc: 'AWP Dragon Lore от первого лица: золотой дракон выгравирован вдоль ствольной коробки, кольца на стволе и прицеле, руки в золотых перчатках. Осмотр разворачивает винтовку — сначала драконья сторона, потом правая (6 сек), — а потом АВМ остаётся в руках. Кнопка «Осмотр» повторяет показ, тяга по экрану осматривает вокруг.',
+      targetY: 0, dist: 5.4, fpWeapon: 'awp', fpSkin: 'awp_dragon_lore', fpGlove: 'glv_gold', fpDur: 6.0, build: buildPodium
     }
   ];
 
