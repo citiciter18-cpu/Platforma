@@ -271,6 +271,12 @@ window.AceStrikeData = (function () {
       animLabel: 'Анимация: быстрые движения', damage: 88, range: 3.6, speed: 0.34,
       rarity: 'mythic', defaultFinish: 'neon_plasma', costCoins: 0, costGems: 80,
       desc: 'Футуристический раздвоенный кибер-балисонг с молниеносными выпадами.'
+    },
+    {
+      id: 'knf_m9', name: 'M9 Байонет', animType: 'm9',
+      animLabel: 'Анимация: штыковой хват', damage: 80, range: 3.45, speed: 0.41,
+      rarity: 'mythic', defaultFinish: 'blue_gem', costCoins: 0, costGems: 120,
+      desc: 'Штык-нож M9 с пилой на обухе, гардой с крюком и глубоким синим клинком Blue Gem. В Мастерской — осмотр от первого лица (5 сек).'
     }
   ];
 
@@ -287,7 +293,8 @@ window.AceStrikeData = (function () {
     { id: 'blood_ruby', name: 'Кровавый Рубин', rarity: 'legendary', blade: '#6E2A24', blade2: '#4A1E18', handle: '#17181A', edge: '#B8523A', neon: false, rainbow: false, costCoins: 4200, costGems: 40 },
     { id: 'hyper_prism', name: 'Гипер Призма', rarity: 'mythic', blade: '#312E81', blade2: '#22D3EE', handle: '#090D16', edge: '#00F5FF', neon: false, rainbow: false, costCoins: 0, costGems: 75 },
     { id: 'damascus_old', name: 'Дамасская Сталь', rarity: 'legendary', blade: '#9AA3AD', blade2: '#5D6670', handle: '#2B2118', edge: '#C7CCD1', neon: false, rainbow: false, costCoins: 7200, costGems: 58 },
-    { id: 'midnight_obsidian', name: 'Полночный Обсидиан', rarity: 'epic', blade: '#23252B', blade2: '#141519', handle: '#0B0C0E', edge: '#4A4F57', neon: false, rainbow: false, costCoins: 3400, costGems: 26 }
+    { id: 'midnight_obsidian', name: 'Полночный Обсидиан', rarity: 'epic', blade: '#23252B', blade2: '#141519', handle: '#0B0C0E', edge: '#4A4F57', neon: false, rainbow: false, costCoins: 3400, costGems: 26 },
+    { id: 'blue_gem', name: 'Синий Гем', rarity: 'mythic', blade: '#1E40AF', blade2: '#3B82F6', handle: '#14181F', edge: '#BFDBFE', neon: false, rainbow: false, costCoins: 0, costGems: 90 }
   ];
 
   /* ==================== 4 CS2-STYLE TACTICAL GRENADES ==================== */
@@ -541,6 +548,7 @@ window.AceStrikeData = (function () {
         { type: 'knife', knifeId: 'knf_karambit', finishId: 'blood_ruby', weight: 9, rarity: 'legendary' },
         { type: 'knife', knifeId: 'knf_mantis', finishId: 'neon_plasma', weight: 8, rarity: 'legendary' },
         { type: 'knife', knifeId: 'knf_mantis', finishId: 'hyper_prism', weight: 5, rarity: 'mythic' },
+        { type: 'knife', knifeId: 'knf_m9', finishId: 'blue_gem', weight: 6, rarity: 'mythic' },
         { type: 'glove', gloveId: 'glv_gold', weight: 7, rarity: 'legendary' }
       ]
     },
