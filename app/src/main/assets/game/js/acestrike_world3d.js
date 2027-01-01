@@ -649,6 +649,12 @@ window.AceStrikeWorld3D = (function () {
     const c2a = lerpPt(0.76), c2b = lerpPt(0.84);
     mb.addCapsule(c1a[0], c1a[1], c1a[2], c1b[0], c1b[1], c1b[2], 0.052, 0.050, 10, glv.accent, glvEm, glvNe);
     mb.addCapsule(c2a[0], c2a[1], c2a[2], c2b[0], c2b[1], c2b[2], 0.048, 0.046, 10, glv.trim, glvEm * 0.4, glvNe);
+    // Мышца предплечья: мягкие эллипсоиды вместо идеальной трубы + третья полоса манжеты
+    const mA = lerpPt(0.30), mB = lerpPt(0.52);
+    mb.addSphere(mA[0], mA[1], mA[2], 0.068, 0.068, 0.068, 8, 10, sleeve);
+    mb.addSphere(mB[0], mB[1], mB[2], 0.056, 0.056, 0.056, 8, 10, sleeve);
+    const c3a = lerpPt(0.85), c3b = lerpPt(0.89);
+    mb.addCapsule(c3a[0], c3a[1], c3a[2], c3b[0], c3b[1], c3b[2], 0.0465, 0.0455, 10, glv.accent, glvEm, glvNe);
     // Smooth glove wrist transition into palm
     mb.addCapsule(wrX, wrY, wrZ, hx + 0.012, hy - 0.012, hz + 0.036, 0.044, 0.039, 9, glv.main);
 
@@ -659,6 +665,14 @@ window.AceStrikeWorld3D = (function () {
     // 4 neatly aligned raised armored knuckle studs matching finger spacing
     for (let k = 0; k < 4; k++) {
       mb.addSphere(hx + 0.012, hy + 0.026 - k * 0.018, hz - 0.030, 0.009, 0.009, 0.009, 6, 6, glv.accent, glvEm, glvNe);
+      // Бронепластина на каждой костяшке под шипом
+      mb.addBox(hx + 0.013, hy + 0.026 - k * 0.018, hz - 0.029, 0.021, 0.0145, 0.011, glv.trim, glvEm * 0.30, glvNe);
+    }
+    // Скульптурная ладонь: эллипсоид тыльной стороны поверх бокса + холм большого пальца + холмы пальцев
+    mb.addSphere(hx + 0.010, hy - 0.004, hz - 0.010, 0.037, 0.041, 0.043, 9, 11, glv.main);
+    mb.addSphere(hx - 0.020, hy + 0.004, hz + 0.018, 0.023, 0.029, 0.027, 8, 10, glv.trim);
+    for (let k = 0; k < 4; k++) {
+      mb.addSphere(hx + 0.004, hy + 0.026 - k * 0.018, hz - 0.018, 0.017, 0.0155, 0.017, 7, 9, glv.main);
     }
 
     // 5 Individually Sculpted Gloved Fingers aligned snugly to grip pose!
@@ -673,6 +687,13 @@ window.AceStrikeWorld3D = (function () {
         mb.addCapsule(hx + 0.008, fy, hz - 0.024, hx - 0.032, fy - 0.002, hz - 0.032, 0.012, 0.0105, 6, glv.main);
         mb.addCapsule(hx - 0.032, fy - 0.002, hz - 0.032, hx - 0.020, fy - 0.008, hz - 0.002, 0.0105, 0.009, 6, glv.trim);
       }
+      // Кончики согнутых пальцев и сустава указательного у кольца
+      for (let f = 1; f < 4; f++) {
+        const fy = hy + 0.026 - f * 0.018;
+        mb.addSphere(hx - 0.020, fy - 0.008, hz - 0.002, 0.0105, 0.010, 0.0105, 6, 8, glv.trim);
+        mb.addSphere(hx - 0.032, fy - 0.002, hz - 0.032, 0.012, 0.011, 0.012, 6, 8, glv.main);
+      }
+      mb.addSphere(hx - 0.006, ry - 0.006, rz - 0.020, 0.011, 0.0105, 0.011, 6, 8, glv.trim);
       // Thumb bracing upper-left curve of the handle
       mb.addCapsule(hx - 0.016, hy + 0.016, hz + 0.018, hx - 0.038, hy + 0.034, hz - 0.016, 0.0135, 0.011, 6, glv.trim);
     } else if (gripMode === 'knife') {
@@ -682,6 +703,13 @@ window.AceStrikeWorld3D = (function () {
         mb.addCapsule(hx + 0.010, fy, hz - 0.024, hx - 0.034, fy + 0.002, hz - 0.026, 0.0125, 0.011, 7, glv.main);
         mb.addCapsule(hx - 0.034, fy + 0.002, hz - 0.026, hx - 0.022, fy - 0.003, hz + 0.004, 0.011, 0.0095, 7, glv.trim);
       }
+      // Кончики и суставы пальцев — округлые торцы вместо плоских срезов капсул
+      for (let f = 0; f < 4; f++) {
+        const fy = hy + 0.026 - f * 0.018;
+        mb.addSphere(hx - 0.022, fy - 0.003, hz + 0.004, 0.011, 0.0105, 0.011, 6, 8, glv.trim);
+        mb.addSphere(hx - 0.034, fy + 0.002, hz - 0.026, 0.0125, 0.0115, 0.0125, 6, 8, glv.main);
+      }
+      mb.addSphere(hx - 0.032, hy + 0.040, hz - 0.014, 0.0115, 0.0105, 0.0115, 6, 8, glv.trim);
       // Thumb resting firmly along the bolster/upper handle side
       mb.addCapsule(hx - 0.014, hy + 0.018, hz + 0.022, hx - 0.032, hy + 0.040, hz - 0.014, 0.0135, 0.011, 7, glv.trim);
     } else if (gripMode === 'he' || gripMode === 'flash' || gripMode === 'smoke' || gripMode === 'molotov') {
@@ -720,6 +748,12 @@ window.AceStrikeWorld3D = (function () {
     const c2a = lerpPt(0.76), c2b = lerpPt(0.84);
     mb.addCapsule(c1a[0], c1a[1], c1a[2], c1b[0], c1b[1], c1b[2], 0.051, 0.049, 10, glv.accent, glvEm, glvNe);
     mb.addCapsule(c2a[0], c2a[1], c2a[2], c2b[0], c2b[1], c2b[2], 0.047, 0.045, 10, glv.trim, glvEm * 0.4, glvNe);
+    // Мышца предплечья и третья полоса манжеты
+    const lmA = lerpPt(0.32), lmB = lerpPt(0.54);
+    mb.addSphere(lmA[0], lmA[1], lmA[2], 0.066, 0.066, 0.066, 8, 10, sleeve);
+    mb.addSphere(lmB[0], lmB[1], lmB[2], 0.055, 0.055, 0.055, 8, 10, sleeve);
+    const lc3a = lerpPt(0.85), lc3b = lerpPt(0.89);
+    mb.addCapsule(lc3a[0], lc3a[1], lc3a[2], lc3b[0], lc3b[1], lc3b[2], 0.0455, 0.0445, 10, glv.accent, glvEm, glvNe);
     mb.addCapsule(wrX, wrY, wrZ, hx - 0.010, hy - 0.010, hz + 0.034, 0.043, 0.038, 9, glv.main);
 
     // Gloved left palm & neatly aligned armored knuckle plate
@@ -727,7 +761,11 @@ window.AceStrikeWorld3D = (function () {
     mb.addBox(hx - 0.012, hy + 0.002, hz - 0.016, 0.054, 0.056, 0.022, glv.trim, glvEm * 0.35, glvNe);
     for (let k = 0; k < 4; k++) {
       mb.addSphere(hx - 0.010, hy + 0.024 - k * 0.017, hz - 0.028, 0.0085, 0.0085, 0.0085, 6, 6, glv.accent, glvEm, glvNe);
+      mb.addBox(hx - 0.011, hy + 0.024 - k * 0.017, hz - 0.027, 0.020, 0.0135, 0.010, glv.trim, glvEm * 0.30, glvNe);
     }
+    // Скульптурная тыльная сторона ладони и холм большого пальца
+    mb.addSphere(hx - 0.008, hy - 0.002, hz - 0.008, 0.035, 0.039, 0.041, 9, 11, glv.main);
+    mb.addSphere(hx + 0.018, hy + 0.004, hz + 0.016, 0.021, 0.027, 0.025, 8, 10, glv.trim);
 
     if (pose === 'lighter') {
       // Fingers cupping open metal lighter
@@ -742,6 +780,12 @@ window.AceStrikeWorld3D = (function () {
         const fy = hy + 0.022 - f * 0.016;
         mb.addCapsule(hx + 0.006, fy, hz - 0.026, hx + 0.036, fy + 0.006, hz - 0.060, 0.0115, 0.0095, 6, glv.main);
         mb.addCapsule(hx + 0.036, fy + 0.006, hz - 0.060, hx + 0.046, fy - 0.004, hz - 0.078, 0.0095, 0.008, 6, glv.trim);
+      }
+      // Кончики пальцев «страховки» и их суставы — округлые торцы
+      for (let f = 0; f < 4; f++) {
+        const fy = hy + 0.022 - f * 0.016;
+        mb.addSphere(hx + 0.046, fy - 0.004, hz - 0.078, 0.0095, 0.009, 0.0095, 6, 8, glv.trim);
+        mb.addSphere(hx + 0.036, fy + 0.006, hz - 0.060, 0.011, 0.010, 0.011, 6, 8, glv.main);
       }
       mb.addCapsule(hx + 0.022, hy + 0.020, hz - 0.010, hx + 0.046, hy + 0.036, hz - 0.042, 0.013, 0.0105, 6, glv.trim);
     } else {
