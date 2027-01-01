@@ -109,7 +109,16 @@
     ];
     renderer.beginFrame(eye, [0, ty, 0], t);
     renderer.drawMesh(podium.mesh, matI);
-    Mat4.fromTRS(matAsset, 0, 0.25, 0, 0, 0, 0, 1, 1, 1);
+    // Лёгкое дыхание у живых моделей: тело чуть расширяется и приподнимается
+    let scX = 1, scY = 1, bobY = 0;
+    if (b.asset.anim === 'breathe') {
+      const br = Math.sin(t * 2.1);
+      scY = 1 + 0.020 * br; scX = 1 - 0.011 * br; bobY = 0.014 * Math.max(0, br);
+    } else if (b.asset.anim === 'breatheSlow') {
+      const br = Math.sin(t * 1.15);
+      scY = 1 + 0.015 * br; scX = 1 - 0.008 * br; bobY = 0.009 * Math.max(0, br);
+    }
+    Mat4.fromTRS(matAsset, 0, 0.25 + bobY, 0, 0, 0, 0, scX, scY, scX);
     renderer.drawMesh(b.mesh, matAsset);
     renderer.endFrame();
   }
