@@ -149,11 +149,11 @@
         const segW = (a2, b2) => ssW((tt - a2) / (b2 - a2));
         const pulseW = (a2, b2) => Math.sin(clamp((tt - a2) / (b2 - a2), 0, 1) * Math.PI);
         const envW = Math.sin(tt * Math.PI);
-        rotY = 1.30 * segW(0.02, 0.25) * (1 - segW(0.62, 0.85)) - 0.55 * segW(0.62, 0.85) * (1 - segW(0.88, 1.0));
+        rotY = 0.85 * segW(0.02, 0.25) * (1 - segW(0.62, 0.85)) - 0.35 * segW(0.62, 0.85) * (1 - segW(0.88, 1.0));
         rotY += Math.sin(tt * Math.PI * 2) * 0.10 * envW;
         rotZ = 0.28 * envW - 0.35 * pulseW(0.60, 0.88);
         rotX = 0.16 * envW - 0.18 * pulseW(0.58, 0.86);
-        offY += envW * 0.055; offZ += envW * 0.10; offX -= envW * 0.04;
+        offY += envW * 0.040; offZ -= envW * 0.06; offX += envW * 0.03; // компактно: чуть дальше и правее, экран свободен
       } else {
         rotY += Math.sin(t * 0.9) * 0.035;
         rotX += Math.sin(t * 1.3) * 0.015;
@@ -199,6 +199,19 @@
         rotZ += pulse(0.80, 1.0) * 0.35;
         offHRz += env * 0.20;
         offHY -= pulse(0.15, 0.85) * 0.035;
+      } else if (fp.animType === 'm9') {
+        // M9 Байонет: плоскость <-> кромка, два оборота вокруг хвата, подброс в середине
+        const envP = pulse(0.05, 0.95);
+        bRz = ss(tt) * Math.PI * 4;
+        bRy = Math.sin(tt * Math.PI * 2) * 0.85 * envP;
+        bRx = Math.sin(tt * Math.PI * 4) * 0.20 * envP;
+        const tossM = pulse(0.42, 0.68);
+        bOffY = tossM * 0.13; bOffZ = -tossM * 0.04;
+        offY -= tossM * 0.04;
+        rotY += Math.sin(tt * Math.PI * 2) * 0.30 * env;
+        rotX += pulse(0.70, 0.92) * 0.25;
+        offHRz += env * 0.18;
+        offHY -= pulse(0.10, 0.90) * 0.03;
       } else { // kunai
         const toss1 = pulse(0.08, 0.42), toss2 = pulse(0.52, 0.86);
         const toss = toss1 + toss2;

@@ -756,7 +756,7 @@ window.AceStrikeGame = (function () {
   function triggerInspect() {
     if (!pl.alive || matchPaused || matchEnded) return;
     const wasInspecting = pl.inspectTimer > 0;
-    let dur = 1.15;
+    let dur = 0.85; // оружие: быстрый и компактный осмотр, экран не загораживает
     let knifeName = '';
     if (pl.slot === 'knife') {
       const knf = Data.getKnifeById(getAsState().equippedKnife);
@@ -766,7 +766,7 @@ window.AceStrikeGame = (function () {
       dur = at === 'butterfly' ? 6.5 : at === 'karambit' ? 6.0 : at === 'kunai' ? 5.5 : 1.65;
     } else if (getActiveWeaponId() === 'awp' && getWeaponSkinFor('awp') === 'awp_dragon_lore') {
       // 🐉 AWP Dragon Lore: долгий кинематографичный осмотр на 6 сек
-      dur = 6.0;
+      dur = 1.5;
       knifeName = 'AWP Dragon Lore';
     }
     pl.inspectTimer = dur;
@@ -775,7 +775,7 @@ window.AceStrikeGame = (function () {
     pl.ads = false;
     if (pl.slot === 'knife') window.GameAudio.playKnifeTrick();
     else window.GameAudio.playClick();
-    if (!wasInspecting && dur >= 5 && hostApi) hostApi.showToast(`Осмотр: ${knifeName} — ${String(dur).replace('.', ',')} сек трюков!`, 'gold');
+    if (!wasInspecting && (dur >= 5 || knifeName === 'AWP Dragon Lore') && hostApi) hostApi.showToast(`Осмотр: ${knifeName} — ${String(dur).replace('.', ',')} сек`, 'gold');
   }
 
   /* ==================== IN-MATCH WEAPON BUY MENU (ALL 23 WEAPONS + GEAR) ==================== */
@@ -2270,25 +2270,22 @@ window.AceStrikeGame = (function () {
             offY += tp * 0.14; offZ -= tp * 0.26; rotX -= tp * 0.95;
           }
           if (pl.inspectTimer > 0) {
-            const ip = Math.sin((1 - pl.inspectTimer / 1.15) * Math.PI);
-            offX -= ip * 0.09; rotY += ip * 0.72; rotZ += ip * 0.28;
+            const ip = Math.sin((1 - pl.inspectTimer / Math.max(0.1, pl.inspectTotal || 0.85)) * Math.PI);
+            offX -= ip * 0.045; rotY += ip * 0.36; rotZ += ip * 0.14;
           }
         } else if (pl.inspectTimer > 0) {
-          const iTotW = Math.max(0.1, pl.inspectTotal || 1.15);
+          // Быстрый компактный осмотр: оружие остаётся справа внизу и не закрывает центр экрана
+          const iTotW = Math.max(0.1, pl.inspectTotal || 0.85);
           const ipP = 1 - pl.inspectTimer / iTotW;
           const ip = Math.sin(ipP * Math.PI);
-          if (iTotW >= 5 && getActiveWeaponId() === 'awp' && getWeaponSkinFor('awp') === 'awp_dragon_lore') {
-            // 🐉 Dragon Lore: медленный разворот — драконья сторона к камере, потом правая
-            const ssW = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-            const segW = (a2, b2) => ssW((ipP - a2) / (b2 - a2));
-            const pulseW = (a2, b2) => Math.sin(Math.max(0, Math.min(1, (ipP - a2) / (b2 - a2))) * Math.PI);
-            rotY += 1.30 * segW(0.02, 0.25) * (1 - segW(0.62, 0.85)) - 0.55 * segW(0.62, 0.85) * (1 - segW(0.88, 1.0));
-            rotY += Math.sin(ipP * Math.PI * 2) * 0.12 * ip;
-            rotZ += 0.28 * ip - 0.35 * pulseW(0.60, 0.88);
-            rotX += 0.16 * ip - 0.18 * pulseW(0.58, 0.86);
-            offX -= ip * 0.05; offY += ip * 0.055; offZ += ip * 0.10;
+          if (getActiveWeaponId() === 'awp' && getWeaponSkinFor('awp') === 'awp_dragon_lore' && iTotW > 1.2) {
+            // 🐉 Dragon Lore: короткий беглый разворот, дракон мелькает сбоку, экран свободен
+            rotY += Math.sin(ipP * Math.PI * 2) * 0.30 * ip;
+            rotZ += 0.10 * ip;
+            rotX += 0.06 * ip;
+            offX += ip * 0.05; offY -= ip * 0.035; offZ -= ip * 0.04;
           } else {
-            offX -= ip * 0.08; offY += ip * 0.04; rotY += ip * 0.68; rotZ -= ip * 0.22; rotX += ip * 0.20;
+            offX -= ip * 0.04; offY += ip * 0.02; rotY += ip * 0.34; rotZ -= ip * 0.10; rotX += ip * 0.10;
           }
         }
 
