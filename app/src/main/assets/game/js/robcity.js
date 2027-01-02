@@ -20,7 +20,7 @@
   const BOUNDS = LAYOUT ? LAYOUT.bounds : 88;
   const PLOTS = LAYOUT ? LAYOUT.plots : [{ x: 76, z: 76 }];
   const CAR_TYPES = (World && World.CAR_TYPES) || {};
-  const CAR_COLORS = ['#EF4444', '#3B82F6', '#22C55E', '#F59E0B', '#A855F7', '#EC4899', '#EAB308', '#14B8A6'];
+  const CAR_COLORS = ['#FF3B30', '#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#FFD60A', '#00C7BE', '#FF6B00', '#FF2E88'];
   const HOUSE_COST = [200, 500, 1100];
   const TURRET_COST = [350, 700];
   const WALL_COST = 400;
@@ -73,11 +73,11 @@
     built = {
       city: World.buildCity(renderer),
       getCarMesh,
-      heroPlayer: World.buildHero(renderer, { shirt: '#2563EB', pants: '#1F2937', acc: '#FACC15' }),
-      heroRival: World.buildHero(renderer, { shirt: '#DC2626', pants: '#111827', acc: '#F87171' }),
-      heroOwn: World.buildHero(renderer, { shirt: '#16A34A', pants: '#14532D', acc: '#4ADE80' }),
-      heroRaider: World.buildHero(renderer, { shirt: '#7C3AED', pants: '#2E1065', acc: '#C4B5FD' }),
-      heroRemote: World.buildHero(renderer, { shirt: '#F97316', pants: '#374151', acc: '#FDBA74' }),
+      heroPlayer: World.buildHero(renderer, { shirt: '#2563EB', pants: '#1F2937', acc: '#FACC15', hair: '#2A1A12' }),
+      heroRival: World.buildHero(renderer, { shirt: '#DC2626', pants: '#111827', acc: '#F87171', hair: '#0F0F0F' }),
+      heroOwn: World.buildHero(renderer, { shirt: '#16A34A', pants: '#14532D', acc: '#4ADE80', hair: '#3B2F2F' }),
+      heroRaider: World.buildHero(renderer, { shirt: '#7C3AED', pants: '#2E1065', acc: '#C4B5FD', hair: '#C7CEDA' }),
+      heroRemote: World.buildHero(renderer, { shirt: '#F97316', pants: '#374151', acc: '#FDBA74', hair: '#5A3A1A' }),
       house1: World.buildHouse(renderer, 1),
       house2: World.buildHouse(renderer, 2),
       house3: World.buildHouse(renderer, 3),
@@ -116,7 +116,7 @@
     if (!renderer || !renderer.setAtmosphere) return;
     renderer.setAtmosphere({
       skyTop: '#4A90D9', skyGround: '#CFE8FF', fogColor: '#B9D6F2',
-      sunColor: '#FFF3D6', sunI: 1.05, exposure: 1.06, saturation: 1.08,
+      sunColor: '#FFF3D6', sunI: 1.08, exposure: 1.12, saturation: 1.24,
       fogNear: 45, fogFar: 175, sunDir: [0.4, 0.8, 0.35]
     });
   }
@@ -178,7 +178,7 @@
     return found;
   }
   function spawnGuard(kind, plotIdx, x, z) {
-    const g = { kind, plotIdx, x, z, yaw: rand(0, 6.28), hp: 100, stride: rand(0, 6), tx: x, tz: z, fireCd: rand(0.4, 1.2), retargetT: rand(1, 3), remoteId: null };
+    const g = { kind, plotIdx, x, z, yaw: rand(0, 6.28), hp: 100, stride: rand(0, 6), tx: x, tz: z, fireCd: rand(0.4, 1.2), retargetT: rand(1, 3), remoteId: null, speedK: 0, crouchK: 0, phase: rand(0, 6.28) };
     guards.push(g);
     return g;
   }
@@ -223,8 +223,10 @@
     const R = { x: Math.cos(camYaw), z: -Math.sin(camYaw) };
     let mvx = F.x * ax.z + R.x * ax.x;
     let mvz = F.z * ax.z + R.z * ax.x;
-    const sprint = keys.ShiftLeft || keys.ShiftRight;
-    const sp = sprint ? 10.5 : 7;
+    const crouchTarget = (player.crouchT || keys.ControlLeft || keys.ControlRight) ? 1 : 0;
+    player.crouchK = lerp(player.crouchK || 0, crouchTarget, Math.min(1, dt * 9));
+    const sprint = (keys.ShiftLeft || keys.ShiftRight) && player.crouchK < 0.3;
+    const sp = (sprint ? 10.5 : 7) * (1 - 0.55 * player.crouchK);
     const moving = Math.hypot(mvx, mvz) > 0.05;
     if (moving) {
       const L = Math.hypot(mvx, mvz) || 1;
@@ -234,6 +236,9 @@
       if (!firingNow()) player.yaw = yawTo(mvx, mvz);
     }
     if (firingNow()) player.yaw = camYaw;
+    const targetSpeedK = moving ? (sprint ? 1 : 0.55) * (1 - 0.35 * player.crouchK) : 0;
+    player.speedK = lerp(player.speedK || 0, targetSpeedK, Math.min(1, dt * 8));
+    player.aimK = lerp(player.aimK || 0, firingNow() ? 1 : 0, Math.min(1, dt * 10));
     pushOutColliders(player, 0.55);
     clampWorld(player);
     // Толкание от машин
@@ -516,6 +521,7 @@
     for (const g of guards) {
       if (g.dead) continue;
       g.fireCd -= dt; g.retargetT -= dt;
+      g.speedK = lerp(g.speedK || 0, 0, Math.min(1, dt * 3));
       let enemy = null, enemyKind = null;
       if (g.kind === 'rival') {
         if (dist2(g.x, g.z, player.x, player.z) < 400) { enemy = player; enemyKind = 'player'; }
@@ -544,6 +550,7 @@
       if (d > 0.6) {
         g.x += (dx / d) * 2.3 * dt; g.z += (dz / d) * 2.3 * dt;
         g.yaw = yawTo(dx, dz); g.stride += dt * 4;
+        g.speedK = lerp(g.speedK || 0, 0.45, Math.min(1, dt * 6));
       }
     }
   }
@@ -603,6 +610,8 @@
       g.z += ((v.z - g.z) / d) * 4.2 * dt;
       g.yaw = yawTo(v.x - g.x, v.z - g.z);
       g.stride += dt * 7;
+      g.speedK = lerp(g.speedK || 0, 0.85, Math.min(1, dt * 6));
+      g.crouchK = lerp(g.crouchK || 0, 0, Math.min(1, dt * 5));
       // Турели/стражи бьют по рейдеру; рейдер отстреливается по своим стражам
       g.fireCd -= dt;
       let target = null, bd = 20 * 20;
@@ -612,6 +621,7 @@
         spawnBullet('raider', g.x, 1.45, g.z, yawTo(target.x - g.x, target.z - g.z), 55, 9);
       }
     } else {
+      g.crouchK = lerp(g.crouchK || 0, 1, Math.min(1, dt * 5));
       g.channelT = (g.channelT || 0) + dt;
       if (g.channelT >= 2.5) {
         const stolen = Math.min(save.vault, 60 + Math.floor(save.vault * 0.25));
@@ -834,8 +844,12 @@
     stepIncome(dt);
     // Сглаживание удалённых игроков
     for (const r of remotes) {
+      const ox = r.sx, oz = r.sz;
       r.sx = lerp(r.sx, r.x, Math.min(1, dt * 6));
       r.sz = lerp(r.sz, r.z, Math.min(1, dt * 6));
+      const movedR = Math.hypot(r.sx - ox, r.sz - oz);
+      r.stride = (r.stride || 0) + movedR * 1.5;
+      r.speedK = clamp(movedR / Math.max(dt, 0.001) / 8, 0, 1);
     }
     remoteT -= dt;
     if (remoteT <= 0) { remoteT = 0.9; refreshRemotes(); }
@@ -856,18 +870,36 @@
   let ownGuardRespawnT = 0;
 
   /* ==================== РЕНДЕР ==================== */
-  function drawHeroRig(rig, x, z, yaw, stride, aiming) {
-    const swing = Math.sin(stride);
-    Mat4.fromTRS(matBody, x, 0, z, 0, yaw, 0, 1, 1, 1);
+  function drawHeroRig(rig, x, z, yaw, anim) {
+    const a = anim || {};
+    const stride = a.stride || 0;
+    const speedK = clamp(a.speedK || 0, 0, 1);
+    const aimK = clamp(a.aimK || 0, 0, 1);
+    const crouchK = clamp(a.crouchK || 0, 0, 1);
+    const phase = a.phase || 0;
+    const sw = Math.sin(stride);
+    const bob = Math.abs(Math.sin(stride)) * 0.075 * speedK + Math.sin(visT * 1.7 + phase) * 0.014 * (1 - speedK) * (1 - crouchK);
+    const bodyY = bob - 0.44 * crouchK;
+    const pitch = -0.20 * speedK * (1 - crouchK * 0.5) - 0.34 * crouchK - 0.05 * aimK;
+    const roll = sw * 0.045 * speedK * (1 - crouchK);
+    Mat4.fromTRS(matBody, x, bodyY, z, pitch, yaw, roll, 1, 1, 1);
     const part = (mesh, ox, oy, oz, rx, ry, rz) => {
       Mat4.fromTRS(matChild, ox, oy, oz, rx, ry, rz, 1, 1, 1);
       Mat4.multiply(matPart, matBody, matChild);
       renderer.drawMesh(mesh, matPart);
     };
-    part(rig.legL, -0.13, 0.98, 0, swing * 0.75, 0, 0);
-    part(rig.legR, 0.13, 0.98, 0, -swing * 0.75, 0, 0);
-    part(rig.armL, -0.32, 1.62, 0, -swing * 0.65, 0, 0);
-    part(rig.armR, 0.32, 1.62, 0, aiming ? 1.35 : swing * 0.65, 0, aiming ? 0 : 0);
+    const legAmp = 0.95 * speedK;
+    let legL = lerp(sw * legAmp, 0.95, crouchK);
+    let legR = lerp(-sw * legAmp, 0.5, crouchK);
+    if (speedK > 0.05) { const waddle = sw * 0.28 * crouchK; legL += waddle; legR -= waddle; }
+    let armL = lerp(-sw * 0.8 * speedK, 0.55, crouchK);
+    armL = lerp(armL, 0.95, aimK);
+    let armR = lerp(sw * 0.8 * speedK, 0.5, crouchK);
+    armR = lerp(armR, 1.35, aimK);
+    part(rig.legL, -0.13, 1.0, 0, legL, 0, 0);
+    part(rig.legR, 0.13, 1.0, 0, legR, 0, 0);
+    part(rig.armL, -0.33, 1.66, 0, armL, 0, 0.5 * aimK);
+    part(rig.armR, 0.33, 1.66, 0, armR, 0, -0.12 * aimK);
     renderer.drawMesh(rig.body, matBody);
   }
   function drawHpBar(x, z, y, frac) {
@@ -957,7 +989,7 @@
         Mat4.fromTRS(matChild, r.sx, 0, r.sz, 0, r.yaw, 0, 1, 1, 1);
         renderer.drawMesh(built.getCarMesh(r.carType, r.carType === 'police' ? r.color : r.color), matChild);
       } else {
-        drawHeroRig(built.heroRemote, r.sx, r.sz, r.yaw, visT * 3 + r.id.length, false);
+        drawHeroRig(built.heroRemote, r.sx, r.sz, r.yaw, { stride: r.stride || 0, speedK: r.speedK || 0, phase: r.id.length });
       }
     }
     // Герои: стражники и рейдер
@@ -967,12 +999,12 @@
       const aiming = (g.kind === 'rival' && dist2(g.x, g.z, player.x, player.z) < 400) ||
         (g.kind === 'raider' && guards.some(o => o.kind === 'own' && !o.dead && dist2(g.x, g.z, o.x, o.z) < 400)) ||
         (g.kind === 'own' && guards.some(o => o.kind === 'raider' && !o.dead && dist2(g.x, g.z, o.x, o.z) < 900));
-      drawHeroRig(rig, g.x, g.z, g.yaw, g.stride, aiming);
+      drawHeroRig(rig, g.x, g.z, g.yaw, { stride: g.stride, speedK: g.speedK || 0, aimK: aiming ? 1 : 0, crouchK: g.crouchK || 0, phase: g.phase || 0 });
       if (g.hp < 100) drawHpBar(g.x, g.z, 2.35, g.hp / 100);
     }
     // Игрок
     if (player.mode === 'foot' && !dead) {
-      drawHeroRig(built.heroPlayer, player.x, player.z, player.yaw, player.stride, firingNow());
+      drawHeroRig(built.heroPlayer, player.x, player.z, player.yaw, { stride: player.stride, speedK: player.speedK || 0, aimK: player.aimK || 0, crouchK: player.crouchK || 0, phase: 0 });
     }
     // Пули
     for (const b of bullets) {
@@ -990,7 +1022,8 @@
     '🏠 Кнопка «База» — строй дом, турели и гараж',
     '💰 Доход поселения падает в сейф — забери у него',
     '🎯 Сейфы чужих поселений видны по красным маркерам — рейди их!',
-    '🚔 Уходи от полиции: розыск гаснет, если тебя не видят'
+    '🚔 Уходи от полиции: розыск гаснет, если тебя не видят',
+    '🦆 [C] — присесть: идёшь медленнее, но ниже и скрытнее'
   ];
   let hudCache = {};
   function setText(el, key, val) { if (el && hudCache[key] !== val) { hudCache[key] = val; el.textContent = val; } }
@@ -1017,7 +1050,8 @@
     } else if (player.mode === 'foot') {
       let nearCar = false;
       for (const c of cars) if (c.driver !== 'police' && !c.disabled && dist2(player.x, player.z, c.x, c.z) < 20) { nearCar = true; break; }
-      if (nearCar) prompt = '[F] Сесть в машину';
+      if ((player.crouchK || 0) > 0.5) prompt = '🦆 Присед включён [C] — встать';
+      else if (nearCar) prompt = '[F] Сесть в машину • [C] Присесть';
       else if (Math.hypot(player.x - LAYOUT.garage.pointX, player.z - LAYOUT.garage.pointZ) < 8) prompt = 'Гараж: [B] База — машины и постройки';
     } else {
       prompt = '[F] Выйти из машины • Пробел — ручник';
@@ -1063,6 +1097,7 @@
       toast('🏠 Ты очнулся дома. Штраф $' + fine, 'cyan');
     });
     bind('btnRcEnter', () => interact());
+    bind('btnRcCrouch', () => { if (player && player.mode === 'foot') player.crouchT = !player.crouchT; });
     const fb = $('btnRcFire');
     if (fb) {
       fb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fireHeld = true; });
@@ -1133,6 +1168,7 @@
       keys[e.code] = true;
       if (e.repeat) return;
       if (e.code === 'KeyF') interact();
+      else if (e.code === 'KeyC') { if (player && player.mode === 'foot') player.crouchT = !player.crouchT; }
       else if (e.code === 'KeyB') { sfx('playClick'); setPanel(!panelOpen); }
       else if (e.code === 'KeyP') setPaused(!paused);
       else if (e.code === 'Escape') {
@@ -1166,7 +1202,7 @@
     if (EL.screen) EL.screen.classList.remove('hidden');
     ensureBuilt();
     applyAtmosphere();
-    player = { x: 3, z: 20, yaw: 0, hp: 100, mode: 'foot', car: null, stride: 0 };
+    player = { x: 3, z: 20, yaw: 0, hp: 100, mode: 'foot', car: null, stride: 0, crouchT: false, crouchK: 0, speedK: 0, aimK: 0 };
     camYaw = 0; camPitch = 0.42;
     wanted = 0; bustMeter = 0; decayT = 0; incomeT = 19; raiderT = 45; remoteT = 0;
     robProgress = 0; robTarget = null; fireCd = 0; fireHeld = false;
