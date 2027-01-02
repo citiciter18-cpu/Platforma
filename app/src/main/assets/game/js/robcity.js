@@ -53,6 +53,10 @@
   const joy = { id: null, dx: 0, dy: 0 };
   const camDrag = { id: null, sx: 0, sy: 0, lx: 0, ly: 0, t: 0, moved: 0 };
   const EL = {};
+  const SVG_PAUSE = '<svg class="rc-ic" viewBox="0 0 24 24"><use href="#rc-ic-pause"/></svg>';
+  const SVG_PLAY = '<svg class="rc-ic" viewBox="0 0 24 24"><use href="#rc-ic-play"/></svg>';
+  const SVG_CAR = '<svg class="rc-ic big" viewBox="0 0 24 24"><use href="#rc-ic-car"/></svg>';
+  const SVG_PERSON = '<svg class="rc-ic big" viewBox="0 0 24 24"><use href="#rc-ic-person"/></svg>';
   const matI = Mat4.create(); if (Mat4.identity) Mat4.identity(matI);
   const matChild = Mat4.create(), matBody = Mat4.create(), matPart = Mat4.create();
   let colliders = [];
@@ -201,7 +205,7 @@
     if (len > 1) { mx /= len; mz /= len; }
     return { x: mx, z: mz };
   }
-  function firingNow() { return fireHeld || !!keys.KeyJ; }
+  function firingNow() { return fireHeld || !!keys.KeyJ || (camDrag.id !== null && camDrag.moved < 14 && visT - camDrag.t > 0.15); }
   let fireHeld = false;
 
   function pushOutColliders(e, r) {
@@ -223,7 +227,14 @@
     const R = { x: Math.cos(camYaw), z: -Math.sin(camYaw) };
     let mvx = F.x * ax.z + R.x * ax.x;
     let mvz = F.z * ax.z + R.z * ax.x;
-    const crouchTarget = (player.crouchT || keys.ControlLeft || keys.ControlRight) ? 1 : 0;
+    if (!player.grounded) {
+      player.pvy = (player.pvy || 0) - 27 * dt;
+      player.py = (player.py || 0) + player.pvy * dt;
+      if (player.py <= 0) { player.py = 0; player.pvy = 0; player.grounded = true; player.landDip = 0.5; }
+    }
+    player.landDip = Math.max(0, (player.landDip || 0) - dt * 2.4);
+    player.airK = lerp(player.airK || 0, player.grounded ? 0 : 1, Math.min(1, dt * 10));
+    const crouchTarget = ((player.crouchT || keys.ControlLeft || keys.ControlRight) && player.grounded) ? 1 : 0;
     player.crouchK = lerp(player.crouchK || 0, crouchTarget, Math.min(1, dt * 9));
     const sprint = (keys.ShiftLeft || keys.ShiftRight) && player.crouchK < 0.3;
     const sp = (sprint ? 10.5 : 7) * (1 - 0.55 * player.crouchK);
@@ -350,7 +361,7 @@
             c.hp -= b.dmg; kill = true;
             if (c.hp <= 0 && !c.disabled) {
               c.disabled = true; c.speed = 0;
-              if (c.driver === 'police') { c.driver = 'none'; toast('🚔 Полицейская машина выведена из строя!'); }
+              if (c.driver === 'police') { c.driver = 'none'; toast('Полицейская машина выведена из строя!'); }
               sfx('playExplosion');
             }
             break;
@@ -377,7 +388,7 @@
     g.dead = true;
     if (g.kind === 'raider') {
       save.cash += 120; save.stats.defended++;
-      toast('🛡️ Рейдер нейтрализован! +$120', 'cyan');
+      toast('Рейдер нейтрализован! +$120', 'cyan');
       sfx('playCoin'); persist();
     }
     setTimeout(() => { const idx = guards.indexOf(g); if (idx >= 0) guards.splice(idx, 1); }, 50);
@@ -452,12 +463,12 @@
     const loot = Math.min(r.settle.vault, 120 + r.settle.house * 180);
     st.until = Date.now() + 90000;
     st.hp = vaultHpMax(r);
-    if (loot <= 0) { toast('🔐 Сейф игрока ' + r.nickname + ' пуст.'); return; }
+    if (loot <= 0) { toast('Сейф игрока ' + r.nickname + ' пуст.'); return; }
     save.cash += loot;
     save.stats.raids++;
     persist();
     sfx('playCoin');
-    toast('💰 Рейд успешен! Лутано у ' + r.nickname + ': $' + loot, 'gold');
+    toast('Рейд успешен! Лутано у ' + r.nickname + ': $' + loot, 'gold');
     attemptPatchVictim(id, r.settle.house, r.settle.turrets, Math.max(0, r.settle.vault - loot));
     // Стражи разбегаются
     for (const g of guards) if (g.kind === 'rival' && g.remoteId === id) g.hp = -999, onGuardKilled(g);
@@ -502,7 +513,7 @@
     if (wanted > 0) {
       if (!anyNear && polices.length === 0) decayT += dt;
       else if (!anyNear) decayT += dt * 0.5;
-      if (decayT > 6) { wanted = Math.max(0, wanted - 1); decayT = 0; if (wanted === 0) toast('😎 Розыск снят! Полиция отстала.', 'cyan'); }
+      if (decayT > 6) { wanted = Math.max(0, wanted - 1); decayT = 0; if (wanted === 0) toast('Розыск снят! Полиция отстала.', 'cyan'); }
     }
     if (bustMeter >= 1.2) doBusted();
   }
@@ -515,7 +526,7 @@
     for (let i = cars.length - 1; i >= 0; i--) if (cars[i].driver === 'police') cars.splice(i, 1);
     persist();
     sfx('playExplosion');
-    toast('🚔 Поймали! Штраф $' + fine + '. Розыск снят.', 'violet');
+    toast('Поймали! Штраф $' + fine + '. Розыск снят.', 'violet');
   }
   function stepGuards(dt) {
     for (const g of guards) {
@@ -599,7 +610,7 @@
     const g = spawnGuard('raider', 0, sp.x, sp.z);
     g.tx = vaultPosOf(0).x; g.tz = vaultPosOf(0).z;
     g.channelT = 0;
-    toast('🚨 Рейдер атакует твоё поселение!', 'violet');
+    toast('Рейдер атакует твоё поселение!', 'violet');
     sfx('playExplosion');
   }
   function stepRaider(g, dt) {
@@ -627,7 +638,7 @@
         const stolen = Math.min(save.vault, 60 + Math.floor(save.vault * 0.25));
         save.vault -= stolen;
         persist();
-        toast('💸 Рейдер унёс из сейфа $' + stolen + '!', 'violet');
+        toast('Рейдер унёс из сейфа $' + stolen + '!', 'violet');
         g.dead = true;
         const idx = guards.indexOf(g); if (idx >= 0) guards.splice(idx, 1);
       }
@@ -639,7 +650,7 @@
   function initRobSpots() {
     robSpots.length = 0;
     if (!LAYOUT) return;
-    robSpots.push({ name: '🏦 Банк', x: LAYOUT.bank.pointX, z: LAYOUT.bank.pointZ, reward: 650, time: 5, cd: 0 });
+    robSpots.push({ name: 'Банк', x: LAYOUT.bank.pointX, z: LAYOUT.bank.pointZ, reward: 650, time: 5, cd: 0 });
     for (const s of LAYOUT.shops) robSpots.push({ name: s.name, x: s.pointX, z: s.pointZ, reward: s.reward, time: 3.5, cd: 0 });
   }
   function stepRobbery(dt) {
@@ -660,7 +671,7 @@
           decayT = 0;
           persist();
           sfx('playCoin');
-          toast('💰 ' + s.name + ' ограблен! +$' + s.reward + ' • Розыск: ' + '★'.repeat(wanted), 'gold');
+          toast('' + s.name + ' ограблен! +$' + s.reward + ' • Розыск: ' + wanted + '/5', 'gold');
         }
         break;
       }
@@ -682,7 +693,7 @@
       const v = vaultPosOf(0);
       if (dist2(player.x, player.z, v.x, v.z) < 30) {
         save.cash += save.vault;
-        toast('🏦 Из сейфа: +$' + save.vault, 'cyan');
+        toast('Из сейфа: +$' + save.vault, 'cyan');
         save.vault = 0;
         sfx('playCoin');
         persist();
@@ -691,6 +702,13 @@
   }
 
   /* ==================== ДЕЙСТВИЯ / ПАНЕЛЬ ==================== */
+  function doJump() {
+    if (!active || paused || panelOpen || dead || !player) return;
+    if (player.mode !== 'foot' || !player.grounded) return;
+    player.grounded = false;
+    player.pvy = 9.8;
+    player.crouchT = false;
+  }
   function interact() {
     if (!active || paused || panelOpen || dead) return;
     if (player.mode === 'foot') {
@@ -702,14 +720,14 @@
         if (d < bd) { bd = d; best = c; }
       }
       if (best) {
-        if (best.driver === 'traffic') { best.wasTraffic = true; toast('🚗 Машина занята! +★'); wanted = Math.min(5, wanted + 1); }
+        if (best.driver === 'traffic') { best.wasTraffic = true; toast('Машина занята! +1 звезда'); wanted = Math.min(5, wanted + 1); }
         best.driver = 'player';
         player.mode = 'car';
         player.car = best;
         sfx('playClick');
         return;
       }
-      toast('🚗 Рядом нет свободной машины', 'violet');
+      toast('Рядом нет свободной машины', 'violet');
     } else {
       const c = player.car;
       if (!c) return;
@@ -726,29 +744,29 @@
     }
   }
   function buyHouse() {
-    if (save.house >= 3) { toast('🏠 Поселение уже максимального уровня'); return; }
+    if (save.house >= 3) { toast('Поселение уже максимального уровня'); return; }
     const cost = HOUSE_COST[save.house];
-    if (save.cash < cost) { toast('💸 Не хватает: нужно $' + cost); return; }
+    if (save.cash < cost) { toast('Не хватает: нужно $' + cost); return; }
     save.cash -= cost; save.house++;
     persist(); sfx('playCoin');
-    toast('🏠 Уровень поселения повышен до ' + save.house + '!', 'gold');
+    toast('Уровень поселения повышен до ' + save.house + '!', 'gold');
     rebuildColliders(); updatePanel();
   }
   function buyTurret() {
     if (save.turrets >= 2) { toast('Турели уже стоят (макс. 2)'); return; }
     const cost = TURRET_COST[save.turrets];
-    if (save.cash < cost) { toast('💸 Не хватает: нужно $' + cost); return; }
+    if (save.cash < cost) { toast('Не хватает: нужно $' + cost); return; }
     save.cash -= cost; save.turrets++;
     persist(); sfx('playCoin');
-    toast('🔫 Турель установлена! Она защищает твой сейф.', 'cyan');
+    toast('Турель установлена! Она защищает твой сейф.', 'cyan');
     updatePanel();
   }
   function buyWall() {
     if (save.walls) { toast('Стены уже построены'); return; }
-    if (save.cash < WALL_COST) { toast('💸 Не хватает: нужно $' + WALL_COST); return; }
+    if (save.cash < WALL_COST) { toast('Не хватает: нужно $' + WALL_COST); return; }
     save.cash -= WALL_COST; save.walls = 1;
     persist(); sfx('playCoin');
-    toast('🧱 Забор вокруг поселения построен!', 'cyan');
+    toast('Забор вокруг поселения построен!', 'cyan');
     updatePanel();
   }
   function garageButtons() {
@@ -764,9 +782,9 @@
       b.textContent = T.name + (current ? ' • выбрана' : owned ? ' • выбрать' : ' • купить $' + T.cost);
       b.addEventListener('click', () => {
         if (!owned) {
-          if (save.cash < T.cost) { toast('💸 Не хватает: нужно $' + T.cost); return; }
+          if (save.cash < T.cost) { toast('Не хватает: нужно $' + T.cost); return; }
           save.cash -= T.cost; save.ownedCars.push(type);
-          toast('🚗 Куплена машина: ' + T.name + '!', 'gold');
+          toast('Куплена машина: ' + T.name + '!', 'gold');
         }
         save.curCar = type;
         ensureGarageCar();
@@ -790,7 +808,7 @@
   function setPaused(p) {
     paused = p;
     if (EL.pauseOverlay) EL.pauseOverlay.classList.toggle('hidden', !p);
-    if (EL.pauseBtn) EL.pauseBtn.textContent = p ? '▶' : '⏸';
+    if (EL.pauseBtn) EL.pauseBtn.innerHTML = p ? SVG_PLAY : SVG_PAUSE;
   }
 
   /* ==================== ГЛАВНЫЙ ШАГ ==================== */
@@ -876,10 +894,12 @@
     const speedK = clamp(a.speedK || 0, 0, 1);
     const aimK = clamp(a.aimK || 0, 0, 1);
     const crouchK = clamp(a.crouchK || 0, 0, 1);
+    const airK = clamp(a.airK || 0, 0, 1);
+    const yOff = a.yOff || 0;
     const phase = a.phase || 0;
     const sw = Math.sin(stride);
     const bob = Math.abs(Math.sin(stride)) * 0.075 * speedK + Math.sin(visT * 1.7 + phase) * 0.014 * (1 - speedK) * (1 - crouchK);
-    const bodyY = bob - 0.44 * crouchK;
+    const bodyY = bob - 0.44 * crouchK + yOff;
     const pitch = -0.20 * speedK * (1 - crouchK * 0.5) - 0.34 * crouchK - 0.05 * aimK;
     const roll = sw * 0.045 * speedK * (1 - crouchK);
     Mat4.fromTRS(matBody, x, bodyY, z, pitch, yaw, roll, 1, 1, 1);
@@ -892,14 +912,18 @@
     let legL = lerp(sw * legAmp, 0.95, crouchK);
     let legR = lerp(-sw * legAmp, 0.5, crouchK);
     if (speedK > 0.05) { const waddle = sw * 0.28 * crouchK; legL += waddle; legR -= waddle; }
+    legL = lerp(legL, 0.6, airK);
+    legR = lerp(legR, -0.45, airK);
     let armL = lerp(-sw * 0.8 * speedK, 0.55, crouchK);
     armL = lerp(armL, 0.95, aimK);
     let armR = lerp(sw * 0.8 * speedK, 0.5, crouchK);
     armR = lerp(armR, 1.35, aimK);
+    armL = lerp(armL, 0.25, airK);
+    armR = lerp(armR, -0.2, airK);
     part(rig.legL, -0.13, 1.0, 0, legL, 0, 0);
     part(rig.legR, 0.13, 1.0, 0, legR, 0, 0);
-    part(rig.armL, -0.33, 1.66, 0, armL, 0, 0.5 * aimK);
-    part(rig.armR, 0.33, 1.66, 0, armR, 0, -0.12 * aimK);
+    part(rig.armL, -0.33, 1.66, 0, armL, 0, 0.5 * aimK - 0.55 * airK);
+    part(rig.armR, 0.33, 1.66, 0, armR, 0, -0.12 * aimK + 0.4 * airK);
     renderer.drawMesh(rig.body, matBody);
   }
   function drawHpBar(x, z, y, frac) {
@@ -950,8 +974,9 @@
     const px = player.x, pz = player.z;
     const F = fwd(camYaw);
     const dist = player.mode === 'car' ? 11 : 8.5;
-    const eye = [px - F.x * dist * Math.cos(camPitch), 1.6 + dist * Math.sin(camPitch), pz - F.z * dist * Math.cos(camPitch)];
-    const target = [px + F.x * 5, 1.35, pz + F.z * 5];
+    const pyOff = player.py || 0;
+    const eye = [px - F.x * dist * Math.cos(camPitch), 1.6 + dist * Math.sin(camPitch) + pyOff * 0.55, pz - F.z * dist * Math.cos(camPitch)];
+    const target = [px + F.x * 5, 1.35 + pyOff * 0.45, pz + F.z * 5];
     renderer.beginFrame(eye, target, visT);
     renderer.drawMesh(built.city, matI);
     // Своё поселение
@@ -1004,7 +1029,7 @@
     }
     // Игрок
     if (player.mode === 'foot' && !dead) {
-      drawHeroRig(built.heroPlayer, player.x, player.z, player.yaw, { stride: player.stride, speedK: player.speedK || 0, aimK: player.aimK || 0, crouchK: player.crouchK || 0, phase: 0 });
+      drawHeroRig(built.heroPlayer, player.x, player.z, player.yaw, { stride: player.stride, speedK: player.speedK || 0, aimK: player.aimK || 0, crouchK: Math.max(player.crouchK || 0, player.landDip || 0), airK: player.airK || 0, yOff: player.py || 0, phase: 0 });
     }
     // Пули
     for (const b of bullets) {
@@ -1017,28 +1042,33 @@
 
   /* ==================== HUD ==================== */
   const TIPS = [
-    '🏦 Ограбь банк (зелёный маркер) — но будет розыск!',
-    '🚗 Нажми F рядом с машиной, чтобы сесть за руль',
-    '🏠 Кнопка «База» — строй дом, турели и гараж',
-    '💰 Доход поселения падает в сейф — забери у него',
-    '🎯 Сейфы чужих поселений видны по красным маркерам — рейди их!',
-    '🚔 Уходи от полиции: розыск гаснет, если тебя не видят',
-    '🦆 [C] — присесть: идёшь медленнее, но ниже и скрытнее'
+    'Ограбь банк (зелёный маркер) — но будет розыск!',
+    'Нажми F рядом с машиной, чтобы сесть за руль',
+    'Кнопка «База» — строй дом, турели и гараж',
+    'Доход поселения падает в сейф — забери у него',
+    'Сейфы чужих поселений видны по красным маркерам — рейди их!',
+    'Уходи от полиции: розыск гаснет, если тебя не видят',
+    '[C] — присесть: идёшь медленнее, но ниже и скрытнее'
   ];
   let hudCache = {};
   function setText(el, key, val) { if (el && hudCache[key] !== val) { hudCache[key] = val; el.textContent = val; } }
   function updateHud() {
     if (!player) return;
     setText(EL.cash, 'cash', '$' + save.cash);
-    const stars = wanted > 0 ? '★'.repeat(wanted) + '☆'.repeat(5 - wanted) : '☆☆☆☆☆';
-    setText(EL.wanted, 'wanted', stars);
-    setText(EL.settle, 'settle', '🏠 Ур.' + save.house + ' • 🔐 $' + save.vault);
+    if (hudCache.wanted !== wanted && EL.wanted) {
+      hudCache.wanted = wanted;
+      let sh = '';
+      for (let i = 0; i < 5; i++) sh += '<svg class="rc-star' + (i < wanted ? ' on' : '') + '" viewBox="0 0 24 24"><use href="#rc-ic-star"/></svg>';
+      EL.wanted.innerHTML = sh;
+      EL.wanted.classList.toggle('hot', wanted > 0);
+    }
+    setText(EL.settle, 'settle', 'Уровень ' + save.house + ' • Сейф $' + save.vault);
     const hpw = Math.round(clamp(player.hp, 0, 100)) + '%';
     if (hudCache.hpw !== hpw && EL.hpFill) { hudCache.hpw = hpw; EL.hpFill.style.width = hpw; }
     try {
       const Online = root.SupabaseOnline;
       const cnt = Online && Online.getStatus ? (Online.getStatus().onlineCount || 0) + 1 : 1;
-      setText(EL.online, 'online', '👥 ' + cnt);
+      setText(EL.online, 'online', '' + cnt);
     } catch (e) {}
     setText(EL.tip, 'tip', TIPS[tipIdx % TIPS.length]);
     // Подсказка-контекст и прогресс
@@ -1046,11 +1076,11 @@
     if (robTarget) {
       prompt = robTarget.name + ' • ограбление…';
     } else if (bustMeter > 0.02) {
-      prompt = '🚔 ПОЛИЦИЯ РЯДОМ — уезжай!';
+      prompt = 'ПОЛИЦИЯ РЯДОМ — уезжай!';
     } else if (player.mode === 'foot') {
       let nearCar = false;
       for (const c of cars) if (c.driver !== 'police' && !c.disabled && dist2(player.x, player.z, c.x, c.z) < 20) { nearCar = true; break; }
-      if ((player.crouchK || 0) > 0.5) prompt = '🦆 Присед включён [C] — встать';
+      if ((player.crouchK || 0) > 0.5) prompt = 'Присед включён [C] — встать';
       else if (nearCar) prompt = '[F] Сесть в машину • [C] Присесть';
       else if (Math.hypot(player.x - LAYOUT.garage.pointX, player.z - LAYOUT.garage.pointZ) < 8) prompt = 'Гараж: [B] База — машины и постройки';
     } else {
@@ -1060,7 +1090,9 @@
     const prog = robTarget ? clamp(robProgress / robTarget.time, 0, 1) : bustMeter > 0.02 ? bustMeter / 1.2 : 0;
     if (EL.progWrap) EL.progWrap.classList.toggle('hidden', prog <= 0);
     if (EL.progFill) EL.progFill.style.width = Math.round(prog * 100) + '%';
-    if (EL.enterBtn) EL.enterBtn.textContent = player.mode === 'car' ? '🚶' : '🚗';
+    const em = player.mode === 'car' ? 'person' : 'car';
+    if (EL.enterBtn && hudCache.em !== em) { hudCache.em = em; EL.enterBtn.innerHTML = em === 'car' ? SVG_CAR : SVG_PERSON; }
+    if (EL.crouchBtn) EL.crouchBtn.classList.toggle('active', (player.crouchK || 0) > 0.5);
   }
 
   /* ==================== ВВОД: СОБЫТИЯ ==================== */
@@ -1072,7 +1104,7 @@
     EL.panel = $('rcPanel'); EL.pauseOverlay = $('rcPauseOverlay'); EL.wasted = $('rcWasted'); EL.wastedInfo = $('rcWastedInfo');
     EL.houseInfo = $('rcHouseInfo'); EL.turretInfo = $('rcTurretInfo'); EL.wallInfo = $('rcWallInfo'); EL.panelCash = $('rcPanelCash');
     EL.garageList = $('rcGarageList');
-    EL.pauseBtn = $('btnRcPause'); EL.enterBtn = $('btnRcEnter');
+    EL.pauseBtn = $('btnRcPause'); EL.enterBtn = $('btnRcEnter'); EL.crouchBtn = $('btnRcCrouch');
     EL.joyBase = $('rcJoyBase'); EL.joyKnob = $('rcJoyKnob');
     const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
     bind('btnRcBack', () => { sfx('playClick'); if (hostApi) hostApi.returnToHub(); });
@@ -1094,18 +1126,12 @@
       wanted = 0; bustMeter = 0;
       for (let i = cars.length - 1; i >= 0; i--) if (cars[i].driver === 'police') cars.splice(i, 1);
       if (EL.wasted) EL.wasted.classList.add('hidden');
-      toast('🏠 Ты очнулся дома. Штраф $' + fine, 'cyan');
+      toast('Ты очнулся дома. Штраф $' + fine, 'cyan');
     });
     bind('btnRcEnter', () => interact());
     bind('btnRcCrouch', () => { if (player && player.mode === 'foot') player.crouchT = !player.crouchT; });
-    const fb = $('btnRcFire');
-    if (fb) {
-      fb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fireHeld = true; });
-      const off = () => { fireHeld = false; };
-      fb.addEventListener('pointerup', off);
-      fb.addEventListener('pointerleave', off);
-      fb.addEventListener('pointercancel', off);
-    }
+    const jb2 = $('btnRcJump');
+    if (jb2) jb2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); doJump(); });
     const layer = $('rcTouchLayer');
     if (layer) {
       layer.addEventListener('pointerdown', e => {
@@ -1169,6 +1195,7 @@
       if (e.repeat) return;
       if (e.code === 'KeyF') interact();
       else if (e.code === 'KeyC') { if (player && player.mode === 'foot') player.crouchT = !player.crouchT; }
+      else if (e.code === 'Space') doJump();
       else if (e.code === 'KeyB') { sfx('playClick'); setPanel(!panelOpen); }
       else if (e.code === 'KeyP') setPaused(!paused);
       else if (e.code === 'Escape') {
@@ -1202,7 +1229,7 @@
     if (EL.screen) EL.screen.classList.remove('hidden');
     ensureBuilt();
     applyAtmosphere();
-    player = { x: 3, z: 20, yaw: 0, hp: 100, mode: 'foot', car: null, stride: 0, crouchT: false, crouchK: 0, speedK: 0, aimK: 0 };
+    player = { x: 3, z: 20, yaw: 0, hp: 100, mode: 'foot', car: null, stride: 0, crouchT: false, crouchK: 0, speedK: 0, aimK: 0, py: 0, pvy: 0, grounded: true, airK: 0, landDip: 0 };
     camYaw = 0; camPitch = 0.42;
     wanted = 0; bustMeter = 0; decayT = 0; incomeT = 19; raiderT = 45; remoteT = 0;
     robProgress = 0; robTarget = null; fireCd = 0; fireHeld = false;
@@ -1211,13 +1238,13 @@
     if (EL.wasted) EL.wasted.classList.add('hidden');
     if (EL.pauseOverlay) EL.pauseOverlay.classList.add('hidden');
     if (EL.panel) EL.panel.classList.add('hidden');
-    if (EL.pauseBtn) EL.pauseBtn.textContent = '⏸';
+    if (EL.pauseBtn) EL.pauseBtn.innerHTML = SVG_PAUSE;
     for (const k of Object.keys(keys)) keys[k] = false;
     spawnWorld();
     refreshRemotes();
     hudCache = {};
     updateHud();
-    toast('🌆 Rob City: ограбь банк, построй поселение и рейди других игроков!', 'gold');
+    toast('Rob City: ограбь банк, построй поселение и рейди других игроков!', 'gold');
   }
   function stop() {
     active = false;
