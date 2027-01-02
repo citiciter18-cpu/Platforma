@@ -7130,3 +7130,34 @@ html { -webkit-tap-highlight-color: transparent; }
 .ws-asset-card.active{border-color:#FACC15;background:rgba(88,60,12,.9);box-shadow:0 0 14px rgba(250,204,21,.4)}
 .ws-asset-icon{font-size:28px;line-height:1.1}
 .ws-asset-name{font-size:12px;font-weight:800;text-align:center}
+
+/* ==================== ROB RUN 3D ==================== */
+.hub-card-robrun{background:linear-gradient(160deg,#0E3A4A,#082F3F 55%,#041E2B)}
+.hub-card-robrun .hub-card-glow{background:#22D3EE}
+.hub-card-robrun .hub-card-cta{background:linear-gradient(180deg,#06B6D4,#0E7490);color:#FFFFFF}
+.hub-ic-robrun{background:linear-gradient(135deg,#164E63,#0E7490)}
+#robScreen{position:fixed;inset:0;z-index:1200;background:transparent;pointer-events:none;overflow:hidden}
+#robTouchLayer{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+.rob-hud{position:absolute;top:calc(10px + var(--safe-top,0px));left:calc(10px + var(--safe-left,0px));right:calc(10px + var(--safe-right,0px));display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.rob-hud-left{display:flex;gap:8px;flex-wrap:wrap}
+.rob-hud-right{display:flex;gap:8px}
+.rob-hud-right button{pointer-events:auto}
+.rob-pill{background:rgba(10,14,28,.78);border:1px solid rgba(34,211,238,.45);color:#fff;border-radius:999px;padding:7px 13px;font-size:15px;font-weight:900}
+.rob-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:none}
+.rob-panel{pointer-events:auto;background:rgba(8,12,26,.88);border:1px solid rgba(34,211,238,.55);border-radius:22px;padding:26px 28px;text-align:center;color:#fff;max-width:min(450px,92vw);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.rob-title{font-size:clamp(28px,7vw,42px);font-weight:1000;letter-spacing:1px;color:#22D3EE;text-shadow:0 0 18px rgba(34,211,238,.65)}
+.rob-sub{font-size:15px;line-height:1.45;color:#CBD5E1;margin:10px 0 14px}
+.rob-best{font-size:17px;font-weight:900;color:#FACC15;margin-bottom:16px}
+.rob-big-btn{background:linear-gradient(180deg,#22D3EE,#0891B2);border:none;color:#fff;font-size:20px;font-weight:1000;border-radius:999px;padding:14px 42px;cursor:pointer;box-shadow:0 8px 24px rgba(34,211,238,.45)}
+.rob-big-btn:active{transform:scale(.96)}
+.rob-ghost-btn{background:transparent;border:1px solid rgba(148,163,184,.6);color:#E2E8F0;font-weight:800;border-radius:999px;padding:11px 24px;cursor:pointer;font-size:15px}
+.rob-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 18px}
+.rob-stat{background:rgba(255,255,255,.06);border-radius:14px;padding:10px}
+.rob-stat b{display:block;font-size:22px;color:#FACC15}
+.rob-stat span{font-size:12px;color:#94A3B8;font-weight:800;text-transform:uppercase}
+.rob-help{margin-top:16px;font-size:13px;line-height:1.5;color:#94A3B8}
+#robTouchBtns{position:absolute;left:0;right:0;bottom:calc(14px + var(--safe-bottom,0px));display:none;justify-content:space-between;padding:0 14px;pointer-events:none}
+.rob-touch-group{display:flex;gap:10px}
+.rob-touch-btn{pointer-events:auto;width:62px;height:62px;border-radius:50%;border:1px solid rgba(34,211,238,.6);background:rgba(10,20,36,.72);color:#fff;font-size:26px;cursor:pointer;touch-action:none}
+.rob-touch-btn:active{background:rgba(34,211,238,.4)}
+@media (pointer:coarse){#robTouchBtns{display:flex}}
