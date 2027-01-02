@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Игровой Портал — Майнкрафт 3D, AceStrike 3D, Драконий Край 3D и другие</title>
-  <link rel="stylesheet" href="css/style.css?v=49" />
+  <link rel="stylesheet" href="css/style.css?v=50" />
   <script>
     (function () {
       if (window.location && /^https?:$/i.test(window.location.protocol)) {
@@ -302,25 +302,25 @@
             </div>
           </button>
 
-          <button id="btnLaunchRobRun" class="hub-card hub-card-robrun">
+          <button id="btnLaunchRobCity" class="hub-card hub-card-robcity">
             <span class="btn-shine"></span>
             <div class="hub-card-glow" aria-hidden="true"></div>
             <div class="hub-card-top">
-              <div class="hub-card-badge">НОВИНКА • РАННЕР 3D</div>
-              <div class="hub-card-icon-wrap hub-ic-robrun">
-                <svg viewBox="0 0 32 32" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="6" width="14" height="12" rx="3" fill="#E8EDF5" stroke="#F97316" stroke-width="1.6"/><path d="M12 11h3M17 11h3" stroke="#22D3EE" stroke-width="2" stroke-linecap="round"/><path d="M16 6V3" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="2.6" r="1.3" fill="#FACC15"/><path d="M11 18v5M21 18v5M8 28h6M18 28h6" stroke="#E8EDF5" stroke-width="2.2" stroke-linecap="round"/><path d="M4 26l3-2 3 2M22 26l3-2 3 2" stroke="#22D3EE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div class="hub-card-badge">НОВИНКА • GTA 3D</div>
+              <div class="hub-card-icon-wrap hub-ic-robcity">
+                <svg viewBox="0 0 32 32" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 20l2.2-5.2A2 2 0 0 1 8 13.6h16a2 2 0 0 1 1.8 1.2L28 20v5h-2.6v-1.6H6.6V25H4v-5z" fill="#FACC15"/><path d="M8.4 17.8h15.2l1.5 3.4H6.9l1.5-3.4z" fill="#0EA5E9"/><circle cx="9" cy="25" r="2.4" fill="#111827"/><circle cx="9" cy="25" r="1" fill="#E5E7EB"/><circle cx="23" cy="25" r="2.4" fill="#111827"/><circle cx="23" cy="25" r="1" fill="#E5E7EB"/><path d="M24 4l5 4.5h-2.4V13h-5.2V8.5H19L24 4z" fill="#F97316"/></svg>
               </div>
             </div>
             <div class="hub-card-info">
-              <h2>Rob Run 3D</h2>
-              <p>Неоновый раннер: куб-робот несётся по трассе на 3 полосы — прыгай, ныряй под знаками, уворачивайся от ящиков и собирай монеты!</p>
+              <h2>Rob City 3D</h2>
+              <p>Город как в GTA: угоняй разные машины, грабь банк и магазины, уходи от полиции, строй своё поселение с турелями и сейфом — и рейди поселения других игроков!</p>
               <div class="hub-tags">
-                <span>3 Полосы</span><span>Рекорды</span><span>Монеты</span>
+                <span>Машины</span><span>Ограбления</span><span>Рейды</span>
               </div>
             </div>
             <div class="hub-card-cta">
               <span class="svg-ic ic-sm" data-icon="play"></span>
-              <span>На старт!</span>
+              <span>За руль!</span>
             </div>
           </button>
         </div>
@@ -2221,53 +2221,60 @@
       </div>
     </div>
 
-    <!-- ==================== ROB RUN 3D — НЕОНОВЫЙ РАННЕР ==================== -->
-    <section id="robScreen" class="robrun-screen hidden" aria-label="Rob Run 3D">
-      <div id="robTouchLayer"></div>
-      <div id="robHud" class="rob-hud hidden">
-        <div class="rob-hud-left">
-          <div class="rob-pill">🏃 <span id="robScore">0</span> м</div>
-          <div class="rob-pill">🪙 <span id="robCoins">0</span></div>
-          <div class="rob-pill">⚡ <span id="robSpeed">0</span> км/ч</div>
+    <!-- ==================== ROB CITY 3D — ГОРОД, ОГРАБЛЕНИЯ И РЕЙДЫ ==================== -->
+    <section id="rcScreen" class="robcity-screen hidden" aria-label="Rob City 3D">
+      <div id="rcTouchLayer"></div>
+      <div class="rc-hud">
+        <div class="rc-hud-left">
+          <div class="rc-pill">💵 <span id="rcCash">$0</span></div>
+          <div class="rc-pill rc-wanted" id="rcWanted">☆☆☆☆☆</div>
+          <div class="rc-pill">🏠 <span id="rcSettle">Ур.0 • 🔐 $0</span></div>
+          <div class="rc-pill rc-hpwrap"><span class="rc-hpheart">❤️</span><div class="rc-hpbar"><div id="rcHpFill"></div></div></div>
         </div>
-        <div class="rob-hud-right">
-          <button id="btnRobPause" class="hud-rect-btn" aria-label="Пауза">⏸</button>
-          <button id="btnRobBack" class="hud-rect-btn" aria-label="Назад в портал">
+        <div class="rc-hud-right">
+          <div class="rc-pill" id="rcOnline">👥 1</div>
+          <button id="btnRcBuildOpen" class="hud-rect-btn" aria-label="База и постройки">🏠 База</button>
+          <button id="btnRcPause" class="hud-rect-btn" aria-label="Пауза">⏸</button>
+          <button id="btnRcBack" class="hud-rect-btn" aria-label="Назад в портал">
             <span class="svg-ic ic-sm" data-icon="back"></span><span>Портал</span>
           </button>
         </div>
       </div>
-      <div id="robMenu" class="rob-overlay">
-        <div class="rob-panel">
-          <div class="rob-title">🤖 ROB RUN</div>
-          <p class="rob-sub">Беги по неоновой трассе! Перепрыгивай оранжевые барьеры, ныряй под красными знаками, уворачивайся от ящиков и собирай золотые монеты. Скорость будет только расти!</p>
-          <div class="rob-best">🏆 Рекорд: <span id="robBestMenu">0</span> м</div>
-          <button id="btnRobStart" class="rob-big-btn">▶ СТАРТ</button>
-          <div class="rob-help">⬅️ ➡️ — полосы • ⬆️ / пробел — прыжок • ⬇️ — подкат • P — пауза<br>На телефоне: свайпы по экрану или кнопки внизу</div>
-        </div>
+      <div id="rcTip" class="rc-tip"></div>
+      <div id="rcPrompt" class="rc-prompt"></div>
+      <div id="rcProgressWrap" class="rc-progress-wrap hidden"><div id="rcProgressFill"></div></div>
+      <div id="rcJoyBase" class="rc-joy-base hidden"></div>
+      <div id="rcJoyKnob" class="rc-joy-knob hidden"></div>
+      <div id="rcTouchBtns">
+        <button id="btnRcEnter" class="rc-touch-btn" aria-label="Сесть или выйти">🚗</button>
+        <button id="btnRcFire" class="rc-touch-btn rc-fire" aria-label="Огонь">🎯</button>
       </div>
-      <div id="robGameOver" class="rob-overlay hidden">
-        <div class="rob-panel">
-          <div class="rob-title" style="color:#F87171;text-shadow:0 0 18px rgba(248,113,113,.6)">💥 КРУШЕНИЕ!</div>
-          <div class="rob-stats">
-            <div class="rob-stat"><b id="robFinalScore">0</b><span>Очки</span></div>
-            <div class="rob-stat"><b id="robFinalBest">0</b><span>Рекорд</span></div>
-            <div class="rob-stat"><b id="robFinalDist">0 м</b><span>Дистанция</span></div>
-            <div class="rob-stat"><b id="robFinalCoins">0</b><span>Монет</span></div>
+      <div id="rcPanel" class="rc-overlay-panel hidden">
+        <div class="rc-panel-box">
+          <div class="rc-panel-head">
+            <div class="rc-panel-title">🏠 Твоё поселение <span id="rcPanelCash" class="rc-panel-cash">$0</span></div>
+            <button id="btnRcPanelClose" class="hud-rect-btn" aria-label="Закрыть">✕</button>
           </div>
-          <button id="btnRobRestart" class="rob-big-btn">↻ ЕЩЁ РАЗ</button>
-          <div style="height:10px"></div>
-          <button id="btnRobHub2" class="rob-ghost-btn">← В портал</button>
+          <button id="btnRcHouse" class="rc-build-btn">🏡 Улучшить дом<br><span id="rcHouseInfo" class="rc-build-info"></span></button>
+          <button id="btnRcTurret" class="rc-build-btn">🔫 Турель обороны<br><span id="rcTurretInfo" class="rc-build-info"></span></button>
+          <button id="btnRcWall" class="rc-build-btn">🧱 Забор вокруг участка<br><span id="rcWallInfo" class="rc-build-info"></span></button>
+          <div class="rc-garage-title">🚗 Гараж — твои машины</div>
+          <div id="rcGarageList" class="rc-garage-list"></div>
+          <div class="rc-panel-hint">Доход поселения падает в сейф у дома — подойди к нему, чтобы забрать. Турели сами отбивают ботов-рейдеров.</div>
         </div>
       </div>
-      <div id="robTouchBtns">
-        <div class="rob-touch-group">
-          <button id="btnRobLeft" class="rob-touch-btn" aria-label="Влево">⬅️</button>
-          <button id="btnRobRight" class="rob-touch-btn" aria-label="Вправо">➡️</button>
+      <div id="rcPauseOverlay" class="rc-overlay-panel hidden">
+        <div class="rc-panel-box">
+          <div class="rc-panel-title" style="text-align:center">⏸ Пауза</div>
+          <button id="btnRcResume" class="rc-build-btn">▶ Продолжить</button>
+          <button id="btnRcQuit2" class="rc-build-btn">← В портал</button>
         </div>
-        <div class="rob-touch-group">
-          <button id="btnRobJump" class="rob-touch-btn" aria-label="Прыжок">⬆️</button>
-          <button id="btnRobSlide" class="rob-touch-btn" aria-label="Подкат">⬇️</button>
+      </div>
+      <div id="rcWasted" class="rc-overlay-panel hidden">
+        <div class="rc-panel-box">
+          <div class="rc-panel-title" style="text-align:center;color:#F87171">💀 ТЕБЯ ПОВЯЗАЛИ</div>
+          <p id="rcWastedInfo" class="rc-panel-hint"></p>
+          <button id="btnRcRespawn" class="rc-build-btn">🏠 Проснуться дома</button>
         </div>
       </div>
     </section>
@@ -2307,8 +2314,8 @@
   <script src="js/fishing.js?v=3"></script>
   <script src="js/wizard_world3d.js?v=1"></script>
   <script src="js/wizard.js?v=1"></script>
-  <script src="js/rob_world3d.js?v=1"></script>
-  <script src="js/rob.js?v=1"></script>
+  <script src="js/robcity_world3d.js?v=1"></script>
+  <script src="js/robcity.js?v=1"></script>
   <script src="js/workshop_models.js?v=11"></script>
   <script src="js/workshop.js?v=7"></script>
   <script src="js/drive_world3d.js?v=31"></script>
@@ -2324,7 +2331,7 @@
   <script src="js/minecraft_world3d.js?v=36"></script>
   <script src="js/minecraft.js?v=36"></script>
   <script src="js/hud_editor.js?v=29"></script>
-  <script src="js/ui.js?v=41"></script>
-  <script src="js/game.js?v=40"></script>
+  <script src="js/ui.js?v=42"></script>
+  <script src="js/game.js?v=41"></script>
 </body>
 </html>

@@ -458,12 +458,12 @@ window.GameUI = (function () {
         gameApi.enterWizard();
       });
     }
-    const btnLaunchRobRun = $('btnLaunchRobRun');
-    if (btnLaunchRobRun) {
-      btnLaunchRobRun.addEventListener('click', () => {
+    const btnLaunchRobCity = $('btnLaunchRobCity');
+    if (btnLaunchRobCity) {
+      btnLaunchRobCity.addEventListener('click', () => {
         window.GameAudio.unlock();
         window.GameAudio.playClick();
-        gameApi.enterRobRun();
+        gameApi.enterRobCity();
       });
     }
     const btnWorkshop = $('btnWorkshop');
@@ -1047,7 +1047,7 @@ window.GameUI = (function () {
       vig.classList.remove('hidden-fade');
       hud.classList.add('hidden');
       $('petOverheadTag').classList.add('hidden');
-    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'wizard' || mode === 'workshop' || mode === 'robrun') {
+    } else if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'wizard' || mode === 'workshop' || mode === 'robcity') {
       hub.classList.add('hidden');
       menu.classList.add('hidden');
       vig.classList.add('hidden-fade');

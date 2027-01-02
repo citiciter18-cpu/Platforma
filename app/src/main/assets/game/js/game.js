@@ -16,7 +16,7 @@
   const Fishing = window.FishingGame;
   const Wizard = window.WizardGame;
   const Workshop = window.WorkshopGame;
-  const RobRun = window.RobRunGame;
+  const RobCity = window.RobCityGame;
 
   const SAVE_KEY = 'dragon_realm_adopt_save_v5';
   const LS_PERM_ID = 'dr_permanent_player_id_v1';
@@ -494,7 +494,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       player.isFlying = false;
       player.isRiding = false;
       activeCare = null;
@@ -513,7 +513,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       UI.setMode('ps99');
       if (PS99) PS99.start();
       if (Online) Online.syncNow();
@@ -533,7 +533,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       UI.setMode('gorilla');
       Gorilla.start();
       if (Online) Online.syncNow();
@@ -553,7 +553,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       UI.setMode('drive');
       Drive.start();
       if (Online) Online.syncNow();
@@ -573,7 +573,7 @@
       if (Drive) Drive.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       UI.setMode('mmorpg');
       MMORPG.start();
       if (Online) Online.syncNow();
@@ -593,7 +593,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (Minecraft) Minecraft.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       UI.setMode('acestrike');
       AceStrike.start();
       if (Online) Online.syncNow();
@@ -613,7 +613,7 @@
       if (Drive) Drive.stop();
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
-      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       UI.setMode('minecraft');
       Minecraft.start();
       if (Online) Online.syncNow();
@@ -634,7 +634,7 @@
       if (MMORPG) MMORPG.stop();
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
-      if (RobRun) RobRun.stop();
+      if (RobCity) RobCity.stop();
       UI.setMode('fishing');
       Fishing.start();
       if (Online) Online.syncNow();
@@ -656,7 +656,7 @@
       if (AceStrike) AceStrike.stop();
       if (Minecraft) Minecraft.stop();
       if (Fishing) Fishing.stop();
-      if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+      if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
       UI.setMode('wizard');
       Wizard.start();
       if (Online) Online.syncNow();
@@ -679,7 +679,7 @@
       if (Minecraft) Minecraft.stop();
       if (Fishing) Fishing.stop();
       if (Wizard) Wizard.stop();
-      if (RobRun) RobRun.stop();
+      if (RobCity) RobCity.stop();
       UI.setMode('workshop');
       Workshop.start();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
@@ -687,12 +687,12 @@
       }
     },
 
-    enterRobRun() {
-      if (!RobRun) {
-        UI.showToast('Модуль Rob Run не загрузился — обнови страницу!', 'violet');
+    enterRobCity() {
+      if (!RobCity) {
+        UI.showToast('Модуль Rob City не загрузился — обнови страницу!', 'violet');
         return;
       }
-      mode = 'robrun';
+      mode = 'robcity';
       if (PS99) PS99.stop();
       if (Gorilla) Gorilla.stop();
       if (Drive) Drive.stop();
@@ -702,8 +702,8 @@
       if (Fishing) Fishing.stop();
       if (Wizard) Wizard.stop();
       if (Workshop) Workshop.stop();
-      UI.setMode('robrun');
-      RobRun.start();
+      UI.setMode('robcity');
+      RobCity.start();
       if (Online) Online.syncNow();
       if (window.AndroidBridge && typeof window.AndroidBridge.onScreenChanged === 'function') {
         window.AndroidBridge.onScreenChanged('PLAY');
@@ -1920,7 +1920,7 @@
     joyZone.addEventListener('pointercancel', endJoy);
 
     canvas.addEventListener('pointerdown', e => {
-      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'robrun') return;
+      if (UI.getActiveModal() || mode === 'hub' || mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'robcity') return;
       Audio.unlock();
       camDrag.active = true;
       camDrag.id = e.pointerId;
@@ -1967,7 +1967,7 @@
 
   /* ==================== SIMULATION UPDATE ==================== */
   function updateSimulation(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'robrun') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'robcity') return;
     if (mode === 'hub' || mode === 'menu') {
       if (menuAutoSpin || mode === 'hub') menuOrbitYaw += dt * 0.22;
       if (mode === 'menu' && Math.random() < dt * 10) {
@@ -2227,7 +2227,7 @@
   }
 
   function renderScene(dt, timeSec) {
-    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'robrun') return;
+    if (mode === 'ps99' || mode === 'gorilla' || mode === 'drive' || mode === 'mmorpg' || mode === 'acestrike' || mode === 'minecraft' || mode === 'fishing' || mode === 'robcity') return;
     let eye, target;
     if (mode === 'hub' || mode === 'menu') {
       const pivot = [0, 3.4, 15];
@@ -2441,8 +2441,8 @@
       Wizard.updateAndRender(dt, timeSec);
     } else if (mode === 'workshop' && Workshop) {
       Workshop.updateAndRender(dt, timeSec);
-    } else if (mode === 'robrun' && RobRun) {
-      RobRun.updateAndRender(dt, timeSec);
+    } else if (mode === 'robcity' && RobCity) {
+      RobCity.updateAndRender(dt, timeSec);
     } else {
       updateSimulation(dt, timeSec);
       renderScene(dt, timeSec);
@@ -2493,7 +2493,7 @@
         gameApi.returnToHub();
       } else if (mode === 'fishing') {
         if (Fishing && Fishing.handleBack()) return;
-        if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+        if (Fishing) Fishing.stop(); if (Wizard) Wizard.stop(); if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
         gameApi.returnToHub();
       } else if (mode === 'wizard') {
         if (Wizard && Wizard.handleBack()) return;
@@ -2501,11 +2501,11 @@
         gameApi.returnToHub();
       } else if (mode === 'workshop') {
         if (Workshop && Workshop.handleBack()) return;
-        if (Workshop) Workshop.stop(); if (RobRun) RobRun.stop();
+        if (Workshop) Workshop.stop(); if (RobCity) RobCity.stop();
         gameApi.returnToHub();
-      } else if (mode === 'robrun') {
-        if (RobRun && RobRun.handleBack()) return;
-        if (RobRun) RobRun.stop();
+      } else if (mode === 'robcity') {
+        if (RobCity && RobCity.handleBack()) return;
+        if (RobCity) RobCity.stop();
         gameApi.returnToHub();
       } else if (mode === 'play') {
         gameApi.returnToMenu();
@@ -2659,8 +2659,8 @@
           returnToHub: gameApi.returnToHub
         });
       }
-      if (RobRun) {
-        RobRun.init({
+      if (RobCity) {
+        RobCity.init({
           getState: () => state,
           getRenderer: () => renderer,
           showToast: UI.showToast,
@@ -2770,6 +2770,25 @@
               coins: Math.floor(state.coins || 0),
               ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
               ps99Zone: dp.ps99Zone || 1
+            };
+          }
+          if (mode === 'robcity' && RobCity) {
+            const rp = RobCity.getOnlineSyncPayload();
+            return {
+              playerId: state.playerId,
+              nickname: state.nickname || 'Игрок',
+              gameMode: 'hub',
+              x: rp.x,
+              y: rp.y,
+              z: rp.z,
+              yaw: rp.yaw,
+              petId: rp.petId,
+              petNeon: rp.petNeon,
+              heroOutfit: rp.heroOutfit,
+              heroHat: rp.heroHat,
+              coins: Math.floor(state.coins || 0),
+              ps99Power: PS99 ? PS99.getTotalSquadPower() : 1,
+              ps99Zone: rp.ps99Zone || 50
             };
           }
           if (mode === 'mmorpg' && MMORPG) {
